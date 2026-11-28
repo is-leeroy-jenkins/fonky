@@ -262,7 +262,7 @@ class File( ):
             raise exception
 
     def list_files( self, directory: str='.', pattern: str='*',
-	    recursive: bool=False ) -> list[ str ]:
+        recursive: bool=False ) -> list[ str ]:
         """List files matching a glob pattern.
 
         Purpose:
@@ -280,7 +280,7 @@ class File( ):
         self.pattern = pattern
         self.recursive = recursive
         self.entries = self.directory.rglob(
-	        self.pattern ) if self.recursive else self.directory.glob( self.pattern )
+            self.pattern ) if self.recursive else self.directory.glob( self.pattern )
         return sorted( str( entry ) for entry in self.entries if entry.is_file( ) and
             (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
 
@@ -613,7 +613,7 @@ class File( ):
             int: Number of bytes written.
         """
         try:
-	        throw_if( 'path', path )
+            throw_if( 'path', path )
             throw_if( 'content', content )
             self.path = self.resolve( path )
             self.content = content
@@ -1235,7 +1235,7 @@ class Data( ):
                 raise PermissionError( 'Database is read-only.' )
             self.connect( )
             return int( self.df_data.to_sql( self.table, self.connection,
-	            if_exists=self.if_exists, index=False ) )
+                if_exists=self.if_exists, index=False ) )
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -2081,8 +2081,8 @@ class Excel( ):
                 return [ list( row ) for row in values ]
             worksheet = self.workbook[ self.sheet ]
             return [ [ cell.value for cell in row ] for row in
-	            worksheet[ self.address ] ] if ':' in self.address else [
-	            [ worksheet[ self.address ].value ] ]
+                worksheet[ self.address ] ] if ':' in self.address else [
+                [ worksheet[ self.address ].value ] ]
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
