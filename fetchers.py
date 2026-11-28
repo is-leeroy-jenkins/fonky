@@ -1986,7 +1986,11 @@ class Wikipedia( Fetcher ):
 	    max_documents: max documents state retained by the instance.
 	    include_metadata: include metadata state retained by the instance.
 	    language: language state retained by the instance.
-	    query: query state retained by the instance.
+	    query (str | None): Search expression submitted to the retriever.
+	    question (str): Original caller search expression.
+	    active_language (str): Effective language for the current request.
+	    active_max_documents (int): Effective document limit for the current request.
+	    active_include_metadata (bool): Effective metadata flag for the current request.
 	"""
 	fetcher: Optional[ WikipediaRetriever ]
 	documents: Optional[ List[ Document ] ]
@@ -1994,6 +1998,10 @@ class Wikipedia( Fetcher ):
 	include_metadata: Optional[ bool ]
 	language: Optional[ str ]
 	query: Optional[ str ]
+	question: str
+	active_language: str
+	active_max_documents: int
+	active_include_metadata: bool
 	
 	def __init__( self, language: str='en', max_documents: int=5,
 			include_metadata: bool=False ) -> None:
@@ -2016,12 +2024,12 @@ class Wikipedia( Fetcher ):
 		self.fetcher = None
 		self.documents = None
 		self.query = None
-		self.language = (language or 'en').strip( ) or 'en'
-		self.max_documents = max( 1, min( max_documents, 300 ) )
+		self.language = language
+		self.max_documents = max_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, language: str=None, max_documents: int=None,
-			include_metadata: bool=None ) -> List[ Document ] | None:
+	def fetch( self, question: str, language: str | None=None, max_documents: int | None=None,
+			include_metadata: bool | None=None ) -> List[ Document ] | None:
 		"""Fetch Wikipedia document retrieval.
 
 		Purpose:
@@ -2045,29 +2053,31 @@ class Wikipedia( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'question', question )
+			throw_if( 'question', question if isinstance( question, str ) else None )
 			self.question = question
-			self.query = self.question.strip( )
-			lang = self.language if language is None else \
-				(language.strip( ) if language else 'en')
-			
-			max_docs = self.max_documents if max_documents is None else \
-				max( 1, min( max_documents, 300 ) )
-			
-			load_meta = self.include_metadata if include_metadata is None else \
-				include_metadata
-			
-			self.fetcher = WikipediaRetriever( lang=lang, load_max_docs=max_docs,
-				load_all_available_meta=load_meta )
-			
+			self.query = self.question
+			self.active_language = self.language if language is None else language
+			self.active_max_documents = self.max_documents if max_documents is None else max_documents
+			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
+			throw_if( 'language', self.active_language if isinstance( self.active_language, str ) else None )
+			throw_if( 'max_documents', self.active_max_documents if type( self.active_max_documents ) is int
+				and 1 <= self.active_max_documents <= 300 else None )
+			throw_if( 'include_metadata', True if type( self.active_include_metadata ) is bool else None )
+			self.documents = None
+			self.fetcher = None
+			self.fetcher = WikipediaRetriever( lang=self.active_language,
+				top_k_results=self.active_max_documents, load_all_available_meta=self.active_include_metadata )
 			self.documents = self.fetcher.invoke( input=self.query )
 			return self.documents
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'Wikipedia'
-			exception.method = "fetch( self, question: str, **kwargs ) -> List[ Document ]"
-			raise exception
+			exception.method = 'fetch( self, question: str, language: str | None=None, max_documents: int | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
+			Logger( ).write( exception )
+			raise exception from None
 
 class TheNews( Fetcher ):
 	"""The News fetcher.
@@ -2085,7 +2095,9 @@ class TheNews( Fetcher ):
 	    params: params state retained by the instance.
 	    endpoint: endpoint state retained by the instance.
 	    limit: limit state retained by the instance.
-	    page: page state retained by the instance.
+	    page (int | None): One-based result page.
+	    headlines_per_category (int): Effective headline count from 1 to 10.
+	    include_similar (bool): Whether similar articles are included.
 	"""
 	agents: Optional[ str ]
 	url: Optional[ str ]
@@ -2095,6 +2107,8 @@ class TheNews( Fetcher ):
 	endpoint: Optional[ str ]
 	limit: Optional[ int ]
 	page: Optional[ int ]
+	headlines_per_category: int
+	include_similar: bool
 	
 	def __init__( self ) -> None:
 		"""Initialize The News.
@@ -2186,10 +2200,14 @@ class TheNews( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.endpoint = (endpoint or 'all').strip( ).lower( )
+			throw_if( 'endpoint', endpoint if isinstance( endpoint, str ) else None )
+			throw_if( 'time', time if type( time ) is int and time > 0 else None )
+			throw_if( 'limit', limit if type( limit ) is int and limit > 0 else None )
+			throw_if( 'page', page if type( page ) is int and page > 0 else None )
+			self.endpoint = endpoint
 			self.timeout = time
-			self.limit = max( 1, min( limit, 50 ) )
-			self.page = max( 1, page )
+			self.limit = limit
+			self.page = page
 			if not self.api_key:
 				raise ValueError( 'The News API key is required.' )
 			
@@ -2263,11 +2281,15 @@ class TheNews( Fetcher ):
 				if published_on and published_on.strip( ):
 					self.params[ 'published_on' ] = published_on.strip( )
 				
-				self.params[ 'headlines_per_category' ] = max( 1,
-					min( headlines_per_category, 10 ) )
+				throw_if( 'headlines_per_category', headlines_per_category if type( headlines_per_category ) is int
+					and 1 <= headlines_per_category <= 10 else None )
+				throw_if( 'include_similar', True if type( include_similar ) is bool else None )
+				self.headlines_per_category = headlines_per_category
+				self.include_similar = include_similar
+				self.params[ 'headlines_per_category' ] = self.headlines_per_category
 				
 				self.params[ 'include_similar' ] = \
-					'true' if include_similar else 'false'
+					'true' if self.include_similar else 'false'
 			
 			elif self.endpoint == 'sources':
 				if categories and categories.strip( ):
@@ -2292,8 +2314,9 @@ class TheNews( Fetcher ):
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'TheNews'
-			exception.method = "fetch( self, **kwargs ) -> Dict[ str, Any ]"
-			raise exception
+			exception.method = 'fetch( self, endpoint, query, language, categories, exclude_categories, locale, domains, exclude_domains, source_ids, exclude_source_ids, published_after, published_before, published_on, sort, limit, page, include_similar, headlines_per_category, time ) -> Dict[ str, Any ]'
+			Logger( ).write( exception )
+			raise exception from None
 
 class GoogleSearch( Fetcher ):
 	"""Google Search fetcher.
@@ -7166,7 +7189,8 @@ class StarMap( Fetcher ):
 			throw_if( 'name', name )
 			self.name = name
 			self.object = self.name.strip( )
-			self.zoom = max( 1, min( zoom, 18 ) )
+			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			self.zoom = zoom
 			self.box_color = box_color or 'yellow'
 			self.show_box = show_box
 			self.timeout = time
@@ -7226,7 +7250,8 @@ class StarMap( Fetcher ):
 			throw_if( 'dec', dec )
 			self.right_ascension = ra
 			self.declination = dec
-			self.zoom = max( 1, min( zoom, 18 ) )
+			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			self.zoom = zoom
 			self.box_color = box_color or 'yellow'
 			self.show_box = show_box
 			self.show_grid = show_grid
@@ -7292,7 +7317,8 @@ class StarMap( Fetcher ):
 			
 			self.right_ascension = ra
 			self.declination = dec
-			self.zoom = max( 1, min( zoom, 18 ) )
+			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			self.zoom = zoom
 			self.image_source = (image_source or 'DSS2').strip( )
 			self.show_grid = show_grid
 			self.show_lines = show_lines
