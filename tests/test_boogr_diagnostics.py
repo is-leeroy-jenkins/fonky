@@ -60,6 +60,37 @@ class DiagnosticTests( unittest.TestCase ):
 			self.assertNotIn( 'private-value', str( rows ) )
 			self.assertTrue( error.logged )
 
+	def test_unconfigured_api_token_redaction( self ) -> None:
+		"""Protect provider API token parameters without a configured secret."""
+		text = boogr.redact_credentials( 'https://example.org/?api_token=unknown-secret&page=1' )
+		self.assertNotIn( 'unknown-secret', text )
+		self.assertIn( 'page=1', text )
+
+	def test_configuration_argument_validation( self ) -> None:
+		"""Reject invalid caller arguments while retaining environment fallback."""
+		for operation, default in ( (cfg.get_bool, False), (cfg.get_int, 0),
+			(cfg.get_float, 0.0), (cfg.get_text, ''), (cfg.get_path, Path( '.' )) ):
+			with self.subTest( operation=operation.__name__ ):
+				with self.assertRaises( ValueError ):
+					operation( ' ', default )
+				with self.assertRaises( ValueError ):
+					operation( 'FONKY_TEST_INVALID_DEFAULT', None )
+		with patch.dict( 'os.environ', { 'FONKY_TEST_INTEGER': 'invalid' } ):
+			self.assertEqual( cfg.get_int( 'FONKY_TEST_INTEGER', 0 ), 0 )
+		cfg.throw_if( 'zero', 0 )
+		cfg.throw_if( 'false', False )
+
+	def test_logger_quoted_table_name( self ) -> None:
+		"""Persist diagnostics to a configured table whose name contains spaces."""
+		with tempfile.TemporaryDirectory( ) as directory:
+			path = str( Path( directory ) / 'exceptions.db' )
+			error = boogr.Error( ValueError( 'example' ) )
+			with patch.object( cfg, 'LOG_PATH', path ), patch.object( cfg, 'LOG_FILE', 'Test Errors' ):
+				boogr.Logger( ).write( error )
+			with sqlite3.connect( path ) as connection:
+				self.assertEqual( connection.execute( 'SELECT count(*) FROM "Test Errors"' ).fetchone( )[0], 1 )
+			self.assertTrue( error.logged )
+
 
 if __name__ == '__main__':
 	unittest.main( )
