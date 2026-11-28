@@ -18868,52 +18868,12 @@ class EoNet( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'source', 'category', 'status', 'limit', 'days',
 				'start_date', 'end_date', 'bbox', 'params', 'payload', 'result', 'response', 'url',
-				'timeout', 'agents', 'headers', 'validate_endpoint', 
+				'timeout', 'agents', 'headers', 
 				'validate_bbox', 'validate_date_pair',
 				'shape_event_rows', 'shape_category_rows', 'summarize_rows', 'package_response',
 				'request', 'fetch_events', 'fetch_categories', 'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in NASA EONET environmental event data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).lower( )
-			allowed = {
-					'events',
-					'categories'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "endpoint must be 'events' or 'categories'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def validate_bbox( self, bbox: str ) -> str:
 		"""Validate bbox.
 
@@ -19242,7 +19202,8 @@ class EoNet( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if self.endpoint not in { 'events', 'categories' }:
+				raise ValueError( 'Unsupported EONET endpoint.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { }
@@ -22364,61 +22325,13 @@ class OpenAQ( Fetcher ):
 		return [ 'base_url', 'api_key', 'mode', 'endpoint', 'location_id', 'parameter_id',
 				'country_id', 'coordinates', 'radius', 'providers_id', 'parameters_id', 'limit',
 				'page', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_endpoint', 
+				'headers', 
 				'coalesce_results', 'shape_resource_rows', 'shape_location_rows',
 				'shape_latest_rows', 'summarize_rows', 'package_response', 'request',
 				'fetch_countries', 'fetch_providers', 'fetch_parameters', 'fetch_parameter_latest',
 				'fetch_locations', 'fetch_latest', 'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in OpenAQ location, measurement, and air-
-		    quality records. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).strip( '/' )
-			
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			if not re.fullmatch(
-					r'(countries|providers|parameters|locations|'
-					r'parameters/\d+/latest|locations/\d+/latest)',
-					value
-			):
-				raise ValueError(
-					'Unsupported OpenAQ endpoint path.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_results( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce results.
 
@@ -22802,7 +22715,8 @@ class OpenAQ( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if not isinstance( self.endpoint, str ) or not re.fullmatch( r'(countries|providers|parameters|locations|parameters/\d+/latest|locations/\d+/latest)', self.endpoint ):
+				raise ValueError( 'Unsupported OpenAQ endpoint path.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { }
@@ -23316,86 +23230,13 @@ class Firms( Fetcher ):
 		"""
 		return [ 'base_url', 'map_key', 'mode', 'source', 'area_coordinates', 'day_range', 'date',
 				'sensor', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_source',
-				'validate_sensor', 
+				'headers', 
+				
 				'validate_area_coordinates', 'csv_to_rows', 'summarize_rows', 'package_response',
 				'request_csv', 'fetch_area', 'fetch_data_availability', 'fetch', 'create_schema' ]
 	
-	def validate_source( self, source: str ) -> str:
-		"""Validate source.
 
-		Purpose:
-		    Validates and normalizes source before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
 
-		Args:
-		    source: Provider source identifier used to restrict or classify results.
-
-		Returns:
-		    str: Validated source value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'source', source )
-			self.source = source
-			
-			value = self.source.strip( ).upper( )
-			allowed = { 'LANDSAT_NRT', 'MODIS_NRT', 'MODIS_SP', 'VIIRS_NOAA20_NRT',
-					'VIIRS_NOAA20_SP', 'VIIRS_NOAA21_NRT', 'VIIRS_SNPP_NRT', 'VIIRS_SNPP_SP' }
-			
-			if value not in allowed:
-				raise ValueError( 'Unsupported FIRMS source. Use one of the app-supported '
-				                  'LANDSAT, MODIS, or VIIRS source identifiers.' )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_source( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_sensor( self, sensor: str ) -> str:
-		"""Validate sensor.
-
-		Purpose:
-		    Validates and normalizes sensor before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
-
-		Args:
-		    sensor: Sensor or instrument filter applied to provider results.
-
-		Returns:
-		    str: Validated sensor value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'sensor', sensor )
-			self.sensor = sensor
-			value = self.sensor.strip( ).upper( )
-			allowed = { 'ALL', 'LANDSAT', 'MODIS', 'VIIRS_SNPP', 'VIIRS_NOAA20', 'VIIRS_NOAA21' }
-			if value not in allowed:
-				raise ValueError( 'Unsupported FIRMS sensor. Use ALL, LANDSAT, MODIS, '
-				                  'VIIRS_SNPP, VIIRS_NOAA20, or VIIRS_NOAA21.' )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_sensor( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def validate_area_coordinates( self, area_coordinates: str='world' ) -> str:
 		"""Validate area coordinates.
 
@@ -23639,7 +23480,9 @@ class Firms( Fetcher ):
 			throw_if( 'source', source )
 			self.source = source
 			self.mode = 'area'
-			self.source = self.validate_source( self.source )
+			if self.source not in { 'LANDSAT_NRT', 'MODIS_NRT', 'MODIS_SP', 'VIIRS_NOAA20_NRT',
+					'VIIRS_NOAA20_SP', 'VIIRS_NOAA21_NRT', 'VIIRS_SNPP_NRT', 'VIIRS_SNPP_SP' }:
+				raise ValueError( 'Unsupported FIRMS source.' )
 			self.area_coordinates = self.validate_area_coordinates( area_coordinates )
 			self.day_range = day_range
 			self.date = date
@@ -23686,7 +23529,10 @@ class Firms( Fetcher ):
 		"""
 		try:
 			self.mode = 'data-availability'
-			self.sensor = self.validate_sensor( sensor )
+			throw_if( 'sensor', sensor )
+			self.sensor = sensor
+			if self.sensor not in { 'ALL', 'LANDSAT', 'MODIS', 'VIIRS_SNPP', 'VIIRS_NOAA20', 'VIIRS_NOAA21' }:
+				raise ValueError( 'Unsupported FIRMS sensor.' )
 			self.timeout = time
 			self.params = { 'sensor': self.sensor }
 			self.url = (f'{self.base_url}/data_availability/csv/'
@@ -23911,129 +23757,16 @@ class OpenSky( Fetcher ):
 				'base_url', 'client_id', 'client_secret', 'access_token', 'mode', 'endpoint',
 				'icao24', 'airport', 'begin', 'end', 'time_value', 'lamin', 'lomin', 'lamax',
 				'lomax', 'extended', 'params', 'payload', 'agents', 
-				'validate_endpoint', 'validate_icao24', 'validate_airport', 'validate_epoch',
+				'validate_epoch',
 				'validate_time_range', 'validate_latitude', 'validate_longitude', 'validate_bbox',
 				'authenticate', 'request', 'normalize_states',
 				'normalize_flights', 'normalize_track', 'fetch_states', 'fetch_flights_aircraft',
 				'fetch_arrivals_airport', 'fetch_departures_airport', 'fetch_track_aircraft',
 				'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
 
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
 
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			value = self.endpoint.strip( )
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			allowed = { '/states/all', '/flights/aircraft', '/flights/arrival',
-					'/flights/departure', '/tracks/all' }
-			
-			if value not in allowed:
-				raise ValueError( 'Unsupported OpenSky endpoint path.' )
-			
-			return value
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_icao24( self, icao24: str ) -> str:
-		"""Validate icao24.
-
-		Purpose:
-		    Validates and normalizes icao24 before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    icao24: 24-bit ICAO aircraft transponder address.
-
-		Returns:
-		    str: Validated icao24 value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'icao24', icao24 )
-			self.icao24 = icao24
-			value = self.icao24.strip( ).lower( )
-			if not re.fullmatch( r'[0-9a-f]{6}', value ):
-				raise ValueError( 'icao24 must be a six-character hexadecimal address.' )
-			
-			return value
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_icao24( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_airport( self, airport: str ) -> str:
-		"""Validate airport.
-
-		Purpose:
-		    Validates and normalizes airport before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    airport: ICAO airport identifier used to query arrivals or departures.
-
-		Returns:
-		    str: Validated airport value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'airport', airport )
-			self.airport = airport
-			value = self.airport.strip( ).upper( )
-			if not re.fullmatch( r'[A-Z0-9]{4}', value ):
-				raise ValueError( 'airport must be a four-character ICAO airport code.' )
-			
-			return value
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_airport( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def validate_epoch( self, name: str, value: Any ) -> int:
 		"""Validate epoch.
 
@@ -24328,7 +24061,9 @@ class OpenSky( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if self.endpoint not in { '/states/all', '/flights/aircraft', '/flights/arrival',
+					'/flights/departure', '/tracks/all' }:
+				raise ValueError( 'Unsupported OpenSky endpoint path.' )
 			self.authenticate( )
 			
 			self.url = f'{self.base_url}{self.endpoint}'
@@ -24579,7 +24314,10 @@ class OpenSky( Fetcher ):
 		"""
 		try:
 			self.mode = 'states_bbox'
-			self.icao24 = self.validate_icao24( icao24 ) if (icao24 or '').strip( ) else ''
+			self.icao24 = icao24
+			if self.icao24 != '':
+				if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+					raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
 			self.time_value = (
 					self.validate_epoch( 'time_value', time_value ) if time_value is not None else
 					None)
@@ -24654,7 +24392,8 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'flights_aircraft'
-			self.icao24 = self.validate_icao24( self.icao24 )
+			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'icao24': self.icao24, 'begin': self.begin, 'end': self.end, }
 			
@@ -24702,7 +24441,8 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'arrivals_airport'
-			self.airport = self.validate_airport( self.airport )
+			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
+				raise ValueError( 'airport must be a four-character ICAO airport code.' )
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
@@ -24750,7 +24490,8 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'departures_airport'
-			self.airport = self.validate_airport( self.airport )
+			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
+				raise ValueError( 'airport must be a four-character ICAO airport code.' )
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
@@ -24792,7 +24533,8 @@ class OpenSky( Fetcher ):
 			throw_if( 'icao24', icao24 )
 			self.icao24 = icao24
 			self.mode = 'track_aircraft'
-			self.icao24 = self.validate_icao24( self.icao24 )
+			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
 			self.time_value = (
 				self.validate_epoch( 'time_value', time_value ) if time_value is not None else 0)
 			self.params = { 'icao24': self.icao24, 'time': self.time_value, }
