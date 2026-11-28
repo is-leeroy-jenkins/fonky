@@ -52,11 +52,12 @@ from __future__ import annotations
 
 import inspect
 import types
-from .boogr import Error
+from .boogr import Error, redact_credentials
 from typing import Any, Dict, List, Optional, Union, get_args, get_origin, get_type_hints, Callable
 
 from pydantic import BaseModel, ConfigDict
 from requests import Response
+from requests.structures import CaseInsensitiveDict
 
 def throw_if( name: str, value: Any ) -> None:
 	"""Validate a required model argument.
@@ -948,14 +949,14 @@ class Result( ):
 		status_code (int | None): HTTP status code returned by the request.
 		text (str | None): Response body text.
 		encoding (str | None): Response encoding reported by ``requests``.
-		headers (str | None): Response headers captured from the response object.
+		headers (CaseInsensitiveDict): Case-insensitive HTTP response headers.
 		response (Response | None): Original ``requests.Response`` object.
 	"""
 	url: Optional[ str ]
 	status_code: Optional[ int ]
 	text: Optional[ str ]
 	encoding: Optional[ str ]
-	headers: Optional[ str ]
+	headers: CaseInsensitiveDict
 	response: Optional[ Response ]
 	
 	def __init__( self, response: Response ) -> None:
@@ -993,7 +994,7 @@ class Result( ):
 		         'headers',
 		         'has_html',
 		         'to_dict',
-		         'from_response' ]
+		         'to_tool_dict' ]
 	
 	def to_dict( self ) -> Dict[ str, Any ]:
 		"""Convert the result to a dictionary.
@@ -1015,6 +1016,29 @@ class Result( ):
 					'headers': dict( self.headers ),
 			}
 	
+
+	def to_tool_dict( self ) -> Dict[ str, Any ]:
+		"""Serialize a response for an AI tool result.
+
+		Purpose:
+			Preserves the existing result fields without exposing the raw Response object.
+			Removes authentication and cookie headers and redacts recognized credentials
+			from metadata. Redacts configured secret values in the response body without
+			reinterpreting ordinary document text. The underlying HTTP response remains unchanged.
+
+		Returns:
+			Dict[str, Any]: JSON-compatible response metadata and body.
+		"""
+		result = self.to_dict( )
+		result[ 'url' ] = redact_credentials( self.url ) if self.url is not None else None
+		result[ 'text' ] = redact_credentials( self.text, recognize_fields=False ) if self.text is not None else None
+		result[ 'headers' ] = { name: redact_credentials( value )
+			for name, value in self.headers.items( )
+			if name.lower( ) not in ( 'authorization', 'proxy-authorization', 'cookie',
+				'set-cookie', 'x-api-key', 'x-app-token', 'www-authenticate',
+				'proxy-authenticate', 'authentication-info' ) }
+		return result
+
 	@property
 	def has_html( self ) -> bool:
 		"""Indicate whether response text is available.

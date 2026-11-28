@@ -223,12 +223,12 @@ Retrieve NASA DONKI space weather endpoints.
 ### Signature
 
 ```python
-def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', time: int=20, location: str='ALL', catalog: str='ALL', notification_type: str='all', most_accurate_only: bool=True, complete_entry_only: bool=True, speed: int=0, half_angle: int=0, keyword: str='', api_key: str | None=None ) -> Any
+def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', time: int=20, location: str='ALL', catalog: str='ALL', notification_type: str='all', most_accurate_only: bool=True, complete_entry_only: bool=True, speed: int=0, half_angle: int=0, keyword: str='' ) -> Any
 ```
 
 ### Purpose
 
-Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied.
 
 ### Example
 
@@ -256,7 +256,6 @@ print( result )
 | `speed` | `int` | Minimum or target speed constraint used by the space-weather query. |
 | `half_angle` | `int` | Half-angle constraint used by the space-weather query. |
 | `keyword` | `str` | Keyword used to filter provider records. |
-| `api_key` | `str | None` | Optional credential override used for the active request. |
 
 ### Returns
 
@@ -477,7 +476,7 @@ Retrieve OpenSky Network aircraft, airport, and state-vector data.
 ### Signature
 
 ```python
-def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', begin: int | None=None, end: int | None=None, time_value: int | None=None, lamin: float | None=None, lomin: float | None=None, lamax: float | None=None, lomax: float | None=None, extended: bool=False, client_id: str=None, client_secret: str=None, time: int=20 ) -> Any
+def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', begin: int | None=None, end: int | None=None, time_value: int | None=None, lamin: float | None=None, lomin: float | None=None, lamax: float | None=None, lomax: float | None=None, extended: bool=False, time: int=20 ) -> Any
 ```
 
 ### Purpose
@@ -509,8 +508,6 @@ print( result )
 | `lamax` | `float | None` | Bounding-box maximum latitude in decimal degrees. |
 | `lomax` | `float | None` | Bounding-box maximum longitude in decimal degrees. |
 | `extended` | `bool` | Whether extended OpenSky state-vector fields should be requested. |
-| `client_id` | `str` | Optional credential override used for the active request. |
-| `client_secret` | `str` | Optional credential override used for the active request. |
 | `time` | `int` | Request timeout in seconds. |
 
 ### Returns

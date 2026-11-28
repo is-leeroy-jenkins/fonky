@@ -7,6 +7,11 @@ reads these values during import with `os.getenv(...)`.
 
 | `config.py` constant | Environment variable | Service / setting |
 |---|---|---|
+| `AGENTS` | `FONKY_USER_AGENT` | HTTP user agent (default `Fonky/0.1.0`) |
+| `WEB_ALLOW_PRIVATE_NETWORK` | `FONKY_WEB_ALLOW_PRIVATE_NETWORK` | Permit nonpublic destinations (default false; trusted deployments only) |
+| `WEB_ALLOW_BROWSER` | `FONKY_WEB_ALLOW_BROWSER` | Permit Playwright execution (default false; requires isolated network egress) |
+| `WEB_MAX_RESPONSE_BYTES` | `FONKY_WEB_MAX_RESPONSE_BYTES` | Positive decoded HTTP body limit (default 8388608 bytes) |
+| `WEB_MAX_REDIRECTS` | `FONKY_WEB_MAX_REDIRECTS` | Nonnegative HTTP redirect limit (default 5) |
 | `AIRNOW_API_KEY` | `AIRNOW_API_KEY` | AirNow |
 | `CLAUDE_API_KEY` | `CLAUDE_API_KEY` | Anthropic Claude |
 | `CONGRESS_API_KEY` | `CONGRESS_API_KEY` | Congress.gov / congressional data |
@@ -44,7 +49,7 @@ reads these values during import with `os.getenv(...)`.
 | `OPENAQ_API_KEY` | `OPENAQ_API_KEY` | OpenAQ |
 | `OPENSKY_API_CLIENT_ID` | `OPENSKY_API_CLIENT_ID` | OpenSky API client ID |
 | `OPENSKY_API_CREDENTIALS` | `OPENSKY_API_CREDENTIALS` | OpenSky API credentials |
-| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_ID` | OpenSky API client secret binding in current config.py |
+| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_SECRET` | OpenSky OAuth client secret; falls back to `OPENSKY_API_CREDENTIALS` |
 | `CENSUS_API_KEY` | `CENSUS_API_KEY` | U.S. Census |
 | `SOCRATA_API_KEY` | `SOCRATA_API_KEY` | Socrata |
 | `HEALTHDATA_API_KEY` | `HEALTHDATA_API_KEY` | HealthData.gov |
@@ -141,6 +146,7 @@ NASA_API_KEY=
 NASA_EARTHDATA_TOKEN=
 SKY_MAP_TOKEN=
 OPENSKY_API_CLIENT_ID=
+OPENSKY_API_CLIENT_SECRET=
 OPENSKY_API_CREDENTIALS=
 ```
 
@@ -210,6 +216,7 @@ O365_CLIENT_ID=
 O365_CLIENT_SECRET=
 OPENAQ_API_KEY=
 OPENSKY_API_CLIENT_ID=
+OPENSKY_API_CLIENT_SECRET=
 OPENSKY_API_CREDENTIALS=
 CENSUS_API_KEY=
 SOCRATA_API_KEY=
@@ -232,14 +239,23 @@ The Python constant name and the environment-variable name are not always identi
 | `THENEWS_API_KEY` | `THENEWSAPI_API_KEY` |
 | `USGS_WATERDATA_API_KEY` | `USGS_API_KEY` |
 | `DATA_GOV_API_KEY` | `DATAGOV_API_KEY` |
-| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_ID` in the current source |
+| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_SECRET` |
 
-!!! warning "OpenSky client-secret binding"
-    The current `config.py` reads `OPENSKY_API_CLIENT_SECRET` from `OPENSKY_API_CLIENT_ID`.
-    This page documents the current source behavior. Correct the binding in `config.py` separately
-    if a dedicated client-secret variable is intended.
+!!! note "OpenSky client-secret compatibility"
+    Configure `OPENSKY_API_CLIENT_ID` and `OPENSKY_API_CLIENT_SECRET` for OAuth authentication.
+    Existing deployments using `OPENSKY_API_CREDENTIALS` as the secret remain supported when the dedicated secret is unset.
 
 ## Secret Handling
 
 Keep populated `.env` files, OAuth tokens, service-account files, and other credentials outside
 source control. Commit only empty templates or documented variable names.
+
+## Web retrieval security
+
+WebFetcher checks initial and redirect destinations for public DNS addresses by default and rejects oversized decoded HTTP bodies before HTML parsing. It disables implicit environment proxies and netrc credentials for its HTTP requests. DNS checks are not connection pinning and cannot prevent DNS rebinding; enforce network egress restrictions independently. Browser retrieval is disabled by default because redirects and subresources cannot be fully controlled by URL prechecks. Enable it only in a separately isolated browser environment. The crawler's `max_bytes` remains a separate extraction limit; it does not increase the deployment body limit.
+
+GovInfo (`GovData`), Congress.gov, AirNow and NASA FIRMS retain authentication credentials in internal request state but exclude the authentication query parameter or FIRMS map-key path segment from returned request metadata. Raw provider payloads remain unchanged; callers must not expose internal request state directly to agents.
+
+### Constructor-owned credentials
+
+TheNews, GoogleSearch, GoogleGeocoding, SpaceWeather and OpenSky use configuration loaded by their constructors. Their retrieval methods and corresponding agent tools no longer accept `api_key`, `cse_id`, `client_id` or `client_secret` overrides. Configure `THENEWSAPI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_CSE_ID`, `NASA_API_KEY`, and the OpenSky OAuth variables before creating clients. NASA DONKI retains its documented DEMO_KEY fallback; OpenSky retains anonymous access when both credentials are absent.

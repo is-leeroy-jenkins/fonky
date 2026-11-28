@@ -50,17 +50,65 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import traceback
 from datetime import datetime
 from pathlib import Path
-from sys import exc_info
 from typing import Any, List
+from urllib.parse import quote, quote_plus
 
 from . import config as cfg
 
 HEADLESS = ("STREAMLIT_SERVER_RUNNING" in os.environ
             or "streamlit" in os.environ.get( "PYTHONPATH", "" ).lower( ))
+
+def redact_credentials( text: str, recognize_fields: bool=True ) -> str:
+	"""Redact configured credentials and recognizable authentication values.
+
+	Purpose:
+		Protects diagnostic text and serialized request metadata at an output boundary.
+		Recognizes configured secrets, their URL-encoded representations, common
+		credential assignments, authorization tokens, and NASA FIRMS map-key paths.
+
+	Args:
+		text (str): Text to protect; an empty string is valid.
+		recognize_fields (bool): Redact recognizable credential fields as well as configured
+			secrets. Disable for arbitrary document bodies to preserve unrelated content.
+
+	Returns:
+		str: Text with recognized credential values replaced by a redaction marker.
+	"""
+	secrets = (
+		cfg.AIRNOW_API_KEY, cfg.CLAUDE_API_KEY, cfg.CONGRESS_API_KEY,
+		cfg.CHROMA_API_KEY, cfg.CENSUS_API_KEY, cfg.DATAGOV_API_KEY,
+		cfg.GEOAPIFY_API_KEY, cfg.GEOCODING_API_KEY, cfg.GEMINI_API_KEY,
+		cfg.GOOGLE_API_KEY, cfg.GOVINFO_API_KEY, cfg.GOOGLE_WEATHER_API_KEY,
+		cfg.HUGGINGFACE_API_KEY, cfg.IPINFO_API_KEY, cfg.OPENAI_API_KEY,
+		cfg.PINECONE_API_KEY, cfg.LANGSMITH_API_KEY, cfg.LLAMAINDEX_API_KEY,
+		cfg.LLAMACLOUD_API_KEY, cfg.MISTRAL_API_KEY, cfg.NASA_API_KEY,
+		cfg.NASA_EARTHDATA_TOKEN, cfg.NEWS_API_KEY, cfg.THENEWS_API_KEY,
+		cfg.WEATHERAPI_API_KEY, cfg.XAI_API_KEY, cfg.O365_CLIENT_SECRET,
+		cfg.OPENAQ_API_KEY, cfg.OPENSKY_API_CREDENTIALS, cfg.OPENSKY_API_CLIENT_SECRET,
+		cfg.SOCRATA_API_KEY, cfg.HEALTHDATA_API_KEY, cfg.USGS_WATERDATA_API_KEY,
+		cfg.FIRMS_MAP_KEY, cfg.PURPLEAIR_API_KEY, cfg.SKY_MAP_TOKEN )
+	values = { representation for secret in secrets if secret
+		for representation in (secret, quote( secret, safe='' ), quote_plus( secret )) }
+	if values:
+		pattern = '|'.join( re.escape( value ) for value in sorted( values, key=len, reverse=True ) )
+		text = re.sub( pattern, '[REDACTED]', text )
+	if not recognize_fields:
+		return text
+	text = re.sub( r"(?i)(\b(?:api[_-]?key|map[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|token|x-app-token|x-api-key)['\"]?\s*[:=]\s*['\"]?)([^&\s'\"<>,;}]+)",
+		r'\1[REDACTED]', text )
+	text = re.sub( r'(?i)([?&]key=)[^&\s\'"#]+', r'\1[REDACTED]', text )
+	text = re.sub( r'(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]+',
+		r'\1[REDACTED]', text )
+	text = re.sub( r'(?i)(https?://)[^/\s@]+@', r'\1[REDACTED]@', text )
+	text = re.sub( r'(?i)(https?://firms\.modaps\.eosdis\.nasa\.gov/api/(?:area/csv|data_availability/csv|country/csv|data_availability)/)[^/\s?#]+',
+		r'\1[REDACTED]', text )
+	return text
+
 
 class Error( Exception ):
 	"""Wrap an exception with application-specific diagnostic metadata.
@@ -77,9 +125,11 @@ class Error( Exception ):
 		cause (str | None): Logical component or class responsible for the failure.
 		method (str | None): Stable method or function signature where the failure occurred.
 		module (str | None): Source module where the failure occurred.
-		type (type | None): Active exception type reported by ``sys.exc_info``.
-		trace (str): Formatted traceback text captured at wrapper construction time.
-		info (str): Combined exception type and formatted traceback text.
+		type (type): Type of the original exception.
+		message (str): Original exception message with recognized credentials redacted.
+		trace (str): Formatted traceback with recognized credentials redacted.
+		info (str): Combined exception type and redacted traceback text.
+		logged (bool): Whether this error has already been persisted successfully.
 	"""
 	
 	def __init__( self, error: Exception, heading: str=None, cause: str=None,
@@ -105,11 +155,13 @@ class Error( Exception ):
 		self.cause = cause
 		self.method = method
 		self.module = module
-		self.type = exc_info( )[ 0 ]
-		self.trace = traceback.format_exc( )
-		self.info = str( exc_info( )[ 0 ] ) + ': \r\n \r\n' + traceback.format_exc( )
+		self.type = type( error )
+		self.message = redact_credentials( str( error ) )
+		self.trace = redact_credentials( ''.join( traceback.format_exception( error ) ) )
+		self.info = str( self.type ) + ': \r\n \r\n' + self.trace
+		self.logged = False
 	
-	def __str__( self ) -> str | None:
+	def __str__( self ) -> str:
 		"""Return the captured diagnostic text.
 
 		Purpose:
@@ -120,10 +172,9 @@ class Error( Exception ):
 		Returns:
 			Captured exception information when available.
 		"""
-		if self.info is not None:
-			return self.info
+		return self.info
 	
-	def __dir__( self ) -> List[ str ] | None:
+	def __dir__( self ) -> List[ str ]:
 		"""Return the public diagnostic member names.
 
 		Purpose:
@@ -134,7 +185,7 @@ class Error( Exception ):
 		Returns:
 			Ordered diagnostic member names exposed by the wrapper.
 		"""
-		return [ 'message', 'cause', 'method', 'module', 'scaler', 'stack_trace', 'info' ]
+		return [ 'exception', 'heading', 'cause', 'method', 'module', 'type', 'message', 'trace', 'info', 'logged' ]
 
 class Logger( ):
 	"""Persist wrapped exception details to the configured SQLite logging database.
@@ -212,13 +263,15 @@ class Logger( ):
 			Persists a wrapped Error object to the configured SQLite database using the standard
 			Fonky exception schema. Logging is intentionally failure-safe: a database or filesystem
 			failure during logging is suppressed so it does not mask the original application error.
+			An Error instance is persisted at most once after a successful write.
 
 		Args:
 			error (Error): Wrapped exception object containing diagnostic metadata to persist.
 		"""
 		try:
+			if error.logged:
+				return None
 			self.create_table( )
-			message = str( getattr( error, 'exception', '' ) )
 			self.query = f'''
 				INSERT INTO {self.table} (
 					created,
@@ -233,15 +286,16 @@ class Logger( ):
 			'''
 			self.values = (
 					datetime.now( ).isoformat( timespec='seconds' ),
-					getattr( error, 'cause', None ),
-					getattr( error, 'module', None ),
-					getattr( error, 'method', None ),
-					message,
-					getattr( error, 'info', None ),
-					getattr( error, 'trace', None ),
+					error.cause,
+					error.module,
+					error.method,
+					error.message,
+					error.info,
+					error.trace,
 			)
 			with sqlite3.connect( self.path ) as connection:
 				connection.execute( self.query, self.values )
 				connection.commit( )
+			error.logged = True
 		except Exception:
 			return None
