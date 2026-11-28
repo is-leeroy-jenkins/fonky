@@ -24,13 +24,11 @@ def _files( ) -> File:
         raise PermissionError( 'FONKY_LOCAL_ROOT must identify an approved workspace.' )
     return File( root=root )
 
-
 def _path( path: str ) -> str:
     """Resolve a relative path inside the trusted workspace."""
     if Path( path ).is_absolute( ):
         raise PermissionError( 'Only workspace-relative paths are allowed.' )
     return str( _files( ).resolve( path ) )
-
 
 def _existing( path: str ) -> str:
     """Resolve an existing workspace file."""
@@ -39,7 +37,6 @@ def _existing( path: str ) -> str:
         raise FileNotFoundError( resolved )
     return resolved
 
-
 def _new( path: str ) -> str:
     """Resolve a new workspace file without replacing an existing file."""
     resolved = _path( path )
@@ -47,24 +44,20 @@ def _new( path: str ) -> str:
         raise FileExistsError( resolved )
     return resolved
 
-
 def _require_write( ) -> None:
     """Require host permission for document and mailbox changes."""
     if os.environ.get( 'FONKY_LOCAL_WRITE_ENABLED' ) != '1':
         raise PermissionError( 'Local writes require host opt-in.' )
-
 
 def _require_outlook( ) -> None:
     """Require host permission to access the local Outlook profile."""
     if os.environ.get( 'FONKY_LOCAL_OUTLOOK_ENABLED' ) != '1':
         raise PermissionError( 'Outlook access requires host opt-in.' )
 
-
 def _require_desktop( ) -> None:
     """Require host permission to inspect desktop windows."""
     if os.environ.get( 'FONKY_LOCAL_DESKTOP_ENABLED' ) != '1':
         raise PermissionError( 'Desktop inspection requires host opt-in.' )
-
 
 def local_calculate( expression: str ) -> float:
     """Evaluate a restricted arithmetic expression.
@@ -79,7 +72,6 @@ def local_calculate( expression: str ) -> float:
         float: Result of the local operation.
     """
     return Calculator( ).evaluate_expression( expression )
-
 
 def local_percentage( value: float, percent: float ) -> float:
     """Calculate a percentage of a numeric value.
@@ -96,7 +88,6 @@ def local_percentage( value: float, percent: float ) -> float:
     """
     return Calculator( ).percentage( value, percent )
 
-
 def local_file_list( directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
     """List files inside the approved local workspace.
 
@@ -112,7 +103,6 @@ def local_file_list( directory: str = '.', pattern: str = '*', recursive: bool =
         list[str]: Result of the local operation.
     """
     return _files( ).list_files( directory, pattern, recursive )
-
 
 def local_file_read( path: str ) -> str:
     """Read a small text file from the approved local workspace.
@@ -132,7 +122,6 @@ def local_file_read( path: str ) -> str:
         raise ValueError( 'Text file exceeds 1 MiB.' )
     return files.read_text( path )
 
-
 def local_file_exists( path: str ) -> bool:
     """Check whether an approved workspace path exists.
 
@@ -146,7 +135,6 @@ def local_file_exists( path: str ) -> bool:
         bool: Result of the local operation.
     """
     return _files( ).exists( path )
-
 
 def local_file_info( path: str ) -> str:
     """Return JSON metadata for an approved workspace path.
@@ -162,7 +150,6 @@ def local_file_info( path: str ) -> str:
     """
     return json.dumps( _files( ).get_info( path ), default=str )
 
-
 def local_file_hash( path: str ) -> str:
     """Calculate the SHA-256 digest of a local file.
 
@@ -176,7 +163,6 @@ def local_file_hash( path: str ) -> str:
         str: Result of the local operation.
     """
     return _files( ).calculate_hash( path )
-
 
 def local_sqlite_tables( path: str ) -> list[str]:
     """List tables in an existing SQLite database.
@@ -196,7 +182,6 @@ def local_sqlite_tables( path: str ) -> list[str]:
     finally:
         database.close( )
 
-
 def local_sqlite_schema( path: str, table: str ) -> str:
     """Return JSON column metadata for an SQLite table.
 
@@ -215,7 +200,6 @@ def local_sqlite_schema( path: str, table: str ) -> str:
         return json.dumps( database.get_schema( table ), default=str )
     finally:
         database.close( )
-
 
 def local_sqlite_query( path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
     """Execute a read-only SELECT query against an SQLite database.
@@ -244,7 +228,6 @@ def local_sqlite_query( path: str, sql: str, parameters_json: str = '[]', max_ro
     finally:
         database.close( )
 
-
 def local_excel_sheets( path: str ) -> list[str]:
     """List worksheets in an existing Excel workbook.
 
@@ -264,7 +247,6 @@ def local_excel_sheets( path: str ) -> list[str]:
     finally:
         if excel.workbook is not None:
             excel.close_workbook( )
-
 
 def local_excel_cell( path: str, sheet: str, cell: str ) -> str:
     """Read a single Excel cell as JSON.
@@ -287,7 +269,6 @@ def local_excel_cell( path: str, sheet: str, cell: str ) -> str:
     finally:
         if excel.workbook is not None:
             excel.close_workbook( )
-
 
 def local_excel_range( path: str, sheet: str, address: str ) -> str:
     """Read a bounded Excel range as JSON.
@@ -314,8 +295,8 @@ def local_excel_range( path: str, sheet: str, address: str ) -> str:
         if excel.workbook is not None:
             excel.close_workbook( )
 
-
-def local_excel_write_range( path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
+def local_excel_write_range( path: str, sheet: str, start_cell: str,
+	rows: list[list[str | int | float | bool | None]] ) -> str:
     """Write an Excel range and save the existing workbook.
 
     Purpose:
@@ -342,7 +323,6 @@ def local_excel_write_range( path: str, sheet: str, start_cell: str, rows: list[
         if excel.workbook is not None:
             excel.close_workbook( )
 
-
 def local_word_read( path: str ) -> str:
     """Read up to 100000 characters from an existing Word document.
 
@@ -362,7 +342,6 @@ def local_word_read( path: str ) -> str:
     finally:
         if word.document is not None:
             word.close_document( )
-
 
 def local_word_create( path: str, text: str ) -> str:
     """Create a new Word document without overwriting another file.
@@ -388,7 +367,6 @@ def local_word_create( path: str, text: str ) -> str:
         if word.document is not None:
             word.close_document( )
 
-
 def local_word_append( path: str, text: str ) -> str:
     """Append text to an existing Word document and save it.
 
@@ -411,7 +389,6 @@ def local_word_append( path: str, text: str ) -> str:
     finally:
         if word.document is not None:
             word.close_document( )
-
 
 def local_word_replace( path: str, old: str, new: str ) -> int:
     """Replace text in an existing Word document and save changes.
@@ -439,7 +416,6 @@ def local_word_replace( path: str, old: str, new: str ) -> int:
         if word.document is not None:
             word.close_document( )
 
-
 def local_slides_create( path: str ) -> str:
     """Create a new PowerPoint presentation without overwriting an existing file.
 
@@ -461,7 +437,6 @@ def local_slides_create( path: str ) -> str:
     finally:
         if slides.presentation is not None:
             slides.close_presentation( )
-
 
 def local_slides_add_slide( path: str, title: str ) -> int:
     """Add a titled slide to an existing PowerPoint presentation.
@@ -487,7 +462,6 @@ def local_slides_add_slide( path: str, title: str ) -> int:
         if slides.presentation is not None:
             slides.close_presentation( )
 
-
 def local_slides_add_text( path: str, slide_number: int, text: str ) -> str:
     """Add text to an existing PowerPoint slide and save.
 
@@ -512,7 +486,6 @@ def local_slides_add_text( path: str, slide_number: int, text: str ) -> str:
         if slides.presentation is not None:
             slides.close_presentation( )
 
-
 def local_outlook_messages( limit: int = 20 ) -> str:
     """List recent messages from the local Outlook profile.
 
@@ -531,7 +504,6 @@ def local_outlook_messages( limit: int = 20 ) -> str:
     outlook = Outlook( )
     outlook.connect( )
     return json.dumps( outlook.list_messages( limit ), default=str )
-
 
 def local_outlook_search( phrase: str, limit: int = 50 ) -> str:
     """Search recent Outlook messages for a phrase.
@@ -553,7 +525,6 @@ def local_outlook_search( phrase: str, limit: int = 50 ) -> str:
     outlook.connect( )
     return json.dumps( outlook.search_messages( phrase, limit ), default=str )
 
-
 def local_outlook_read( entry_id: str ) -> str:
     """Read a message from the local Outlook profile.
 
@@ -570,7 +541,6 @@ def local_outlook_read( entry_id: str ) -> str:
     outlook = Outlook( )
     outlook.connect( )
     return json.dumps( outlook.read_message( entry_id ), default=str )
-
 
 def local_outlook_draft( recipient: str, subject: str, body: str ) -> str:
     """Create an Outlook draft without sending it.
@@ -592,7 +562,6 @@ def local_outlook_draft( recipient: str, subject: str, body: str ) -> str:
     outlook.connect( )
     return outlook.create_draft( recipient, subject, body )
 
-
 def local_windows_list(  ) -> list[str]:
     """List windows in the active local Windows desktop session.
 
@@ -604,7 +573,6 @@ def local_windows_list(  ) -> list[str]:
     """
     _require_desktop( )
     return Windows( ).list_windows( )
-
 
 def local_windows_controls( title: str ) -> list[str]:
     """List controls of a selected local Windows application window.
@@ -623,7 +591,6 @@ def local_windows_controls( title: str ) -> list[str]:
     windows.find_window( title )
     return windows.list_controls( )
 
-
 def local_system_info(  ) -> str:
     """Get local operating-system information as JSON.
 
@@ -634,7 +601,6 @@ def local_system_info(  ) -> str:
         str: Result of the local operation.
     """
     return json.dumps( Shell( ).get_system_info( ), default=str )
-
 
 def local_disk_usage( path: str = '.' ) -> str:
     """Read disk-capacity statistics for a permitted workspace path.
@@ -649,7 +615,6 @@ def local_disk_usage( path: str = '.' ) -> str:
         str: Result of the local operation.
     """
     return json.dumps( Shell( ).get_disk_usage( _path( path ) ), default=str )
-
 
 def local_tool_schema( operation: Callable ) -> dict[str, object]:
     """Create a JSON Schema for a standalone local tool callable.

@@ -6413,15 +6413,9 @@ class AstroCatalog( Fetcher ):
 		"""
 		try:
 			active_mode = (mode or 'object_query').strip( ).lower( )
-			
 			if active_mode == 'object_query':
-				return self.fetch_object(
-					name=query,
-					quantity=quantity,
-					attributes=attributes,
-					arguments=arguments,
-					data_format=data_format,
-					time=time )
+				return self.fetch_object( name=query, quantity=quantity, attributes=attributes,
+					arguments=arguments, data_format=data_format, time=time )
 			
 			if active_mode == 'cone_search':
 				return self.cone_search(

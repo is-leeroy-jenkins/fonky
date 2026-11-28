@@ -61,23 +61,29 @@ from typing import Any, Callable, Sequence
 from .boogr import Error
 
 def throw_if( name: str, value: object ) -> None:
-    """Validate a required argument.
+	"""Validate a required scraper argument.
 
-    Purpose:
-        Validate a required argument.
+	Purpose:
+	    Validates that a required scraper argument is present and non-empty before network or parsing
+	    work begins. The guard rejects ``None``, blank strings, and empty container values with an
+	    argument-specific ``ValueError``.
 
-    Args:
-        name (str): Parameter name.
-        value (object): Parameter value.
+	Args:
+	    name: Argument name included in the validation error message.
+	    value: Candidate value checked for ``None``, blank text, or an empty container.
 
-    Raises:
-        ValueError: If the argument is missing or empty.
-    """
-    if value is None or (isinstance( value, str ) and not value.strip( )):
-        raise ValueError( f'Argument "{name}" cannot be empty!' )
-    
-    if isinstance( value, (list, tuple, dict, set) ) and not value:
-        raise ValueError( f'Argument "{name}" cannot be empty!' )
+	Returns:
+	    None: Validation succeeds silently; invalid values raise ``ValueError``.
+
+	Raises:
+	    ValueError: If a required value is missing, blank, or outside the supported range.
+	"""
+	if value is None:
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	if isinstance( value, str ) and (not value.strip( )):
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
 
 def sql_identifier( name: str ) -> str:
     """Quote a SQLite identifier without treating it as SQL syntax.

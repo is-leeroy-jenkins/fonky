@@ -59,7 +59,6 @@ from . import config as cfg
 from .boogr import Error, Logger
 from .models import Result
 
-
 def throw_if( name: str, value: object ) -> None:
 	"""Validate a required scraper argument.
 
@@ -651,7 +650,6 @@ class WebExtractor( Extractor ):
 			exception = Error( e )
 			exception.module = 'Foo'
 			exception.cause = ''
-			exception.method = ('create_schema( self, function: str, tool: str, description: str, '
-			                    'parameters: dict, required: list[ str ] ) -> Dict[ str, str ]')
+			exception.method = ('create_schema( self, **args ) -> Dict[ str, str ]')
 			Logger( ).write( exception )
 			raise exception
