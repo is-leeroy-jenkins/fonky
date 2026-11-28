@@ -137,5 +137,68 @@ class CredentialReuseTests( unittest.TestCase ):
         self.assertNotIn( 'validate_map_key', dir( firms ) )
 
 
+class CongressValidationTests( unittest.TestCase ):
+    """Cover canonical legislative identifiers at public request boundaries."""
+
+    def setUp( self ) -> None:
+        """Prepare an isolated Congress client with configured credentials."""
+        self.congress = fetchers.Congress( )
+        self.congress.api_key = 'test-key'
+
+    def test_canonical_identifiers_and_optional_filters( self ) -> None:
+        """Preserve list and detail endpoint paths and unfiltered list requests."""
+        response = Mock( )
+        response.json.return_value = { }
+        cases = [
+            ( lambda: self.congress.fetch_bills( 119, 'hr' ), '/bill/119/hr' ),
+            ( lambda: self.congress.fetch_bill( 119, 'hr', 1 ), '/bill/119/hr/1' ),
+            ( lambda: self.congress.fetch_laws( 119, 'pub' ), '/law/119/pub' ),
+            ( lambda: self.congress.fetch_law( 119, 'pub', 1 ), '/law/119/pub/1' ),
+            ( lambda: self.congress.fetch_reports( 119, 'hrpt' ),
+                '/committee-report/119/hrpt' ),
+            ( lambda: self.congress.fetch_report( 119, 'hrpt', 1 ),
+                '/committee-report/119/hrpt/1' ),
+            ( lambda: self.congress.fetch_bills( 119 ), '/bill/119' ),
+            ( lambda: self.congress.fetch_laws( 119 ), '/law/119' ),
+            ( lambda: self.congress.fetch_reports( 119 ), '/committee-report/119' ),
+        ]
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            for operation, suffix in cases:
+                with self.subTest( suffix=suffix ):
+                    result = operation( )
+                    self.assertEqual( request.call_args.kwargs['url'],
+                        self.congress.base_url + suffix )
+                    self.assertEqual( result['url'], self.congress.base_url + suffix )
+                    self.assertEqual( request.call_args.kwargs['params']['api_key'],
+                        'test-key' )
+
+    def test_noncanonical_and_missing_identifiers( self ) -> None:
+        """Reject invalid selectors without issuing provider requests."""
+        cases = [
+            lambda: self.congress.fetch_bills( 119, 'HR' ),
+            lambda: self.congress.fetch_bill( 119, ' hr ', 1 ),
+            lambda: self.congress.fetch_bill( 119, '', 1 ),
+            lambda: self.congress.fetch_laws( 119, 'PUB' ),
+            lambda: self.congress.fetch_law( 119, ' pub ', 1 ),
+            lambda: self.congress.fetch_law( 119, '', 1 ),
+            lambda: self.congress.fetch_reports( 119, 'HRPT' ),
+            lambda: self.congress.fetch_report( 119, ' hrpt ', 1 ),
+            lambda: self.congress.fetch_report( 119, '', 1 ),
+        ]
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for operation in cases:
+                with self.subTest( operation=operation ):
+                    with self.assertRaises( Error ):
+                        operation( )
+            request.assert_not_called( )
+
+    def test_removed_normalizers( self ) -> None:
+        """Verify the redundant identifier helpers are absent."""
+        for name in ( 'normalize_bill_type', 'normalize_law_type',
+                'normalize_report_type' ):
+            self.assertNotIn( name, dir( self.congress ) )
+            self.assertNotIn( name, vars( fetchers.Congress ) )
+
+
 if __name__ == '__main__':
     unittest.main( )
