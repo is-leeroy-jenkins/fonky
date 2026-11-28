@@ -239,6 +239,22 @@ class ConstructorCredentialTests( unittest.TestCase ):
 						client.fetch_snapshot( 1.0, 2.0, zoom=zoom )
 			get.assert_not_called( )
 
+	def test_argument_guards_do_not_use_conditional_substitution( self ) -> None:
+		"""Reject conditional argument substitution in production throw_if calls."""
+		root = Path( __file__ ).resolve( ).parents[ 1 ]
+		paths = list( root.glob( '*.py' ) )
+		for provider in ( 'gpt', 'gemini', 'grok', 'claude', 'mistral', 'langchain' ):
+			paths.extend( (root / provider).rglob( '*.py' ) )
+		for path in paths:
+			tree = ast.parse( path.read_text( encoding='utf-8' ) )
+			for node in ast.walk( tree ):
+				if isinstance( node, ast.Call ) and isinstance( node.func, ast.Name ) and node.func.id == 'throw_if':
+					with self.subTest( file=str( path.relative_to( root ) ), line=node.lineno ):
+						self.assertFalse( any( isinstance( child, ast.IfExp )
+							for argument in node.args for child in ast.walk( argument ) ) )
+						self.assertFalse( any( isinstance( child, ast.IfExp )
+							for keyword in node.keywords for child in ast.walk( keyword.value ) ) )
+
 
 if __name__ == '__main__':
 	unittest.main( )
