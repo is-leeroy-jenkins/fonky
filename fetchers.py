@@ -130,7 +130,7 @@ def encode_image( path: str ) -> str:
 	    OSError: If the file cannot be read.
 	"""
 	try:
-		throw_if( 'path', path if isinstance( path, str ) else None )
+		throw_if( 'path', path )
 		data = Path( path ).read_bytes( )
 		return base64.b64encode( data ).decode( 'utf-8' )
 	except Exception as e:
@@ -388,11 +388,10 @@ class WebFetcher( Fetcher ):
 			Error: The URL is invalid, resolution fails, or the destination is prohibited.
 		"""
 		try:
-			throw_if( 'url', url if isinstance( url, str ) else None )
+			throw_if( 'url', url )
 			parsed = urllib.parse.urlsplit( url )
-			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
-				and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url )
-				and parsed.username is None and parsed.password is None else None )
+			if not (parsed.scheme in ( 'http', 'https' ) and parsed.hostname and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url ) and parsed.username is None and parsed.password is None):
+				raise ValueError( 'Web destination violates the HTTP URL policy.' )
 			port = parsed.port
 			if port == 0:
 				raise ValueError( 'A nonzero HTTP port is required.' )
@@ -439,7 +438,7 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			self.validate_destination( url )
-			throw_if( 'time', time if type( time ) is int and time > 0 else None )
+			throw_if( 'time', time )
 			self.url = url
 			self.timeout = time
 			self.response = None
@@ -447,10 +446,6 @@ class WebFetcher( Fetcher ):
 			self.html = None
 			self.soup = None
 			self.text = None
-			throw_if( 'max_response_bytes', self.max_response_bytes if type( self.max_response_bytes ) is int
-				and self.max_response_bytes > 0 else None )
-			throw_if( 'max_redirects', self.max_redirects if type( self.max_redirects ) is int
-				and self.max_redirects >= 0 else None )
 			current_url = self.url
 			request_headers = self.headers.copy( )
 			with requests.Session( ) as session:
@@ -516,7 +511,6 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.text = re.sub( r'<script[\s\S]*?</script>', ' ', self.source_html,
 				flags=re.IGNORECASE )
@@ -579,7 +573,6 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			if self.soup.title and self.soup.title.string:
@@ -623,8 +616,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'text', True if isinstance( text, str ) else None )
-			throw_if( 'limit', limit if type( limit ) is int and limit >= 0 else None )
+			throw_if( 'limit', limit )
 			self.text = text
 			self.limit = limit
 			if len( self.text ) <= self.limit:
@@ -657,9 +649,9 @@ class WebFetcher( Fetcher ):
 		    str: Canonical value prepared for request construction or response processing.
 		"""
 		try:
-			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
+			throw_if( 'base_url', base_url )
 			self.base_url = base_url
-			throw_if( 'href', href if isinstance( href, str ) else None )
+			throw_if( 'href', href )
 			self.href = href
 			self.source_url = self.base_url
 			self.href = self.href.strip( )
@@ -729,9 +721,8 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
+			throw_if( 'base_url', base_url )
 			self.base_url = base_url
-			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_url = self.base_url
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
@@ -775,12 +766,10 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url if isinstance( url, str ) else None )
+			throw_if( 'url', url )
 			self.url = url
-			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_url = self.url
 			self.source_html = html
-			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
 			self.selected_methods = selected_methods if selected_methods is not None else [ ]
 			self.results = { }
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
@@ -874,8 +863,6 @@ class WebFetcher( Fetcher ):
 			}
 			
 			for self.method_name in self.selected_methods:
-				throw_if( 'selected_methods', self.method_name if isinstance( self.method_name, str )
-					and self.method_name in self.registry else None )
 				
 				self.label, self.extractor = self.registry[ self.method_name ]
 				self.values = self.coerce_items( self.extractor( ) )
@@ -1253,19 +1240,13 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'function', function if isinstance( function, str ) else None )
+			throw_if( 'function', function )
 			self.function = function
-			throw_if( 'tool', tool if isinstance( tool, str ) else None )
+			throw_if( 'tool', tool )
 			self.tool = tool
-			throw_if( 'description', description if isinstance( description, str ) else None )
+			throw_if( 'description', description )
 			self.description = description
-			throw_if( 'parameters', True if isinstance( parameters, dict ) and all(
-				isinstance( name, str ) and isinstance( schema, ( dict, bool ) )
-				for name, schema in parameters.items( ) ) else None )
 			self.parameters = parameters
-			throw_if( 'required', True if required is None or (isinstance( required, list )
-				and all( isinstance( name, str ) and name in self.parameters for name in required )
-				and len( required ) == len( set( required ) )) else None )
 			self.required = list( self.parameters ) if required is None else required
 			return { 'name': self.function,
 					'description': (f'{self.description} This function uses the {self.tool} service.'),
@@ -1428,7 +1409,7 @@ class WebCrawler( WebFetcher ):
 			if not self.allow_browser:
 				raise ValueError( 'Browser retrieval requires deployment authorization and isolated network egress.' )
 			self.validate_destination( url )
-			throw_if( 'timeout', timeout if type( timeout ) is int and timeout > 0 else None )
+			throw_if( 'timeout', timeout )
 			self.url = url
 			self.timeout = timeout
 			self.raw_url = None
@@ -1486,13 +1467,9 @@ class WebCrawler( WebFetcher ):
 			'title': '', 'plain_text': '', 'raw_html': '', 'links_discovered': [ ], 'data': { },
 			'errors': [ ], 'content_bytes': 0, 'truncated_by_max_bytes': False, }
 		try:
-			throw_if( 'url', url if isinstance( url, str ) else None )
-			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
-			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
-			throw_if( 'include_title', True if type( include_title ) is bool else None )
-			throw_if( 'include_basic_text', True if type( include_basic_text ) is bool else None )
-			throw_if( 'include_raw_html', True if type( include_raw_html ) is bool else None )
-			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			throw_if( 'url', url )
+			throw_if( 'max_bytes', max_bytes )
+			throw_if( 'request_timeout', request_timeout )
 			methods = selected_methods if selected_methods is not None else [ ]
 			self.fetch( url=url, time=request_timeout )
 			raw_html = self.html or ''
@@ -1566,18 +1543,12 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'seed_url', seed_url if isinstance( seed_url, str ) else None )
-			throw_if( 'max_depth', max_depth if type( max_depth ) is int and max_depth >= 0 else None )
-			throw_if( 'max_pages', max_pages if type( max_pages ) is int and max_pages > 0 else None )
-			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
-			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
-			throw_if( 'delay_seconds', delay_seconds if type( delay_seconds ) in ( int, float )
-				and 0 <= delay_seconds < float( 'inf' ) else None )
-			for name, value in ( ( 'recursive', recursive ), ( 'same_domain_only', same_domain_only ),
-				( 'include_title', include_title ), ( 'include_basic_text', include_basic_text ),
-				( 'include_raw_html', include_raw_html ) ):
-				throw_if( name, True if type( value ) is bool else None )
-			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			throw_if( 'seed_url', seed_url )
+			throw_if( 'max_depth', max_depth )
+			throw_if( 'max_pages', max_pages )
+			throw_if( 'request_timeout', request_timeout )
+			throw_if( 'max_bytes', max_bytes )
+			throw_if( 'delay_seconds', delay_seconds )
 			self.seed_url = seed_url
 			self.pages = [ ]
 			self.summary = { }
@@ -1742,16 +1713,12 @@ class ArXiv( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'question', question if isinstance( question, str ) else None )
+			throw_if( 'question', question )
 			self.question = question
 			self.query = self.question.strip( )
 			self.active_max_documents = self.max_documents if max_documents is None else max_documents
 			self.active_full_documents = self.full_documents if full_documents is None else full_documents
 			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
-			throw_if( 'max_documents', self.active_max_documents if type( self.active_max_documents ) is int
-				and 1 <= self.active_max_documents <= 300 else None )
-			throw_if( 'full_documents', True if type( self.active_full_documents ) is bool else None )
-			throw_if( 'include_metadata', True if type( self.active_include_metadata ) is bool else None )
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
@@ -2053,16 +2020,12 @@ class Wikipedia( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'question', question if isinstance( question, str ) else None )
+			throw_if( 'question', question )
 			self.question = question
 			self.query = self.question
 			self.active_language = self.language if language is None else language
 			self.active_max_documents = self.max_documents if max_documents is None else max_documents
 			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
-			throw_if( 'language', self.active_language if isinstance( self.active_language, str ) else None )
-			throw_if( 'max_documents', self.active_max_documents if type( self.active_max_documents ) is int
-				and 1 <= self.active_max_documents <= 300 else None )
-			throw_if( 'include_metadata', True if type( self.active_include_metadata ) is bool else None )
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = WikipediaRetriever( lang=self.active_language,
@@ -2200,10 +2163,10 @@ class TheNews( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'endpoint', endpoint if isinstance( endpoint, str ) else None )
-			throw_if( 'time', time if type( time ) is int and time > 0 else None )
-			throw_if( 'limit', limit if type( limit ) is int and limit > 0 else None )
-			throw_if( 'page', page if type( page ) is int and page > 0 else None )
+			throw_if( 'endpoint', endpoint )
+			throw_if( 'time', time )
+			throw_if( 'limit', limit )
+			throw_if( 'page', page )
 			self.endpoint = endpoint
 			self.timeout = time
 			self.limit = limit
@@ -2281,9 +2244,7 @@ class TheNews( Fetcher ):
 				if published_on and published_on.strip( ):
 					self.params[ 'published_on' ] = published_on.strip( )
 				
-				throw_if( 'headlines_per_category', headlines_per_category if type( headlines_per_category ) is int
-					and 1 <= headlines_per_category <= 10 else None )
-				throw_if( 'include_similar', True if type( include_similar ) is bool else None )
+				throw_if( 'headlines_per_category', headlines_per_category )
 				self.headlines_per_category = headlines_per_category
 				self.include_similar = include_similar
 				self.params[ 'headlines_per_category' ] = self.headlines_per_category
@@ -7189,7 +7150,7 @@ class StarMap( Fetcher ):
 			throw_if( 'name', name )
 			self.name = name
 			self.object = self.name.strip( )
-			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			throw_if( 'zoom', zoom )
 			self.zoom = zoom
 			self.box_color = box_color or 'yellow'
 			self.show_box = show_box
@@ -7250,7 +7211,7 @@ class StarMap( Fetcher ):
 			throw_if( 'dec', dec )
 			self.right_ascension = ra
 			self.declination = dec
-			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			throw_if( 'zoom', zoom )
 			self.zoom = zoom
 			self.box_color = box_color or 'yellow'
 			self.show_box = show_box
@@ -7317,7 +7278,7 @@ class StarMap( Fetcher ):
 			
 			self.right_ascension = ra
 			self.declination = dec
-			throw_if( 'zoom', zoom if type( zoom ) is int and 1 <= zoom <= 18 else None )
+			throw_if( 'zoom', zoom )
 			self.zoom = zoom
 			self.image_source = (image_source or 'DSS2').strip( )
 			self.show_grid = show_grid
@@ -19075,7 +19036,6 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'records', True if isinstance( records, list ) and all( isinstance( record, dict ) for record in records ) else None )
 			self.records = records
 			rows: List[ Dict[ str, Any ] ] = [ ]
 			
@@ -19130,7 +19090,6 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			max_aqi = None
@@ -25773,7 +25732,6 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'csv_text', True if isinstance( csv_text, str ) else None )
 			self.csv_text = csv_text
 			text = self.csv_text or ''
 			if not text.strip( ):
@@ -25816,7 +25774,6 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			first_date = ''
@@ -25862,7 +25819,6 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			self.result = { 'mode': self.mode, 'url': self.url.replace( f'/{self.map_key}/', '/[REDACTED]/', 1 ) if self.map_key else self.url,
 					'params': self.params.copy( ),
@@ -26639,7 +26595,7 @@ class OpenSky( Fetcher ):
 				raise ValueError( 'OpenSky returned an invalid authentication response.' )
 
 			token = token_payload.get( 'access_token' )
-			throw_if( 'access_token', token if isinstance( token, str ) else None )
+			throw_if( 'access_token', token )
 			self.access_token = token
 			self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
 			return self.access_token
