@@ -42,9 +42,7 @@
   ******************************************************************************************
   '''
 
-
 from __future__ import annotations
-
 import ast
 import hashlib
 import math
@@ -62,11 +60,6 @@ from typing import Any, Callable, Sequence
 
 from .boogr import Error
 
-
-# ==========================================================================================
-# VALIDATION AND PLATFORM SUPPORT
-# ==========================================================================================
-
 def throw_if( name: str, value: object ) -> None:
     """Validate a required argument.
 
@@ -82,10 +75,9 @@ def throw_if( name: str, value: object ) -> None:
     """
     if value is None or (isinstance( value, str ) and not value.strip( )):
         raise ValueError( f'Argument "{name}" cannot be empty!' )
+    
     if isinstance( value, (list, tuple, dict, set) ) and not value:
         raise ValueError( f'Argument "{name}" cannot be empty!' )
-
-
 
 def sql_identifier( name: str ) -> str:
     """Quote a SQLite identifier without treating it as SQL syntax.
@@ -102,7 +94,6 @@ def sql_identifier( name: str ) -> str:
     throw_if( 'name', name )
     return '"' + name.replace( '"', '""' ) + '"'
 
-
 def require_windows( ) -> None:
     """Require a Windows desktop environment.
 
@@ -115,8 +106,7 @@ def require_windows( ) -> None:
     if sys.platform != 'win32':
         raise OSError( 'This operation requires Windows and a desktop session.' )
 
-
-def office_application( prog_id: str, visible: bool = False ) -> Any:
+def office_application( prog_id: str, visible: bool=False ) -> Any:
     """Create a dedicated Office COM application instance.
 
     Purpose:
@@ -141,12 +131,7 @@ def office_application( prog_id: str, visible: bool = False ) -> Any:
         application.Visible = visible
     return application
 
-
-# ==========================================================================================
-# LOCAL FILESYSTEM
-# ==========================================================================================
-
-class File:
+class File( ):
     """Local filesystem operations with an optional root-directory boundary.
 
     Purpose:
@@ -192,25 +177,24 @@ class File:
         get_size(): Get a file size in bytes.
         delete_directory(): Remove a directory, optionally including its contents.
     """
+    root: Path | None
+    path: str | Path
+    directory: Path
+    pattern: str
+    recursive: bool
+    entries: Any
+    encoding: str
+    content: str | bytes
+    overwrite: bool
+    source: Path
+    destination: str | Path
+    algorithm: str
+    digest: Any
+    archive: Path
+    stat: Any
+    new_name: str
 
-    root: Path | None  # Configured filesystem access boundary, if supplied.
-    path: str | Path  # Active local file, document, or database path.
-    directory: Path  # Selected filesystem directory.
-    pattern: str  # Glob expression used for file discovery.
-    recursive: bool  # Whether the current operation traverses subdirectories.
-    entries: Any  # Filesystem iterator used by the active search.
-    encoding: str  # Character encoding for text file operations.
-    content: str | bytes  # Content supplied for the active write operation.
-    overwrite: bool  # Whether an existing target may be replaced.
-    source: Path  # Resolved source of a copy or move.
-    destination: str | Path  # Resolved destination of the active operation.
-    algorithm: str  # Selected file hashing algorithm.
-    digest: Any  # Incremental cryptographic hash state.
-    archive: Path  # ZIP archive selected for compression or extraction.
-    stat: Any  # Filesystem metadata returned by Path.stat().
-    new_name: str  # Requested destination filename.
-
-    def __init__( self, root: str = '' ) -> None:
+    def __init__( self, root: str='' ) -> None:
         """Configure permitted filesystem scope.
 
         Purpose:
@@ -277,7 +261,8 @@ class File:
             exception.method = 'exists( self, path: str ) -> bool'
             raise exception
 
-    def list_files( self, directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[ str ]:
+    def list_files( self, directory: str='.', pattern: str='*',
+	    recursive: bool=False ) -> list[ str ]:
         """List files matching a glob pattern.
 
         Purpose:
@@ -294,11 +279,12 @@ class File:
         self.directory = self.resolve( directory )
         self.pattern = pattern
         self.recursive = recursive
-        self.entries = self.directory.rglob( self.pattern ) if self.recursive else self.directory.glob( self.pattern )
+        self.entries = self.directory.rglob(
+	        self.pattern ) if self.recursive else self.directory.glob( self.pattern )
         return sorted( str( entry ) for entry in self.entries if entry.is_file( ) and
             (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
 
-    def list_directories( self, directory: str = '.' ) -> list[ str ]:
+    def list_directories( self, directory: str='.' ) -> list[ str ]:
         """List immediate child directories.
 
         Purpose:
@@ -314,7 +300,7 @@ class File:
         return sorted( str( entry ) for entry in self.directory.iterdir( ) if entry.is_dir( ) and
             (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
 
-    def read_text( self, path: str, encoding: str = 'utf-8' ) -> str:
+    def read_text( self, path: str, encoding: str='utf-8' ) -> str:
         """Read a text file.
 
         Purpose:
@@ -335,11 +321,11 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'read_text( self, path: str, encoding: str = \'utf-8\' ) -> str'
+            exception.method = 'read_text( self, **args ) -> str'
             raise exception
 
-    def write_text( self, path: str, content: str, overwrite: bool = False,
-        encoding: str = 'utf-8' ) -> int:
+    def write_text( self, path: str, content: str, overwrite: bool=False,
+        encoding: str='utf-8' ) -> int:
         """Write text without overwriting an existing file by default.
 
         Purpose:
@@ -365,10 +351,10 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'write_text( self, path: str, content: str, overwrite: bool = False, encoding: str = \'utf-8\' ) -> int'
+            exception.method = 'write_text( self, **args ) -> int'
             raise exception
 
-    def copy_file( self, source: str, destination: str, overwrite: bool = False ) -> str:
+    def copy_file( self, source: str, destination: str, overwrite: bool=False ) -> str:
         """Copy a file to a new destination.
 
         Purpose:
@@ -394,10 +380,10 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'copy_file( self, source: str, destination: str, overwrite: bool = False ) -> str'
+            exception.method = 'copy_file( self, **args ) -> str'
             raise exception
 
-    def move_file( self, source: str, destination: str, overwrite: bool = False ) -> str:
+    def move_file( self, source: str, destination: str, overwrite: bool=False ) -> str:
         """Move a file without overwriting by default.
 
         Purpose:
@@ -425,7 +411,7 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'move_file( self, source: str, destination: str, overwrite: bool = False ) -> str'
+            exception.method = 'move_file( self, **args ) -> str'
             raise exception
 
     def delete_file( self, path: str ) -> None:
@@ -473,7 +459,7 @@ class File:
             exception.method = 'create_directory( self, path: str ) -> str'
             raise exception
 
-    def calculate_hash( self, path: str, algorithm: str = 'sha256' ) -> str:
+    def calculate_hash( self, path: str, algorithm: str='sha256' ) -> str:
         """Calculate a supported file digest.
 
         Purpose:
@@ -498,7 +484,7 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'calculate_hash( self, path: str, algorithm: str = \'sha256\' ) -> str'
+            exception.method = 'calculate_hash( self, **args ) -> str'
             raise exception
 
     def compress( self, directory: str, destination: str ) -> str:
@@ -557,11 +543,6 @@ class File:
                         raise PermissionError( f'Unsafe archive entry: {member.filename}' )
                 source.extractall( self.destination )
             return str( self.destination )
-
-
-    # ==========================================================================================
-    # SQLITE DATABASE
-    # ==========================================================================================
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -617,7 +598,7 @@ class File:
             exception.method = 'read_bytes( self, path: str ) -> bytes'
             raise exception
 
-    def write_bytes( self, path: str, content: bytes, overwrite: bool = False ) -> int:
+    def write_bytes( self, path: str, content: bytes, overwrite: bool=False ) -> int:
         """Write binary file contents.
 
         Purpose:
@@ -632,6 +613,7 @@ class File:
             int: Number of bytes written.
         """
         try:
+	        throw_if( 'path', path )
             throw_if( 'content', content )
             self.path = self.resolve( path )
             self.content = content
@@ -642,7 +624,7 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'write_bytes( self, path: str, content: bytes, overwrite: bool = False ) -> int'
+            exception.method = 'write_bytes( self, **args ) -> int'
             raise exception
 
     def rename_file( self, path: str, new_name: str ) -> str:
@@ -697,7 +679,7 @@ class File:
             exception.method = 'get_size( self, path: str ) -> int'
             raise exception
 
-    def delete_directory( self, path: str, recursive: bool = False ) -> None:
+    def delete_directory( self, path: str, recursive: bool=False ) -> None:
         """Remove a directory, optionally including its contents.
 
         Purpose:
@@ -726,11 +708,11 @@ class File:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'delete_directory( self, path: str, recursive: bool = False ) -> None'
+            exception.method = 'delete_directory( self, path: str, recursive: bool=False ) -> None'
             raise exception
 
 
-class Data:
+class Data( ):
     """SQLite connection and transaction operations.
 
     Purpose:
@@ -778,26 +760,26 @@ class Data:
         write_dataframe(): Write a DataFrame to SQLite.
     """
 
-    path: str | Path  # Active local file, document, or database path.
-    read_only: bool  # Whether SQLite permits write operations.
-    connection: sqlite3.Connection | None  # Managed SQLite connection, initialized on demand.
-    uri: str  # SQLite URI used for a read-only database connection.
-    sql: str  # SQL statement supplied to the current operation.
-    parameters: Sequence[Any]  # Bound parameters for the active SQL statement.
-    statement: str  # SQL statement prefix used to enforce read operations.
-    cursor: sqlite3.Cursor  # Cursor for the most recent SQLite command.
-    rows: Any  # Rows used for a database, spreadsheet, or presentation operation.
-    table: str  # Selected SQLite table or Office table name.
-    destination: str | Path  # Resolved destination of the active operation.
-    columns: Any  # Column definitions or table dimensions.
-    approved: bool  # Explicit authorization for a sensitive operation.
-    values: dict[str, Any]  # Values mapped to database columns or document elements.
-    where: str  # Trusted SQL WHERE clause supplied by the caller.
-    where_parameters: Sequence[Any]  # Bound parameters used by the SQL WHERE clause.
-    df_data: Any  # Pandas DataFrame supplied to the active data operation.
-    if_exists: str  # SQLite DataFrame table replacement policy.
+    path: str | Path
+    read_only: bool
+    connection: sqlite3.Connection | None
+    uri: str
+    sql: str
+    parameters: Sequence[Any]
+    statement: str
+    cursor: sqlite3.Cursor
+    rows: Any
+    table: str
+    destination: str | Path
+    columns: Any
+    approved: bool
+    values: dict[str, Any]
+    where: str
+    where_parameters: Sequence[Any]
+    df_data: Any
+    if_exists: str
 
-    def __init__( self, path: str, read_only: bool = False ) -> None:
+    def __init__( self, path: str, read_only: bool=False ) -> None:
         """Initialize a database wrapper without connecting.
 
         Purpose:
@@ -876,7 +858,7 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'execute_query( self, sql: str, parameters: Sequence[Any] = () ) -> list[ dict[ str, Any ] ]'
+            exception.method = 'execute_query( self, **args ) -> list[ dict[ str, Any ] ]'
             raise exception
 
     def execute_nonquery( self, sql: str, parameters: Sequence[Any] = () ) -> int:
@@ -905,7 +887,7 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'execute_nonquery( self, sql: str, parameters: Sequence[Any] = () ) -> int'
+            exception.method = 'execute_nonquery( self, **args ) -> int'
             raise exception
 
     def execute_many( self, sql: str, rows: Sequence[Sequence[Any]] ) -> int:
@@ -934,7 +916,7 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'execute_many( self, sql: str, rows: Sequence[Sequence[Any]] ) -> int'
+            exception.method = 'execute_many( self, **args ) -> int'
             raise exception
 
     def list_tables( self ) -> list[ str ]:
@@ -1071,8 +1053,6 @@ class Data:
             exception.method = 'read_dataframe( self, sql: str, parameters: Sequence[Any] = () ) -> Any'
             raise exception
 
-
-
     def create_table( self, table: str, columns: dict[str, str] ) -> None:
         """Create a table with explicitly supported SQLite column types.
 
@@ -1105,7 +1085,7 @@ class Data:
             exception.method = 'create_table( self, table: str, columns: dict[str, str] ) -> None'
             raise exception
 
-    def drop_table( self, table: str, approved: bool = False ) -> None:
+    def drop_table( self, table: str, approved: bool=False ) -> None:
         """Drop a table when expressly approved.
 
         Purpose:
@@ -1129,7 +1109,7 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'drop_table( self, table: str, approved: bool = False ) -> None'
+            exception.method = 'drop_table( self, table: str, approved: bool=False ) -> None'
             raise exception
 
     def insert_record( self, table: str, values: dict[str, Any] ) -> int:
@@ -1192,11 +1172,11 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'update_record( self, table: str, values: dict[str, Any], where: str, where_parameters: Sequence[Any] ) -> int'
+            exception.method = 'update_record( self, **args ) -> int'
             raise exception
 
     def delete_record( self, table: str, where: str,
-        where_parameters: Sequence[Any], approved: bool = False ) -> int:
+        where_parameters: Sequence[Any], approved: bool=False ) -> int:
         """Delete selected SQLite records with explicit permission.
 
         Purpose:
@@ -1226,10 +1206,10 @@ class Data:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'delete_record( self, table: str, where: str, where_parameters: Sequence[Any], approved: bool = False ) -> int'
+            exception.method = 'delete_record( self, table: str, where: str, where_parameters: Sequence[Any], approved: bool=False ) -> int'
             raise exception
 
-    def write_dataframe( self, table: str, df_data: Any, if_exists: str = 'fail' ) -> int:
+    def write_dataframe( self, table: str, df_data: Any, if_exists: str='fail' ) -> int:
         """Write a DataFrame to SQLite.
 
         Purpose:
@@ -1254,20 +1234,16 @@ class Data:
             if self.read_only:
                 raise PermissionError( 'Database is read-only.' )
             self.connect( )
-            return int( self.df_data.to_sql( self.table, self.connection, if_exists=self.if_exists, index=False ) )
-
-
-    # ==========================================================================================
-    # DETERMINISTIC CALCULATOR
-    # ==========================================================================================
+            return int( self.df_data.to_sql( self.table, self.connection,
+	            if_exists=self.if_exists, index=False ) )
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'write_dataframe( self, table: str, df_data: Any, if_exists: str = \'fail\' ) -> int'
+            exception.method = 'write_dataframe( self, **args ) -> int'
             raise exception
 
-class Calculator:
+class Calculator( ):
     """Safe arithmetic and optional Windows Calculator control.
 
     Purpose:
@@ -1300,16 +1276,16 @@ class Calculator:
         round_value(): Round a number to a specified precision.
     """
 
-    left: float  # Left arithmetic operand or horizontal slide position.
-    right: float  # Right arithmetic operand.
-    value: Any  # Value being read, written, calculated, or searched.
-    percent: float  # Percentage applied to a base numeric value.
-    expression: str  # Arithmetic expression supplied for parsing.
-    tree: ast.Expression  # Parsed abstract syntax tree of an expression.
-    node: ast.AST  # Current AST node during restricted arithmetic evaluation.
-    base: float  # Base value for exponentiation.
-    exponent: float  # Power used in exponentiation.
-    digits: int  # Decimal places used for rounding.
+    left: float
+    right: float
+    value: Any
+    percent: float
+    expression: str
+    tree: ast.Expression
+    node: ast.AST
+    base: float
+    exponent: float
+    digits: int
 
     _binary: dict[type, Callable[[Any, Any], Any]] = {
         ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -1530,12 +1506,6 @@ class Calculator:
         require_windows( )
         return subprocess.Popen( [ 'calc.exe' ] )
 
-
-# ==========================================================================================
-# SYSTEM PROCESS EXECUTION
-# ==========================================================================================
-
-
     def power( self, base: float, exponent: float ) -> float:
         """Raise a base to a power.
 
@@ -1585,7 +1555,7 @@ class Calculator:
             raise exception
 
 
-class Shell:
+class Shell( ):
     """Subprocess execution with explicit permissions and timeouts.
 
     Purpose:
@@ -1617,17 +1587,17 @@ class Shell:
         get_cpu_usage(): Read CPU utilization with psutil.
     """
 
-    allowed_commands: set[str]  # Executable names explicitly permitted by the shell policy.
-    command: list[str] | str  # Executable command or program selected for execution.
-    timeout: int  # Maximum command execution duration in seconds.
-    cwd: str  # Working directory for the launched process.
-    result: subprocess.CompletedProcess | Any  # Most recent process execution result.
-    script: str  # PowerShell script submitted for execution.
-    path: str | Path  # Active local file, document, or database path.
-    usage: Any  # Disk usage statistics returned by shutil.
-    process: subprocess.Popen  # Process handle retained after launch.
-    memory: Any  # Memory statistics returned by psutil.
-    interval: float  # Duration for CPU utilization sampling.
+    allowed_commands: set[str]
+    command: list[str] | str
+    timeout: int
+    cwd: str
+    result: subprocess.CompletedProcess | Any
+    script: str
+    path: str | Path
+    usage: Any
+    process: subprocess.Popen
+    memory: Any
+    interval: float
 
     def __init__( self, allowed_commands: Sequence[str] = () ) -> None:
         """Configure an optional executable allowlist.
@@ -1644,7 +1614,7 @@ class Shell:
         self.allowed_commands = set( allowed_commands )
 
     def run_command( self, command: Sequence[str], timeout: int = 30,
-        cwd: str = '' ) -> dict[ str, Any ]:
+        cwd: str='' ) -> dict[ str, Any ]:
         """Run a permitted executable without shell interpolation.
 
         Purpose:
@@ -1676,10 +1646,10 @@ class Shell:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
-            exception.method = 'run_command( self, command: Sequence[str], timeout: int = 30, cwd: str = \'\' ) -> dict[ str, Any ]'
+            exception.method = 'run_command( self, **args ) -> dict[ str, Any ]'
             raise exception
 
-    def run_powershell( self, script: str, timeout: int = 30 ) -> dict[ str, Any ]:
+    def run_powershell( self, script: str, timeout: int=30 ) -> dict[ str, Any ]:
         """Run a PowerShell command only when explicitly allowed.
 
         Purpose:
@@ -1703,7 +1673,7 @@ class Shell:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
-            exception.method = 'run_powershell( self, script: str, timeout: int = 30 ) -> dict[ str, Any ]'
+            exception.method = 'run_powershell( self, **args ) -> dict[ str, Any ]'
             raise exception
 
     def which( self, command: str ) -> str | None:
@@ -1741,7 +1711,7 @@ class Shell:
         return { 'platform': platform.system( ), 'release': platform.release( ),
             'architecture': platform.machine( ), 'python': platform.python_version( ) }
 
-    def get_disk_usage( self, path: str = '.' ) -> dict[ str, int ]:
+    def get_disk_usage( self, path: str='.' ) -> dict[ str, int ]:
         """Read local disk capacity.
 
         Purpose:
@@ -1759,7 +1729,7 @@ class Shell:
 
 
 
-    def launch_process( self, command: Sequence[str], cwd: str = '' ) -> int:
+    def launch_process( self, command: Sequence[str], cwd: str='' ) -> int:
         """Launch an allowlisted executable without a shell.
 
         Purpose:
@@ -1784,7 +1754,7 @@ class Shell:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
-            exception.method = 'launch_process( self, command: Sequence[str], cwd: str = \'\' ) -> int'
+            exception.method = 'launch_process( self, command: Sequence[str], cwd: str=\'\' ) -> int'
             raise exception
 
     def list_processes( self ) -> list[dict[str, Any]]:
@@ -1830,12 +1800,7 @@ class Shell:
         import psutil
         return float( psutil.cpu_percent( interval=self.interval ) )
 
-
-# ==========================================================================================
-# MICROSOFT OFFICE: EXCEL, WORD, POWERPOINT AND OUTLOOK
-# ==========================================================================================
-
-class Excel:
+class Excel( ):
     """Workbook editing through openpyxl or dedicated Excel COM automation.
 
     Purpose:
@@ -1888,28 +1853,28 @@ class Excel:
         create_chart(): Create a column chart from headers and numeric rows.
     """
 
-    backend: str  # Selected file-based, COM, or UI Automation backend.
-    workbook: Any  # Current open Excel workbook object.
-    application: Any  # COM application or UI automation object owned by this instance.
-    path: str | Path  # Active local file, document, or database path.
-    name: str  # Name of the current worksheet, table, or resource.
-    sheet: str  # Selected Excel worksheet name.
-    cell: str  # A1-style selected cell address.
-    value: Any  # Value being read, written, calculated, or searched.
-    address: str  # A1-style range address.
-    start_cell: str  # Top-left A1-style destination cell.
-    rows: Any  # Rows used for a database, spreadsheet, or presentation operation.
-    save_changes: bool  # Whether to save pending edits before closing.
-    formula: str  # Excel formula, including its leading equals sign.
-    df_data: Any  # Pandas DataFrame supplied to the active data operation.
-    include_index: bool  # Whether to include a DataFrame index in exported rows.
-    approved: bool  # Explicit authorization for a sensitive operation.
-    pdf_path: str  # Destination PDF file path.
-    bold: bool  # Whether text formatting uses bold weight.
-    number_format: str  # Excel display format string applied to cells.
-    anchor: str  # Excel destination cell for an embedded chart.
+    backend: str
+    workbook: Any
+    application: Any
+    path: str | Path
+    name: str
+    sheet: str
+    cell: str
+    value: Any
+    address: str
+    start_cell: str
+    rows: Any
+    save_changes: bool
+    formula: str
+    df_data: Any
+    include_index: bool
+    approved: bool
+    pdf_path: str
+    bold: bool
+    number_format: str
+    anchor: str
 
-    def __init__( self, backend: str = 'file' ) -> None:
+    def __init__( self, backend: str='file' ) -> None:
         """Choose the file or COM backend.
 
         Purpose:
@@ -1926,7 +1891,7 @@ class Excel:
         self.application = None
         self.path = ''
 
-    def open_workbook( self, path: str, visible: bool = False ) -> None:
+    def open_workbook( self, path: str, visible: bool=False ) -> None:
         """Open an existing workbook.
 
         Purpose:
@@ -1952,10 +1917,10 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'open_workbook( self, path: str, visible: bool = False ) -> None'
+            exception.method = 'open_workbook( self, path: str, visible: bool=False ) -> None'
             raise exception
 
-    def create_workbook( self, visible: bool = False ) -> None:
+    def create_workbook( self, visible: bool=False ) -> None:
         """Create a new in-memory or COM workbook.
 
         Purpose:
@@ -2115,8 +2080,9 @@ class Excel:
                     return [ list( values ) ]
                 return [ list( row ) for row in values ]
             worksheet = self.workbook[ self.sheet ]
-            return [ [ cell.value for cell in row ] for row in worksheet[ self.address ] ] if ':' in self.address else [
-                [ worksheet[ self.address ].value ] ]
+            return [ [ cell.value for cell in row ] for row in
+	            worksheet[ self.address ] ] if ':' in self.address else [
+	            [ worksheet[ self.address ].value ] ]
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -2165,7 +2131,7 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'write_range( self, sheet: str, start_cell: str, rows: Sequence[Sequence[Any]] ) -> None'
+            exception.method = 'write_range( self, **args ) -> None'
             raise exception
 
     def calculate( self ) -> None:
@@ -2182,7 +2148,7 @@ class Excel:
             raise NotImplementedError( 'Recalculation requires the COM backend.' )
         self.application.CalculateFull( )
 
-    def save_workbook( self, path: str = '' ) -> str:
+    def save_workbook( self, path: str='' ) -> str:
         """Save the workbook.
 
         Purpose:
@@ -2203,7 +2169,7 @@ class Excel:
             self.workbook.save( self.path )
         return self.path
 
-    def close_workbook( self, save_changes: bool = False ) -> None:
+    def close_workbook( self, save_changes: bool=False ) -> None:
         """Close the workbook and any dedicated COM instance.
 
         Purpose:
@@ -2227,8 +2193,6 @@ class Excel:
             if self.application is not None:
                 self.application.Quit( )
                 self.application = None
-
-
 
     def set_formula( self, sheet: str, cell: str, formula: str ) -> None:
         """Set an Excel formula.
@@ -2288,7 +2252,7 @@ class Excel:
             raise exception
 
     def write_dataframe( self, sheet: str, start_cell: str, df_data: Any,
-        include_index: bool = False ) -> None:
+        include_index: bool=False ) -> None:
         """Write a DataFrame and its column headers to a worksheet.
 
         Purpose:
@@ -2318,7 +2282,7 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'write_dataframe( self, sheet: str, start_cell: str, df_data: Any, include_index: bool = False ) -> None'
+            exception.method = 'write_dataframe( self, **args ) -> None'
             raise exception
 
     def refresh_queries( self ) -> None:
@@ -2339,7 +2303,7 @@ class Excel:
         self.workbook.RefreshAll( )
         self.application.CalculateUntilAsyncQueriesDone( )
 
-    def run_macro( self, name: str, approved: bool = False ) -> Any:
+    def run_macro( self, name: str, approved: bool=False ) -> Any:
         """Run an Excel macro only with explicit authorization.
 
         Purpose:
@@ -2366,7 +2330,7 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'run_macro( self, name: str, approved: bool = False ) -> Any'
+            exception.method = 'run_macro( self, name: str, approved: bool=False ) -> Any'
             raise exception
 
     def export_pdf( self, path: str ) -> str:
@@ -2395,8 +2359,6 @@ class Excel:
             exception.cause = 'Excel'
             exception.method = 'export_pdf( self, path: str ) -> str'
             raise exception
-
-
 
     def create_table( self, sheet: str, address: str, name: str ) -> None:
         """Create an Excel table over an existing rectangular range.
@@ -2438,8 +2400,8 @@ class Excel:
             exception.method = 'create_table( self, sheet: str, address: str, name: str ) -> None'
             raise exception
 
-    def format_range( self, sheet: str, address: str, bold: bool = False,
-        number_format: str = 'General' ) -> None:
+    def format_range( self, sheet: str, address: str, bold: bool=False,
+        number_format: str='General' ) -> None:
         """Apply bold text and number formats to a worksheet range.
 
         Purpose:
@@ -2483,10 +2445,10 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'format_range( self, sheet: str, address: str, bold: bool = False, number_format: str = \'General\' ) -> None'
+            exception.method = 'format_range( self, **args ) -> None'
             raise exception
 
-    def create_chart( self, sheet: str, address: str, anchor: str = 'E2' ) -> None:
+    def create_chart( self, sheet: str, address: str, anchor: str='E2' ) -> None:
         """Create a column chart from headers and numeric rows.
 
         Purpose:
@@ -2530,11 +2492,11 @@ class Excel:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
-            exception.method = 'create_chart( self, sheet: str, address: str, anchor: str = \'E2\' ) -> None'
+            exception.method = 'create_chart( self, **arg ) -> None'
             raise exception
 
 
-class Word:
+class Word( ):
     """Word document editing through python-docx or dedicated Word COM automation.
 
     Purpose:
@@ -2573,22 +2535,22 @@ class Word:
         set_footer(): Set the primary document footer.
     """
 
-    backend: str  # Selected file-based, COM, or UI Automation backend.
-    document: Any  # Open Word document object.
-    application: Any  # COM application or UI automation object owned by this instance.
-    path: str | Path  # Active local file, document, or database path.
-    text: str  # Text used in the current document or UI operation.
-    style: str  # Word paragraph style identifier.
-    old: str  # Text to search for replacement.
-    new: str  # Replacement text.
-    path_pdf: str  # Word PDF export destination.
-    save_changes: bool  # Whether to save pending edits before closing.
-    rows: Any  # Rows used for a database, spreadsheet, or presentation operation.
-    columns: Any  # Column definitions or table dimensions.
-    image_path: str  # Source path of an image inserted into an Office document.
-    value: Any  # Value being read, written, calculated, or searched.
+    backend: str
+    document: Any
+    application: Any
+    path: str | Path
+    text: str
+    style: str
+    old: str
+    new: str
+    path_pdf: str
+    save_changes: bool
+    rows: Any
+    columns: Any
+    image_path: str
+    value: Any
 
-    def __init__( self, backend: str = 'file' ) -> None:
+    def __init__( self, backend: str='file' ) -> None:
         """Select the Word backend.
 
         Purpose:
@@ -2605,7 +2567,7 @@ class Word:
         self.application = None
         self.path = ''
 
-    def open_document( self, path: str, visible: bool = False ) -> None:
+    def open_document( self, path: str, visible: bool=False ) -> None:
         """Open a Word document.
 
         Purpose:
@@ -2631,10 +2593,10 @@ class Word:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
-            exception.method = 'open_document( self, path: str, visible: bool = False ) -> None'
+            exception.method = 'open_document( self, path: str, visible: bool=False ) -> None'
             raise exception
 
-    def create_document( self, visible: bool = False ) -> None:
+    def create_document( self, visible: bool=False ) -> None:
         """Create a new Word document.
 
         Purpose:
@@ -2668,7 +2630,7 @@ class Word:
             return str( self.document.Content.Text )
         return '\n'.join( paragraph.text for paragraph in self.document.paragraphs )
 
-    def append_text( self, text: str, style: str = '' ) -> None:
+    def append_text( self, text: str, style: str='' ) -> None:
         """Append a paragraph.
 
         Purpose:
@@ -2695,7 +2657,7 @@ class Word:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
-            exception.method = 'append_text( self, text: str, style: str = \'\' ) -> None'
+            exception.method = 'append_text( self, **args ) -> None'
             raise exception
 
     def replace_text( self, old: str, new: str ) -> int:
@@ -2737,7 +2699,7 @@ class Word:
             exception.method = 'replace_text( self, old: str, new: str ) -> int'
             raise exception
 
-    def save_document( self, path: str = '' ) -> str:
+    def save_document( self, path: str='' ) -> str:
         """Save a Word document.
 
         Purpose:
@@ -2788,7 +2750,7 @@ class Word:
             exception.method = 'export_pdf( self, path: str ) -> str'
             raise exception
 
-    def close_document( self, save_changes: bool = False ) -> None:
+    def close_document( self, save_changes: bool=False ) -> None:
         """Close the document and the dedicated COM application.
 
         Purpose:
@@ -2877,8 +2839,6 @@ class Word:
             exception.method = 'insert_image( self, path: str ) -> None'
             raise exception
 
-
-
     def find_text( self, value: str ) -> bool:
         """Check whether the document contains text.
 
@@ -2963,7 +2923,7 @@ class Word:
             raise exception
 
 
-class PowerPoint:
+class PowerPoint( ):
     """PowerPoint slide creation with python-pptx or dedicated COM automation.
 
     Purpose:
@@ -3002,24 +2962,24 @@ class PowerPoint:
         add_table(): Insert a rectangular table on a slide.
     """
 
-    backend: str  # Selected file-based, COM, or UI Automation backend.
-    presentation: Any  # Current open PowerPoint presentation object.
-    application: Any  # COM application or UI automation object owned by this instance.
-    path: str | Path  # Active local file, document, or database path.
-    title: str  # Current slide, window, or control title.
-    layout: int  # PowerPoint slide layout index.
-    pdf_path: str  # Destination PDF file path.
-    slide_number: int  # One-based slide index.
-    text: str  # Text used in the current document or UI operation.
-    bounds: tuple[float, float, float, float]  # Text-box position and dimensions measured in inches.
-    image_path: str  # Source path of an image inserted into an Office document.
-    left: float  # Left arithmetic operand or horizontal slide position.
-    top: float  # Vertical slide coordinate measured in inches.
-    width: float  # Object or window width.
-    rows: Any  # Rows used for a database, spreadsheet, or presentation operation.
-    height: float  # Object or window height.
+    backend: str
+    presentation: Any
+    application: Any
+    path: str | Path
+    title: str
+    layout: int
+    pdf_path: str
+    slide_number: int
+    text: str
+    bounds: tuple[float, float, float, float]
+    image_path: str
+    left: float
+    top: float
+    width: float
+    rows: Any
+    height: float
 
-    def __init__( self, backend: str = 'file' ) -> None:
+    def __init__( self, backend: str='file' ) -> None:
         """Select the presentation backend.
 
         Purpose:
@@ -3036,7 +2996,7 @@ class PowerPoint:
         self.application = None
         self.path = ''
 
-    def create_presentation( self, visible: bool = False ) -> None:
+    def create_presentation( self, visible: bool=False ) -> None:
         """Create a presentation.
 
         Purpose:
@@ -3055,7 +3015,7 @@ class PowerPoint:
             from pptx import Presentation
             self.presentation = Presentation( )
 
-    def open_presentation( self, path: str, visible: bool = False ) -> None:
+    def open_presentation( self, path: str, visible: bool=False ) -> None:
         """Open an existing presentation.
 
         Purpose:
@@ -3081,7 +3041,7 @@ class PowerPoint:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
-            exception.method = 'open_presentation( self, path: str, visible: bool = False ) -> None'
+            exception.method = 'open_presentation( self, path: str, visible: bool=False ) -> None'
             raise exception
 
     def list_slides( self ) -> list[int]:
@@ -3131,7 +3091,7 @@ class PowerPoint:
             exception.method = 'add_slide( self, title: str, layout: int = 1 ) -> int'
             raise exception
 
-    def save_presentation( self, path: str = '' ) -> str:
+    def save_presentation( self, path: str='' ) -> str:
         """Save the presentation.
 
         Purpose:
@@ -3199,8 +3159,6 @@ class PowerPoint:
                 self.application.Quit( )
                 self.application = None
 
-
-
     def add_text( self, slide_number: int, text: str, left: float = 1.0,
         top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None:
         """Add positioned text to a slide, using inches for coordinates.
@@ -3239,7 +3197,7 @@ class PowerPoint:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
-            exception.method = 'add_text( self, slide_number: int, text: str, left: float = 1.0, top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None'
+            exception.method = 'add_text( self, **args ) -> None'
             raise exception
 
     def add_image( self, slide_number: int, path: str, left: float = 1.0,
@@ -3279,7 +3237,7 @@ class PowerPoint:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
-            exception.method = 'add_image( self, slide_number: int, path: str, left: float = 1.0, top: float = 1.0, width: float = 4.0 ) -> None'
+            exception.method = 'add_image( self, **args ) -> None'
             raise exception
 
 
@@ -3367,11 +3325,10 @@ class PowerPoint:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
-            exception.method = 'add_table( self, slide_number: int, rows: Sequence[Sequence[Any]], left: float = 1.0, top: float = 1.0, width: float = 8.0, height: float = 3.0 ) -> None'
+            exception.method = 'add_table( self, **args ) -> None'
             raise exception
 
-
-class Outlook:
+class Outlook( ):
     """Classic Microsoft Outlook desktop automation via COM.
 
     Purpose:
@@ -3407,20 +3364,20 @@ class Outlook:
         save_attachments(): Save a message's attachments to an existing local directory.
     """
 
-    application: Any  # COM application or UI automation object owned by this instance.
-    namespace: Any  # MAPI namespace obtained from the Outlook COM application.
-    folder: str  # Selected Outlook default mailbox folder.
-    limit: int  # Maximum number of returned or scanned Outlook items.
-    entry_id: str  # Outlook item identifier.
-    recipient: str  # Message recipient address.
-    subject: str  # Mail or calendar appointment subject.
-    body: str  # Plain-text Outlook message body.
-    approved: bool  # Explicit authorization for a sensitive operation.
-    start: str  # Appointment start timestamp.
-    end: str  # Appointment end timestamp.
-    location: str  # Appointment location.
-    phrase: str  # Case-folded term used for Outlook message searching.
-    directory: Path  # Selected filesystem directory.
+    application: Any
+    namespace: Any
+    folder: str
+    limit: int
+    entry_id: str
+    recipient: str
+    subject: str
+    body: str
+    approved: bool
+    start: str
+    end: str
+    location: str
+    phrase: str
+    directory: Path
 
     def __init__( self ) -> None:
         """Initialize Outlook state without launching the application."""
@@ -3439,7 +3396,7 @@ class Outlook:
         self.application = office_application( 'Outlook.Application' )
         self.namespace = self.application.GetNamespace( 'MAPI' )
 
-    def list_folders( self, folder: str = 'Inbox' ) -> list[str]:
+    def list_folders( self, folder: str='Inbox' ) -> list[str]:
         """List subfolders of the default mailbox folder.
 
         Purpose:
@@ -3552,7 +3509,7 @@ class Outlook:
             exception.method = 'create_draft( self, recipient: str, subject: str, body: str ) -> str'
             raise exception
 
-    def send_message( self, entry_id: str, approved: bool = False ) -> None:
+    def send_message( self, entry_id: str, approved: bool=False ) -> None:
         """Send an existing draft only with explicit approval.
 
         Purpose:
@@ -3580,21 +3537,15 @@ class Outlook:
             if item.Class != 43:
                 raise ValueError( 'Requested Outlook item is not a mail message.' )
             item.Send( )
-
-
-    # ==========================================================================================
-    # WINDOWS UI AUTOMATION
-    # ==========================================================================================
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
-            exception.method = 'send_message( self, entry_id: str, approved: bool = False ) -> None'
+            exception.method = 'send_message( self, entry_id: str, approved: bool=False ) -> None'
             raise exception
 
-
     def create_appointment( self, subject: str, start: str, end: str,
-        location: str = '' ) -> str:
+        location: str='' ) -> str:
         """Save an Outlook calendar appointment without inviting attendees.
 
         Purpose:
@@ -3630,10 +3581,8 @@ class Outlook:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
-            exception.method = 'create_appointment( self, subject: str, start: str, end: str, location: str = \'\' ) -> str'
+            exception.method = 'create_appointment( self, subject: str, start: str, end: str, location: str=\'\' ) -> str'
             raise exception
-
-
 
     def search_messages( self, phrase: str, limit: int = 100 ) -> list[dict[str, str]]:
         """Search recent Inbox messages by subject or sender.
@@ -3734,8 +3683,7 @@ class Outlook:
             exception.method = 'save_attachments( self, entry_id: str, directory: str ) -> list[str]'
             raise exception
 
-
-class Windows:
+class Windows( ):
     """Windows UI Automation backed by pywinauto.
 
     Purpose:
@@ -3768,17 +3716,17 @@ class Windows:
         list_controls(): List textual descriptions of descendant controls.
     """
 
-    backend: str  # Selected file-based, COM, or UI Automation backend.
-    application: Any  # COM application or UI automation object owned by this instance.
-    window: Any  # Selected Windows top-level UI Automation window.
-    title: str  # Current slide, window, or control title.
-    control_type: str  # UI Automation category of the selected control.
-    text: str  # Text used in the current document or UI operation.
-    path: str | Path  # Active local file, document, or database path.
-    width: float  # Object or window width.
-    height: float  # Object or window height.
+    backend: str
+    application: Any
+    window: Any
+    title: str
+    control_type: str
+    text: str
+    path: str | Path
+    width: float
+    height: float
 
-    def __init__( self, backend: str = 'uia' ) -> None:
+    def __init__( self, backend: str='uia' ) -> None:
         """Select a pywinauto backend.
 
         Purpose:
@@ -3847,7 +3795,7 @@ class Windows:
             raise RuntimeError( 'No window has been selected.' )
         self.window.set_focus( )
 
-    def click_control( self, title: str, control_type: str = 'Button' ) -> None:
+    def click_control( self, title: str, control_type: str='Button' ) -> None:
         """Click a named UI control.
 
         Purpose:
@@ -3871,7 +3819,7 @@ class Windows:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Windows'
-            exception.method = 'click_control( self, title: str, control_type: str = \'Button\' ) -> None'
+            exception.method = 'click_control( self, **args ) -> None'
             raise exception
 
     def set_text( self, title: str, text: str ) -> None:
@@ -3927,9 +3875,7 @@ class Windows:
             exception.method = 'capture_window( self, path: str ) -> str'
             raise exception
 
-
-
-    def get_text( self, title: str, control_type: str = 'Edit' ) -> str:
+    def get_text( self, title: str, control_type: str='Edit' ) -> str:
         """Read text from a named UI Automation control.
 
         Purpose:
@@ -3954,7 +3900,7 @@ class Windows:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Windows'
-            exception.method = 'get_text( self, title: str, control_type: str = \'Edit\' ) -> str'
+            exception.method = 'get_text( self, title: str, control_type: str=\'Edit\' ) -> str'
             raise exception
 
     def close_window( self ) -> None:
@@ -3970,8 +3916,6 @@ class Windows:
             raise RuntimeError( 'No window has been selected.' )
         self.window.close( )
         self.window = None
-
-
 
     def minimize_window( self ) -> None:
         """Minimize the attached window.
