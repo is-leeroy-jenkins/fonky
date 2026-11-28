@@ -141,7 +141,7 @@ def encode_image( path: str ) -> str:
 		Logger( ).write( exception )
 		raise
 
-class Fetcher:
+class Fetcher( ):
 	"""Fetcher fetcher.
 
 	Purpose:
@@ -361,12 +361,13 @@ class WebFetcher( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'agents', 'url', 'html', 'text', 'source_url', 'source_html', 'selected_methods',
-			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws', 'allow_private_network', 'max_response_bytes', 'max_redirects', 'validate_destination', 'fetch',
-			'html_to_text', 'coerce_items', 'extract_title', 'truncate_text', 'normalize_url',
-			'same_domain', 'extract_links', 'extract_structured_data', 'scrape_headings',
-			'scrape_paragraphs', 'scrape_lists', 'scrape_tables', 'scrape_articles',
-			'scrape_sections', 'scrape_divisions', 'scrape_blockquotes', 'scrape_hyperlinks',
-			'scrape_images', 'create_schema' ]
+			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws',
+			'allow_private_network', 'max_response_bytes', 'max_redirects', 'validate_destination',
+			'fetch', 'html_to_text', 'coerce_items', 'extract_title', 'truncate_text',
+			'normalize_url', 'same_domain', 'extract_links', 'extract_structured_data',
+			'scrape_headings', 'scrape_paragraphs', 'scrape_lists', 'scrape_tables',
+			'scrape_articles', 'scrape_sections', 'scrape_divisions', 'scrape_blockquotes',
+			'scrape_hyperlinks', 'scrape_images', 'create_schema' ]
 	
 
 	def validate_destination( self, url: str ) -> None:
@@ -390,7 +391,10 @@ class WebFetcher( Fetcher ):
 		try:
 			throw_if( 'url', url )
 			parsed = urllib.parse.urlsplit( url )
-			if not (parsed.scheme in ( 'http', 'https' ) and parsed.hostname and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url ) and parsed.username is None and parsed.password is None):
+			if not (parsed.scheme in ('http', 'https') and parsed.hostname and not any(
+					character.isspace( ) or ord( character ) < 32 or character == '\\' for
+							character
+					in url ) and parsed.username is None and parsed.password is None):
 				raise ValueError( 'Web destination violates the HTTP URL policy.' )
 			port = parsed.port
 			if port == 0:
@@ -398,12 +402,12 @@ class WebFetcher( Fetcher ):
 			if not self.allow_private_network:
 				addresses = socket.getaddrinfo( parsed.hostname,
 					port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM )
-				throw_if( 'addresses', addresses )
 				for address in addresses:
 					ip = ipaddress.ip_address( address[ 4 ][ 0 ].split( '%' )[ 0 ] )
 					if isinstance( ip, ipaddress.IPv6Address ) and ip.ipv4_mapped is not None:
 						ip = ip.ipv4_mapped
-					if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local:
+					if (not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or
+							ip.is_link_local):
 						raise ValueError( 'Web destination is prohibited by the network policy.' )
 		except Error:
 			raise
@@ -437,8 +441,8 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
+			throw_if( 'url', url )
 			self.validate_destination( url )
-			throw_if( 'time', time )
 			self.url = url
 			self.timeout = time
 			self.response = None
@@ -451,10 +455,11 @@ class WebFetcher( Fetcher ):
 			with requests.Session( ) as session:
 				session.trust_env = False
 				for hop in range( self.max_redirects + 1 ):
-					prepared = session.prepare_request( requests.Request( 'GET', current_url, headers=request_headers ) )
-					# HTTPAdapter.send performs one request without Requests' automatic redirect-body consumption.
+					prepared = session.prepare_request( requests.Request( 'GET', current_url,
+						headers=request_headers ) )
 					adapter = session.get_adapter( prepared.url )
-					with adapter.send( prepared, stream=True, timeout=self.timeout, verify=True ) as response:
+					with adapter.send( prepared, stream=True, timeout=self.timeout,
+							verify=True ) as response:
 						if response.is_redirect:
 							if hop >= self.max_redirects:
 								raise ValueError( 'HTTP redirect limit exceeded.' )
@@ -511,6 +516,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
+			throw_if( 'html', html )
 			self.source_html = html
 			self.text = re.sub( r'<script[\s\S]*?</script>', ' ', self.source_html,
 				flags=re.IGNORECASE )
@@ -585,9 +591,6 @@ class WebFetcher( Fetcher ):
 				return ''
 			
 			return re.sub( r'\s+', ' ', match.group( 1 ) ).strip( )
-		
-		except Error:
-			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
@@ -616,7 +619,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'limit', limit )
+			throw_if( 'text', text )
 			self.text = text
 			self.limit = limit
 			if len( self.text ) <= self.limit:
@@ -662,8 +665,8 @@ class WebFetcher( Fetcher ):
 			self.parsed_url = urllib.parse.urlparse( self.absolute_url )
 			if self.parsed_url.scheme not in ('http', 'https'):
 				return ''
-			
-			if not self.parsed_url.hostname or self.parsed_url.username is not None or self.parsed_url.password is not None:
+			if (not self.parsed_url.hostname or self.parsed_url.username is not None or
+					self.parsed_url.password is not None):
 				return ''
 			
 			self.parsed_url.port
@@ -692,8 +695,8 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'left_url', left_url )
-			self.left_url = left_url
 			throw_if( 'right_url', right_url )
+			self.left_url = left_url
 			self.right_url = right_url
 			self.left_host = urllib.parse.urlparse( self.left_url ).hostname
 			self.right_host = urllib.parse.urlparse( self.right_url ).hostname
@@ -773,97 +776,35 @@ class WebFetcher( Fetcher ):
 			self.selected_methods = selected_methods if selected_methods is not None else [ ]
 			self.results = { }
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
-			self.registry = {
-					'scrape_headings': (
-							'Headings',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all(
-										[ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ]
-									)
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_paragraphs': (
-							'Paragraphs',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'p' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_lists': (
-							'Lists',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'li' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_tables': (
-							'Tables',
-							lambda: [
-									cell.get_text( ' ', strip=True )
-									for table in self.soup.find_all( 'table' )
-									for row in table.find_all( 'tr' )
-									for cell in row.find_all( [ 'td', 'th' ] )
-									if cell.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_articles': (
-							'Articles',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'article' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_sections': (
-							'Sections',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'section' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_divisions': (
-							'Divisions',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'div' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_blockquotes': (
-							'Blockquotes',
-							lambda: [
-									tag.get_text( ' ', strip=True )
-									for tag in self.soup.find_all( 'blockquote' )
-									if tag.get_text( ' ', strip=True )
-							]
-					),
-					'scrape_hyperlinks': (
-							'Hyperlinks',
-							lambda: [
-									candidate
-									for tag in self.soup.find_all( 'a', href=True )
-									if (candidate := self.normalize_url( self.source_url,
-										tag.get( 'href', '' ) ))
-							]
-					),
-					'scrape_images': (
-							'Images',
-							lambda: [
-									candidate
-									for tag in self.soup.find_all( 'img', src=True )
-									if (candidate := self.normalize_url( self.source_url,
-										tag.get( 'src', '' ) ))
-							]
-					),
-			}
+			self.registry = { 'scrape_headings': ('Headings', lambda: [ tag.get_text( ' ', strip=True ) for tag in
+					self.soup.find_all( [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ] ) if
+					tag.get_text( ' ', strip=True ) ]),
+				'scrape_paragraphs': ('Paragraphs', lambda: [ tag.get_text( ' ', strip=True ) for tag in self.soup.find_all( 'p' ) if
+					tag.get_text( ' ', strip=True ) ]),
+				'scrape_lists': ('Lists', lambda: [ tag.get_text( ' ', strip=True ) for tag in self.soup.find_all( 'li' ) if
+					tag.get_text( ' ', strip=True ) ]),
+				'scrape_tables': ('Tables', lambda: [ cell.get_text( ' ', strip=True ) for table in
+					self.soup.find_all( 'table' ) for row in table.find_all( 'tr' ) for cell in
+					row.find_all( [ 'td', 'th' ] ) if cell.get_text( ' ', strip=True ) ]),
+				'scrape_articles': ('Articles', lambda: [ tag.get_text( ' ', strip=True ) for
+					tag in self.soup.find_all( 'article' ) if tag.get_text( ' ', strip=True ) ]),
+				'scrape_sections': ('Sections', lambda: [ tag.get_text( ' ', strip=True ) for
+					tag in self.soup.find_all( 'section' ) if tag.get_text( ' ', strip=True ) ]),
+				'scrape_divisions': ('Divisions',
+					lambda: [ tag.get_text( ' ', strip=True ) for tag in self.soup.find_all(
+						'div' )
+						if tag.get_text( ' ', strip=True ) ]), 'scrape_blockquotes': (
+					'Blockquotes',
+					lambda: [ tag.get_text( ' ', strip=True ) for tag in
+						self.soup.find_all( 'blockquote' ) if tag.get_text( ' ', strip=True ) ]),
+				'scrape_hyperlinks': ('Hyperlinks', lambda: [ candidate for tag in self.soup.find_all( 'a', href=True ) if (
+						candidate := self.normalize_url( self.source_url,
+							tag.get( 'href', '' ) )) ]),
+				'scrape_images': ('Images', lambda: [ candidate for tag in self.soup.find_all( 'img', src=True ) if (
+						candidate := self.normalize_url( self.source_url,
+							tag.get( 'src', '' ) )) ]), }
 			
 			for self.method_name in self.selected_methods:
-				
 				self.label, self.extractor = self.registry[ self.method_name ]
 				self.values = self.coerce_items( self.extractor( ) )
 				self.deduped = [ ]
@@ -881,7 +822,7 @@ class WebFetcher( Fetcher ):
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_structured_data( self, url: str, html: str, selected_methods: Optional[ List[ str ] ]=None ) -> Dict[ str, List[ str ] ]"
+			exception.method = "extract_structured_data( self, **args ) -> Dict[ str, List[ str ] ]"
 			Logger( ).write( exception )
 			raise exception from None
 	
@@ -907,9 +848,8 @@ class WebFetcher( Fetcher ):
 			self.uri = uri
 			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
-		except Error:
-			raise
+				self.result.url if self.result is not None and self.result.url else self.url,
+				self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
@@ -940,7 +880,8 @@ class WebFetcher( Fetcher ):
 			self.uri = uri
 			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url,
+				self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
 		except Error:
 			raise
 		except Exception as exc:
@@ -2446,8 +2387,6 @@ class GoogleSearch( Fetcher ):
 		    img_dominant_color: Dominant-color filter used for Google image search.
 		    time: Request timeout in seconds.
 
-
-
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
 		    returned by the operation.
@@ -2680,7 +2619,6 @@ class GoogleMaps( Fetcher ):
 				timeout=self.timeout )
 			self.response.raise_for_status( )
 			self.payload = self.response.json( )
-
 			if not isinstance( self.payload, dict ):
 				raise ValueError( 'The Google Maps geocoding response was not a JSON object.' )
 
