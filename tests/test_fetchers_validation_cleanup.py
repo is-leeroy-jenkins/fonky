@@ -495,5 +495,108 @@ class CoordinateTemporalValidationTests( unittest.TestCase ):
             self.assertNotIn( name, vars( fetchers.OpenSky ) )
 
 
+class IdentifierValidationTests( unittest.TestCase ):
+    """Verify canonical identifiers and calendar dates across Batch 4 providers."""
+
+    def test_socrata_identifiers( self ) -> None:
+        """Preserve valid portal and dataset identifiers without normalization."""
+        client = fetchers.Socrata( )
+        response = Mock( )
+        response.json.return_value = [ ]
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            client.fetch_rows( domain='data.cdc.gov', dataset_id='abcd-1234' )
+            self.assertEqual( request.call_args.kwargs['url'],
+                client.base_url.format( domain='data.cdc.gov', dataset='abcd-1234' ) )
+            client.fetch_metadata( domain='data.cdc.gov', dataset_id='abcd-1234' )
+            self.assertEqual( request.call_args.kwargs['url'],
+                client.metadata_url.format( domain='data.cdc.gov', dataset='abcd-1234' ) )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for domain in ( '', 'https://data.cdc.gov', 'data.cdc.gov/path',
+                    'user@data.cdc.gov', ' data.cdc.gov ', 'localhost' ):
+                with self.assertRaises( Error ):
+                    client.fetch_rows( domain=domain, dataset_id='abcd-1234' )
+            for dataset_id in ( '', 'abcd-1234.json', '../abcd-1234',
+                    'ABCD-1234', ' abcd-1234 ' ):
+                with self.assertRaises( Error ):
+                    client.fetch_metadata( domain='data.cdc.gov', dataset_id=dataset_id )
+            request.assert_not_called( )
+        for name in ( 'normalize_domain', 'normalize_dataset_id' ):
+            self.assertNotIn( name, vars( fetchers.Socrata ) )
+
+    def test_envirofacts_selectors( self ) -> None:
+        """Preserve supported table paths and optional state filters."""
+        client = fetchers.EnviroFacts( )
+        for table, column in ( ('TRI_FACILITY', 'ST'), ('TRI_RELEASE', 'ST'),
+                ('EF_W_EMISSIONS_SOURCE_GHG', 'STATE') ):
+            with self.subTest( table=table ):
+                self.assertEqual( client.resolve_table_path( table_name=table,
+                    state_code='VA', limit=5 ), f'{table}/{column}/VA/ROWS/5/JSON' )
+                self.assertEqual( client.resolve_table_path( table_name=table,
+                    limit=5 ), f'{table}/ROWS/5/JSON' )
+        for table in ( '', 'tri_facility', ' TRI_FACILITY ', '../TRI_FACILITY' ):
+            with self.assertRaises( Error ):
+                client.resolve_table_path( table_name=table )
+        for state in ( 'va', ' VA ', 'VAA', None ):
+            with self.assertRaises( Error ):
+                client.resolve_table_path( table_name='TRI_FACILITY', state_code=state )
+        for name in ( 'validate_table_name', 'validate_state_code' ):
+            self.assertNotIn( name, vars( fetchers.EnviroFacts ) )
+
+    def test_tides_station_and_dates( self ) -> None:
+        """Preserve canonical station identifiers and reject invalid dates."""
+        client = fetchers.TidesAndCurrents( )
+        response = Mock( )
+        response.json.return_value = { }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            client.fetch_station( station_id='8638610' )
+            self.assertTrue( request.call_args.kwargs['url'].endswith(
+                '/stations/8638610.json' ) )
+            for method in ( client.fetch_water_level, client.fetch_tide_predictions ):
+                method( station_id='8638610', begin_date='20240229', end_date='20240301' )
+                params = request.call_args.kwargs['params']
+                self.assertEqual( params['station'], '8638610' )
+                self.assertEqual( params['begin_date'], '20240229' )
+                self.assertEqual( params['end_date'], '20240301' )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for station in ( '', ' 8638610 ', '../8638610', '12' ):
+                with self.assertRaises( Error ):
+                    client.fetch_station( station_id=station )
+            for method in ( client.fetch_water_level, client.fetch_tide_predictions ):
+                for begin, end in ( ('20230229', '20230301'), ('20240302', '20240301'),
+                        ('2024-02-29', '20240301'), (' 20240229', '20240301') ):
+                    with self.assertRaises( Error ):
+                        method( station_id='8638610', begin_date=begin, end_date=end )
+            request.assert_not_called( )
+        for name in ( 'validate_station_id', 'validate_date_range' ):
+            self.assertNotIn( name, vars( fetchers.TidesAndCurrents ) )
+
+    def test_uv_identifiers( self ) -> None:
+        """Preserve leading ZIP zeros and encode city names without path traversal."""
+        client = fetchers.UvIndex( )
+        response = Mock( )
+        response.json.return_value = [ ]
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            for method in ( client.fetch_daily_zip, client.fetch_hourly_zip ):
+                method( zip_code='02108' )
+                self.assertIn( '/ZIP/02108/JSON', request.call_args.kwargs['url'] )
+            for method in ( client.fetch_daily_city_state, client.fetch_hourly_city_state ):
+                method( city='New York', state='NY' )
+                self.assertIn( '/CITY/New%20York/STATE/NY/JSON',
+                    request.call_args.kwargs['url'] )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for method in ( client.fetch_daily_zip, client.fetch_hourly_zip ):
+                for zip_code in ( '', ' 02108 ', '2108', 2108 ):
+                    with self.assertRaises( Error ):
+                        method( zip_code=zip_code )
+            for method in ( client.fetch_daily_city_state, client.fetch_hourly_city_state ):
+                for city, state in ( ('../Boston', 'MA'), ('..', 'MA'),
+                        (' Boston ', 'MA'), ('Boston', 'ma'), ('Boston', ' MA ') ):
+                    with self.assertRaises( Error ):
+                        method( city=city, state=state )
+            request.assert_not_called( )
+        for name in ( 'validate_zip_code', 'validate_city', 'validate_state' ):
+            self.assertNotIn( name, vars( fetchers.UvIndex ) )
+
+
 if __name__ == '__main__':
     unittest.main( )
