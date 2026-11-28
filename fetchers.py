@@ -14931,12 +14931,7 @@ class USGSEarthquakes( Fetcher ):
 				'agents',
 				'headers',
 				'validate_feed',
-				'validate_magnitude',
 				'validate_order_by',
-				'validate_latitude',
-				'validate_longitude',
-				'validate_radius',
-				'to_iso_date',
 				'epoch_millis_to_iso',
 				'shape_feature_rows',
 				'summarize_features',
@@ -15006,45 +15001,6 @@ class USGSEarthquakes( Fetcher ):
 			exception.method = "validate_feed( self, *args, **kwargs ) -> str"
 			raise exception
 	
-	def validate_magnitude( self, name: str, value: float ) -> float:
-		"""Validate magnitude.
-
-		Purpose:
-		    Validates and normalizes magnitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated magnitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			
-			number = self.value
-			if number < 0.0 or number > 10.0:
-				raise ValueError( f'{name} must be between 0.0 and 10.0.' )
-			
-			return number
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_magnitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
 	def validate_order_by( self, order_by: str ) -> str:
 		"""Validate order by.
 
@@ -15089,143 +15045,6 @@ class USGSEarthquakes( Fetcher ):
 			exception.module = 'fetchers'
 			exception.cause = 'USGSEarthquakes'
 			exception.method = "validate_order_by( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_latitude( self, latitude: float ) -> float:
-		"""Validate latitude.
-
-		Purpose:
-		    Validates and normalizes latitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    latitude: Latitude in decimal degrees.
-
-		Returns:
-		    float: Validated latitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'latitude', latitude )
-			self.latitude = latitude
-			
-			value = self.latitude
-			if value < -90.0 or value > 90.0:
-				raise ValueError( 'latitude must be between -90 and 90.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_latitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_longitude( self, longitude: float ) -> float:
-		"""Validate longitude.
-
-		Purpose:
-		    Validates and normalizes longitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    longitude: Longitude in decimal degrees.
-
-		Returns:
-		    float: Validated longitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'longitude', longitude )
-			self.longitude = longitude
-			
-			value = self.longitude
-			if value < -180.0 or value > 180.0:
-				raise ValueError( 'longitude must be between -180 and 180.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_longitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_radius( self, radius: float ) -> float:
-		"""Validate radius.
-
-		Purpose:
-		    Validates and normalizes radius before it is used in USGS earthquake feed and query retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    radius: Search radius in the units specified by the operation.
-
-		Returns:
-		    float: Validated radius value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'radius', radius )
-			self.radius = radius
-			
-			value = self.radius
-			if value < 0.0 or value > 20001.6:
-				raise ValueError( 'max_radius_km must be between 0.0 and 20001.6.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_radius( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def to_iso_date( self, value: str ) -> str:
-		"""Convert to iso date.
-
-		Purpose:
-		    Normalizes a date or timestamp value into the ISO date representation expected by USGS
-		    earthquake queries.
-
-		Args:
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    str: Text produced by the operation.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'value', value )
-			self.value = value
-			return self.value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "to_iso_date( self, *args, **kwargs ) -> str"
 			raise exception
 	
 	def epoch_millis_to_iso( self, value: Any ) -> str:
@@ -15517,10 +15336,8 @@ class USGSEarthquakes( Fetcher ):
 			
 			self.mode = 'search'
 			self.feed = ''
-			self.start_date = self.to_iso_date( self.start_date )
-			self.end_date = self.to_iso_date( self.end_date )
-			self.min_magnitude = self.validate_magnitude( 'min_magnitude', min_magnitude )
-			self.max_magnitude = self.validate_magnitude( 'max_magnitude', max_magnitude )
+			self.min_magnitude = min_magnitude
+			self.max_magnitude = max_magnitude
 			self.limit = limit
 			self.order_by = self.validate_order_by( order_by )
 			self.event_type = event_type
@@ -15550,8 +15367,8 @@ class USGSEarthquakes( Fetcher ):
 				)
 			
 			if latitude is not None and longitude is not None:
-				self.latitude = self.validate_latitude( latitude )
-				self.longitude = self.validate_longitude( longitude )
+				self.latitude = latitude
+				self.longitude = longitude
 				self.params[ 'latitude' ] = self.latitude
 				self.params[ 'longitude' ] = self.longitude
 			
@@ -15561,7 +15378,7 @@ class USGSEarthquakes( Fetcher ):
 						'max_radius_km requires both latitude and longitude.'
 					)
 				
-				self.max_radius_km = self.validate_radius( max_radius_km )
+				self.max_radius_km = max_radius_km
 				self.params[ 'maxradiuskm' ] = self.max_radius_km
 			
 			self.response = requests.get(
@@ -19644,7 +19461,7 @@ class EoNet( Fetcher ):
 		return [ 'base_url', 'mode', 'endpoint', 'source', 'category', 'status', 'limit', 'days',
 				'start_date', 'end_date', 'bbox', 'params', 'payload', 'result', 'response', 'url',
 				'timeout', 'agents', 'headers', 'validate_endpoint', 'validate_status',
-				'validate_days', 'validate_bbox', 'validate_date_pair',
+				'validate_bbox', 'validate_date_pair',
 				'shape_event_rows', 'shape_category_rows', 'summarize_rows', 'package_response',
 				'request', 'fetch_events', 'fetch_categories', 'fetch', 'create_schema' ]
 	
@@ -19724,42 +19541,6 @@ class EoNet( Fetcher ):
 			exception.module = 'fetchers'
 			exception.cause = 'EoNet'
 			exception.method = "validate_status( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_days( self, days: int ) -> int:
-		"""Validate days.
-
-		Purpose:
-		    Validates and normalizes days before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    days: Number of calendar days included in the requested interval.
-
-		Returns:
-		    int: Validated days value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'days', days )
-			self.days = days
-			
-			value = self.days
-			if value < 1 or value > 3650:
-				raise ValueError( 'days must be between 1 and 3650.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_days( self, *args, **kwargs ) -> int"
 			raise exception
 	
 	def validate_bbox( self, bbox: str ) -> str:
@@ -20157,7 +19938,7 @@ class EoNet( Fetcher ):
 			self.category = category
 			self.status = self.validate_status( status )
 			self.limit = limit
-			self.days = self.validate_days( days )
+			self.days = days
 			self.start_date, self.end_date = self.validate_date_pair( start_date=start_date,
 				end_date=end_date )
 			self.bbox = self.validate_bbox( bbox )
