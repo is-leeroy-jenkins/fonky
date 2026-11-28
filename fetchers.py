@@ -2131,7 +2131,7 @@ class TheNews( Fetcher ):
 		exclude_domains: str='', source_ids: str='', exclude_source_ids: str='',
 		published_after: str='', published_before: str='', published_on: str='',
 		sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True,
-		headlines_per_category: int=6, time: int=10, api_key: str=None ) -> Dict[ str, Any ]:
+		headlines_per_category: int=6, time: int=10 ) -> Dict[ str, Any ]:
 		"""Fetch The News API article retrieval.
 
 		Purpose:
@@ -2160,7 +2160,7 @@ class TheNews( Fetcher ):
 		    include_similar: Whether to include similar in the result.
 		    headlines_per_category: Maximum number of headlines returned for each category in headline mode.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any]: Normalized provider response, result payload, or document collection returned
@@ -2176,8 +2176,7 @@ class TheNews( Fetcher ):
 			self.timeout = time
 			self.limit = max( 1, min( limit, 50 ) )
 			self.page = max( 1, page )
-			active_key = (api_key or self.api_key or '').strip( )
-			if not active_key:
+			if not self.api_key:
 				raise ValueError( 'The News API key is required.' )
 			
 			valid_endpoints = { 'all', 'top', 'headlines', 'sources' }
@@ -2185,7 +2184,7 @@ class TheNews( Fetcher ):
 				raise ValueError( f"Unsupported endpoint '{self.endpoint}'. "
 				                  f"Supported endpoints: {', '.join( sorted( valid_endpoints ) )}." )
 			
-			self.params = { 'api_token': active_key }
+			self.params = { 'api_token': self.api_key }
 			if self.endpoint in ('all', 'top'):
 				if query and query.strip( ):
 					self.params[ 'search' ] = query.strip( )
@@ -2418,8 +2417,7 @@ class GoogleSearch( Fetcher ):
 		exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='',
 		lr: str='', safe: str='off', search_type: str='', site_search: str='',
 		site_search_filter: str='', sort: str='', img_size: str='', img_type: str='',
-		img_color_type: str='', img_dominant_color: str='', time: int=10, api_key: str=None,
-		cse_id: str=None ) -> Dict[ str, Any ] | None:
+		img_color_type: str='', img_dominant_color: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Fetch Google Custom Search retrieval.
 
 		Purpose:
@@ -2449,8 +2447,8 @@ class GoogleSearch( Fetcher ):
 		    img_color_type: Google image color-type filter.
 		    img_dominant_color: Dominant-color filter used for Google image search.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
-		    cse_id: Google Programmable Search Engine identifier.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -2464,12 +2462,6 @@ class GoogleSearch( Fetcher ):
 		try:
 			throw_if( 'keywords', keywords )
 			self.keywords = keywords
-			if api_key:
-				self.api_key = api_key.strip( )
-			
-			if cse_id:
-				self.cse_id = cse_id.strip( )
-			
 			self.timeout = time
 			self.keywords = self.keywords.strip( )
 			self.results = results
@@ -6016,8 +6008,7 @@ class SpaceWeather( Fetcher ):
 			time: int=20, location: str='', catalog: str='',
 			notification_type: str='', most_accurate_only: bool=True,
 			complete_entry_only: bool=True, speed: int=0,
-			half_angle: int=0, keyword: str='',
-			api_key: str=None ) -> Dict[ str, Any ] | None:
+			half_angle: int=0, keyword: str='' ) -> Dict[ str, Any ] | None:
 		"""Retrieve endpoint data.
 
 		Purpose:
@@ -6039,7 +6030,7 @@ class SpaceWeather( Fetcher ):
 		    speed: Minimum or target speed constraint used by the space-weather query.
 		    half_angle: Half-angle constraint used by the space-weather query.
 		    keyword: Keyword used to filter provider records.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -6073,7 +6064,7 @@ class SpaceWeather( Fetcher ):
 				if start > end:
 					raise ValueError( 'start_date must precede or equal end_date.' )
 			# NASA documents DEMO_KEY for limited unauthenticated use.
-			self.active_key = (api_key or self.api_key or 'DEMO_KEY').strip( )
+			self.active_key = self.api_key or 'DEMO_KEY'
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { 'api_key': self.active_key }
 			if self.start_date:
@@ -6127,8 +6118,7 @@ class SpaceWeather( Fetcher ):
 			time: int=20, location: str='ALL', catalog: str='ALL',
 			notification_type: str='all', most_accurate_only: bool=True,
 			complete_entry_only: bool=True, speed: int=0,
-			half_angle: int=0, keyword: str='',
-			api_key: str=None ) -> Dict[ str, Any ] | None:
+			half_angle: int=0, keyword: str='' ) -> Dict[ str, Any ] | None:
 		"""Fetch NASA DONKI space weather endpoints.
 
 		Purpose:
@@ -6150,7 +6140,7 @@ class SpaceWeather( Fetcher ):
 		    speed: Minimum or target speed constraint used by the space-weather query.
 		    half_angle: Half-angle constraint used by the space-weather query.
 		    keyword: Keyword used to filter provider records.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -6179,8 +6169,7 @@ class SpaceWeather( Fetcher ):
 				notification_type=(notification_type or 'all').strip( ),
 				most_accurate_only=most_accurate_only,
 				complete_entry_only=complete_entry_only, speed=speed,
-				half_angle=half_angle, keyword=(keyword or '').strip( ),
-				api_key=api_key )
+				half_angle=half_angle, keyword=(keyword or '').strip( ) )
 		
 		except Exception as exc:
 			exception = Error( exc )
@@ -11421,8 +11410,7 @@ class GoogleGeocoding( Fetcher ):
 				'create_schema'
 		]
 	
-	def request( self, params: Dict[ str, Any ], time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+	def request( self, params: Dict[ str, Any ], time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Request Google forward, reverse, and place geocoding.
 
 		Purpose:
@@ -11434,7 +11422,7 @@ class GoogleGeocoding( Fetcher ):
 		Args:
 		    params: HTTP query-parameter mapping sent to the provider.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11446,15 +11434,10 @@ class GoogleGeocoding( Fetcher ):
 		"""
 		try:
 			throw_if( 'params', params )
-			self.params = params
-			
-			if api_key:
-				self.api_key = api_key.strip( )
-			
 			self.timeout = time
 			self.params = { }
 			
-			for key, value in (self.params or { }).items( ):
+			for key, value in params.items( ):
 				if value is None:
 					continue
 				
@@ -11477,7 +11460,7 @@ class GoogleGeocoding( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'key' },
 					'status': self.payload.get( 'status', '' ) if isinstance( self.payload,
 						dict ) else '',
 					'results': self.payload.get( 'results', [ ] )
@@ -11498,8 +11481,7 @@ class GoogleGeocoding( Fetcher ):
 			raise exception
 	
 	def fetch_forward( self, query: str, language: str='en',
-			region: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			region: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve forward data.
 
 		Purpose:
@@ -11513,7 +11495,7 @@ class GoogleGeocoding( Fetcher ):
 		    language: Language code used for provider results or parsing.
 		    region: Provider region filter or regional bias value.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11542,8 +11524,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11557,8 +11538,7 @@ class GoogleGeocoding( Fetcher ):
 	
 	def fetch_reverse( self, latitude: float, longitude: float,
 			language: str='en', result_type: str='',
-			location_type: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			location_type: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve reverse data.
 
 		Purpose:
@@ -11574,7 +11554,7 @@ class GoogleGeocoding( Fetcher ):
 		    result_type: Provider type selector for result.
 		    location_type: Provider type selector for location.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11608,8 +11588,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11622,8 +11601,7 @@ class GoogleGeocoding( Fetcher ):
 			raise exception
 	
 	def fetch_place( self, place_id: str, language: str='en',
-			region: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			region: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve place data.
 
 		Purpose:
@@ -11637,7 +11615,7 @@ class GoogleGeocoding( Fetcher ):
 		    language: Language code used for provider results or parsing.
 		    region: Provider region filter or regional bias value.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11666,8 +11644,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11682,8 +11659,7 @@ class GoogleGeocoding( Fetcher ):
 	def fetch( self, mode: str='forward', query: str='',
 			latitude: float = 0.0, longitude: float = 0.0,
 			place_id: str='', language: str='en', region: str='',
-			result_type: str='', location_type: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			result_type: str='', location_type: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Fetch Google forward, reverse, and place geocoding.
 
 		Purpose:
@@ -11704,7 +11680,7 @@ class GoogleGeocoding( Fetcher ):
 		    result_type: Provider type selector for result.
 		    location_type: Provider type selector for location.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11723,8 +11699,7 @@ class GoogleGeocoding( Fetcher ):
 					query=query,
 					language=language,
 					region=region,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			if self.mode == 'reverse':
@@ -11734,8 +11709,7 @@ class GoogleGeocoding( Fetcher ):
 					language=language,
 					result_type=result_type,
 					location_type=location_type,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			if self.mode == 'place':
@@ -11743,8 +11717,7 @@ class GoogleGeocoding( Fetcher ):
 					place_id=place_id,
 					language=language,
 					region=region,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			raise ValueError( "Unsupported geocoding mode. Use 'forward', 'reverse', or 'place'." )
@@ -26214,7 +26187,7 @@ class OpenSky( Fetcher ):
 				'lomax', 'extended', 'params', 'payload', 'agents', 'validate_mode',
 				'validate_endpoint', 'validate_icao24', 'validate_airport', 'validate_epoch',
 				'validate_time_range', 'validate_latitude', 'validate_longitude', 'validate_bbox',
-				'assign_credentials', 'authenticate', 'request', 'normalize_states',
+				'authenticate', 'request', 'normalize_states',
 				'normalize_flights', 'normalize_track', 'fetch_states', 'fetch_flights_aircraft',
 				'fetch_arrivals_airport', 'fetch_departures_airport', 'fetch_track_aircraft',
 				'fetch', 'create_schema' ]
@@ -26599,45 +26572,6 @@ class OpenSky( Fetcher ):
 			)
 			raise exception
 	
-	def assign_credentials( self, client_id: str=None,
-			client_secret: str=None ) -> None:
-		"""Assign credentials.
-
-		Purpose:
-		    Resolves OpenSky client credentials from explicit arguments or configured defaults and stores
-		    the active authentication state.
-
-		Args:
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
-
-		Returns:
-		    None: The operation completes without producing a return value.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			if client_id is not None and client_id.strip( ):
-				self.client_id = client_id.strip( )
-			else:
-				self.client_id = cfg.OPENSKY_API_CLIENT_ID
-			
-			if client_secret is not None and client_secret.strip( ):
-				self.client_secret = client_secret.strip( )
-			else:
-				self.client_secret = cfg.OPENSKY_API_CLIENT_SECRET
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = (
-					'assign_credentials( self, *args, **kwargs ) -> None'
-			)
-			raise exception
-	
 	def authenticate( self ) -> str | None:
 		"""Authenticate.
 
@@ -26686,8 +26620,7 @@ class OpenSky( Fetcher ):
 			Logger( ).write( exception )
 			raise exception from None
 	
-	def request( self, endpoint: str, params: Dict[ str, Any ] | None = None,
-			client_id: str=None, client_secret: str=None ) -> Any:
+	def request( self, endpoint: str, params: Dict[ str, Any ] | None = None ) -> Any:
 		"""Request OpenSky Network aircraft, airport, and state-vector data.
 
 		Purpose:
@@ -26699,8 +26632,8 @@ class OpenSky( Fetcher ):
 		Args:
 		    endpoint: Provider endpoint or endpoint family to request.
 		    params: HTTP query-parameter mapping sent to the provider.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    object: Normalized provider response, result payload, or document collection returned by the
@@ -26714,7 +26647,6 @@ class OpenSky( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			self.endpoint = self.validate_endpoint( self.endpoint )
-			self.assign_credentials( client_id=client_id, client_secret=client_secret )
 			self.authenticate( )
 			
 			self.url = f'{self.base_url}{self.endpoint}'
@@ -26934,8 +26866,7 @@ class OpenSky( Fetcher ):
 	def fetch_states( self, icao24: str='', time_value: int=None,
 			lamin: float | None = None, lomin: float | None = None,
 			lamax: float | None = None, lomax: float | None = None,
-			extended: bool=False, client_id: str=None,
-			client_secret: str=None ) -> Dict[ str, Any ] | None:
+			extended: bool=False ) -> Dict[ str, Any ] | None:
 		"""Retrieve states data.
 
 		Purpose:
@@ -26952,8 +26883,8 @@ class OpenSky( Fetcher ):
 		    lamax: Bounding-box maximum latitude in decimal degrees.
 		    lomax: Bounding-box maximum longitude in decimal degrees.
 		    extended: Whether extended OpenSky state-vector fields should be requested.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26998,8 +26929,7 @@ class OpenSky( Fetcher ):
 			if self.extended:
 				self.params[ 'extended' ] = 1
 			
-			self.payload = self.request( '/states/all', params=self.params, client_id=client_id,
-				client_secret=client_secret )
+			self.payload = self.request( '/states/all', params=self.params )
 			
 			return self.normalize_states( self.payload )
 		
@@ -27010,8 +26940,7 @@ class OpenSky( Fetcher ):
 			exception.method = ('fetch_states( self, *args, **kwargs ) -> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_flights_aircraft( self, icao24: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_flights_aircraft( self, icao24: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch flights aircraft.
 
 		Purpose:
@@ -27024,8 +26953,8 @@ class OpenSky( Fetcher ):
 		    icao24: 24-bit ICAO aircraft transponder address.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -27047,8 +26976,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'icao24': self.icao24, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/aircraft', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/aircraft', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -27060,8 +26988,7 @@ class OpenSky( Fetcher ):
 			                    '-> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_arrivals_airport( self, airport: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_arrivals_airport( self, airport: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch arrivals airport.
 
 		Purpose:
@@ -27074,8 +27001,8 @@ class OpenSky( Fetcher ):
 		    airport: ICAO airport identifier used to query arrivals or departures.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -27097,8 +27024,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/arrival', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/arrival', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -27110,8 +27036,7 @@ class OpenSky( Fetcher ):
 			                    '-> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_departures_airport( self, airport: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_departures_airport( self, airport: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch departures airport.
 
 		Purpose:
@@ -27124,8 +27049,8 @@ class OpenSky( Fetcher ):
 		    airport: ICAO airport identifier used to query arrivals or departures.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -27147,8 +27072,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/departure', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/departure', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -27159,8 +27083,7 @@ class OpenSky( Fetcher ):
 			exception.method = "fetch_departures_airport( self, *args, **kwargs ) -> Dict[str, Any]"
 			raise exception
 	
-	def fetch_track_aircraft( self, icao24: str, time_value: int=None,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_track_aircraft( self, icao24: str, time_value: int=None ) -> Dict[ str, Any ] | None:
 		"""Fetch track aircraft.
 
 		Purpose:
@@ -27172,8 +27095,8 @@ class OpenSky( Fetcher ):
 		Args:
 		    icao24: 24-bit ICAO aircraft transponder address.
 		    time_value: Clock time or timestamp used by the selected provider operation.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -27192,8 +27115,7 @@ class OpenSky( Fetcher ):
 				self.validate_epoch( 'time_value', time_value ) if time_value is not None else 0)
 			self.params = { 'icao24': self.icao24, 'time': self.time_value, }
 			
-			self.payload = self.request( '/tracks/all', params=self.params, client_id=client_id,
-				client_secret=client_secret )
+			self.payload = self.request( '/tracks/all', params=self.params )
 			
 			return self.normalize_track( self.payload )
 		
@@ -27209,8 +27131,7 @@ class OpenSky( Fetcher ):
 			begin: int=None, end: int=None, time_value: int=None,
 			lamin: float | None = None, lomin: float | None = None,
 			lamax: float | None = None, lomax: float | None = None,
-			extended: bool=False, client_id: str=None,
-			client_secret: str=None, time: int=20 ) -> Dict[ str, Any ] | None:
+			extended: bool=False, time: int=20 ) -> Dict[ str, Any ] | None:
 		"""Fetch OpenSky Network aircraft, airport, and state-vector data.
 
 		Purpose:
@@ -27233,8 +27154,8 @@ class OpenSky( Fetcher ):
 		    lamax: Bounding-box maximum latitude in decimal degrees.
 		    lomax: Bounding-box maximum longitude in decimal degrees.
 		    extended: Whether extended OpenSky state-vector fields should be requested.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 		    time: Request timeout in seconds.
 
 		Returns:
@@ -27255,24 +27176,19 @@ class OpenSky( Fetcher ):
 			
 			if self.mode == 'states_bbox':
 				return self.fetch_states( icao24=icao24, time_value=time_value, lamin=lamin,
-					lomin=lomin, lamax=lamax, lomax=lomax, extended=extended, client_id=client_id,
-					client_secret=client_secret )
+					lomin=lomin, lamax=lamax, lomax=lomax, extended=extended )
 			
 			if self.mode == 'flights_aircraft':
-				return self.fetch_flights_aircraft( icao24=icao24, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_flights_aircraft( icao24=icao24, begin=begin, end=end )
 			
 			if self.mode == 'arrivals_airport':
-				return self.fetch_arrivals_airport( airport=airport, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_arrivals_airport( airport=airport, begin=begin, end=end )
 			
 			if self.mode == 'departures_airport':
-				return self.fetch_departures_airport( airport=airport, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_departures_airport( airport=airport, begin=begin, end=end )
 			
 			if self.mode == 'track_aircraft':
-				return self.fetch_track_aircraft( icao24=icao24, time_value=time_value,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_track_aircraft( icao24=icao24, time_value=time_value )
 			
 			raise ValueError( "Unsupported mode. Use 'states_bbox', 'flights_aircraft', "
 			                  "'arrivals_airport', 'departures_airport', or 'track_aircraft'." )

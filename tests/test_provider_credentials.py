@@ -5,6 +5,7 @@ import ast
 import csv
 import datetime as dt
 import io
+import inspect
 import json
 import unittest
 from pathlib import Path
@@ -22,7 +23,7 @@ def load_providers( ) -> Dict[ str, Any ]:
 	"""Load actual provider definitions without unrelated optional dependencies."""
 	path = Path( __file__ ).resolve( ).parents[ 1 ] / 'fetchers.py'
 	module = ast.parse( path.read_text( encoding='utf-8' ) )
-	names = ( 'Fetcher', 'GovData', 'Congress', 'AirNow', 'Firms' )
+	names = ( 'Fetcher', 'GovData', 'Congress', 'AirNow', 'Firms', 'TheNews', 'GoogleSearch', 'GoogleGeocoding', 'SpaceWeather', 'OpenSky' )
 	nodes = [ node for node in module.body if
 		(isinstance( node, ast.FunctionDef ) and node.name == 'throw_if') or
 		(isinstance( node, ast.ClassDef ) and node.name in names) ]
@@ -104,6 +105,85 @@ class ProviderCredentialTests( unittest.TestCase ):
 		self.assertEqual( area[ 'rows' ], [ ] )
 		self.assertEqual( available[ 'summary' ][ 'count' ], 0 )
 		self.assertEqual( client.csv_to_rows( '' ), [ ] )
+
+
+class ConstructorCredentialTests( unittest.TestCase ):
+	"""Verify provider and adapter interfaces use constructor-owned authentication."""
+
+	def test_provider_signatures_exclude_credentials( self ) -> None:
+		"""Check public provider methods do not accept runtime credential overrides."""
+		for name in ( 'TheNews', 'GoogleSearch', 'GoogleGeocoding', 'SpaceWeather', 'OpenSky' ):
+			for method, value in vars( providers[ name ] ).items( ):
+				if method.startswith( '__' ) or not inspect.isfunction( value ):
+					continue
+				with self.subTest( provider=name, method=method ):
+					self.assertTrue( { 'api_key', 'cse_id', 'client_id', 'client_secret' }.isdisjoint(
+						inspect.signature( value ).parameters ) )
+
+	def test_adapter_signatures_and_forwarding( self ) -> None:
+		"""Inspect all six adapter definitions and their forwarded keyword arguments."""
+		root = Path( __file__ ).resolve( ).parents[ 1 ]
+		names = { 'fetch_news', 'fetch_cse_search', 'fetch_google_geocoding',
+			'fetch_space_weather', 'fetch_open_sky' }
+		credentials = { 'api_key', 'cse_id', 'client_id', 'client_secret' }
+		for provider in ( 'gpt', 'gemini', 'grok', 'claude', 'mistral', 'langchain' ):
+			tree = ast.parse( (root / provider / 'tools.py').read_text( encoding='utf-8' ) )
+			functions = [ node for node in tree.body if isinstance( node, ast.FunctionDef )
+				and node.name in names ]
+			self.assertEqual( { node.name for node in functions }, names )
+			for node in functions:
+				self.assertTrue( credentials.isdisjoint(
+					arg.arg for arg in node.args.args + node.args.kwonlyargs ) )
+				self.assertTrue( credentials.isdisjoint(
+					item.arg for item in ast.walk( node ) if isinstance( item, ast.keyword ) ) )
+
+	def test_geocoding_preserves_query_and_hides_key( self ) -> None:
+		"""Send all three geocoding selectors and keep API keys out of result metadata."""
+		with patch.object( cfg, 'GOOGLE_API_KEY', 'configured-google-key' ):
+			client = providers[ 'GoogleGeocoding' ]( )
+		response = Mock( )
+		response.json.return_value = { 'status': 'ZERO_RESULTS', 'results': [ ] }
+		with patch.object( requests, 'get', return_value=response ) as get:
+			for mode, arguments, field in (
+				( 'forward', { 'query': 'Arlington' }, 'address' ),
+				( 'reverse', { 'latitude': 38.9, 'longitude': -77.1 }, 'latlng' ),
+				( 'place', { 'place_id': 'test-place' }, 'place_id' ) ):
+				result = client.fetch( mode=mode, **arguments )
+				self.assertIn( field, get.call_args.kwargs[ 'params' ] )
+				self.assertEqual( get.call_args.kwargs[ 'params' ][ 'key' ], 'configured-google-key' )
+				self.assertNotIn( 'key', result[ 'params' ] )
+				self.assertIn( field, result[ 'params' ] )
+
+	def test_configured_news_search_and_donki_credentials( self ) -> None:
+		"""Verify configured credentials reach the respective authenticated requests."""
+		response = Mock( )
+		response.json.return_value = { }
+		with patch.object( cfg, 'THENEWS_API_KEY', 'configured-news-key' ), patch.object( cfg, 'GOOGLE_API_KEY', 'configured-google-key' ), patch.object( cfg, 'GOOGLE_CSE_ID', 'configured-cse' ), patch.object( cfg, 'NASA_API_KEY', 'configured-nasa-key' ):
+			news = providers[ 'TheNews' ]( )
+			search = providers[ 'GoogleSearch' ]( )
+			weather = providers[ 'SpaceWeather' ]( )
+		with patch.object( requests, 'get', return_value=response ) as get:
+			news.fetch( query='budget' )
+			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'api_token' ], 'configured-news-key' )
+			search.fetch( 'budget' )
+			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'key' ], 'configured-google-key' )
+			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'cx' ], 'configured-cse' )
+			weather.fetch( )
+			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'api_key' ], 'configured-nasa-key' )
+
+	def test_opensky_request_retains_constructor_credentials( self ) -> None:
+		"""Verify request authentication uses constructor state without reloading configuration."""
+		with patch.object( cfg, 'OPENSKY_API_CLIENT_ID', 'configured-client' ), patch.object( cfg, 'OPENSKY_API_CLIENT_SECRET', 'configured-secret' ):
+			client = providers[ 'OpenSky' ]( )
+		token = Mock( )
+		token.json.return_value = { 'access_token': 'test-access-token' }
+		response = Mock( )
+		response.json.return_value = { 'states': [ ] }
+		with patch.object( requests, 'post', return_value=token ) as post, patch.object( requests, 'get', return_value=response ) as get:
+			client.request( '/states/all' )
+		self.assertEqual( post.call_args.kwargs[ 'data' ][ 'client_id' ], 'configured-client' )
+		self.assertEqual( post.call_args.kwargs[ 'data' ][ 'client_secret' ], 'configured-secret' )
+		self.assertEqual( get.call_args.kwargs[ 'headers' ][ 'Authorization' ], 'Bearer test-access-token' )
 
 
 if __name__ == '__main__':

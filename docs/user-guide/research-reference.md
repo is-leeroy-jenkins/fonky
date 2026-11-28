@@ -163,12 +163,12 @@ Retrieve The News API article.
 ### Signature
 
 ```python
-def fetch_news( endpoint: str='all', query: str='', language: str='en', categories: str='', exclude_categories: str='', locale: str='', domains: str='', exclude_domains: str='', source_ids: str='', exclude_source_ids: str='', published_after: str='', published_before: str='', published_on: str='', sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True, headlines_per_category: int=6, time: int=10, api_key: str | None=None ) -> Any
+def fetch_news( endpoint: str='all', query: str='', language: str='en', categories: str='', exclude_categories: str='', locale: str='', domains: str='', exclude_domains: str='', source_ids: str='', exclude_source_ids: str='', published_after: str='', published_before: str='', published_on: str='', sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True, headlines_per_category: int=6, time: int=10 ) -> Any
 ```
 
 ### Purpose
 
-Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
 
 ### Example
 
@@ -203,7 +203,6 @@ print( result )
 | `include_similar` | `bool` | Whether to include similar in the result. |
 | `headlines_per_category` | `int` | Maximum number of headlines returned for each category in headline mode. |
 | `time` | `int` | Request timeout in seconds. |
-| `api_key` | `str | None` | Optional credential override used for the active request. |
 
 ### Returns
 
@@ -222,12 +221,12 @@ Retrieve Google Programmable Search Engine results.
 ### Signature
 
 ```python
-def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms: str='', exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='', lr: str='', safe: str='off', search_type: str='', site_search: str='', site_search_filter: str='', sort: str='', img_size: str='', img_type: str='', img_color_type: str='', img_dominant_color: str='', time: int=10, api_key: str | None=None, cse_id: str | None=None ) -> Any
+def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms: str='', exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='', lr: str='', safe: str='off', search_type: str='', site_search: str='', site_search_filter: str='', sort: str='', img_size: str='', img_type: str='', img_color_type: str='', img_dominant_color: str='', time: int=10 ) -> Any
 ```
 
 ### Purpose
 
-Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
 
 ### Example
 
@@ -263,8 +262,6 @@ print( result )
 | `img_color_type` | `str` | Google image color-type filter. |
 | `img_dominant_color` | `str` | Dominant-color filter used for Google image search. |
 | `time` | `int` | Request timeout in seconds. |
-| `api_key` | `str | None` | Optional credential override used for the active request. |
-| `cse_id` | `str | None` | Google Programmable Search Engine identifier. |
 
 ### Returns
 

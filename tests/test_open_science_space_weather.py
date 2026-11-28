@@ -147,13 +147,13 @@ class SpaceWeatherTests( unittest.TestCase ):
             result = self.weather.fetch(
                 mode='cme_analysis', start_date='2026-10-01',
                 end_date='2026-10-03', speed=500, half_angle=30,
-                catalog='SWRC_CATALOG', api_key='request-secret' )
+                catalog='SWRC_CATALOG' )
         parameters = request.call_args.kwargs[ 'params' ]
-        self.assertEqual( parameters[ 'api_key' ], 'request-secret' )
+        self.assertEqual( parameters[ 'api_key' ], 'test-secret' )
         self.assertEqual( parameters[ 'speed' ], 500 )
         self.assertEqual( parameters[ 'halfAngle' ], 30 )
         self.assertNotIn( 'api_key', result[ 'params' ] )
-        self.assertNotIn( 'request-secret', str( result ) )
+        self.assertNotIn( 'test-secret', str( result ) )
 
     def test_defaults_allow_nasa_date_defaults( self ) -> None:
         """Omit the optional dates so NASA can apply its documented defaults."""

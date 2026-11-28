@@ -692,14 +692,14 @@ ValueError: If a required value is missing, blank, or outside the supported rang
 **Index:** 14
 
 ```python
-def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms: str='', exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='', lr: str='', safe: str='off', search_type: str='', site_search: str='', site_search_filter: str='', sort: str='', img_size: str='', img_type: str='', img_color_type: str='', img_dominant_color: str='', time: int=10, api_key: str | None=None, cse_id: str | None=None ) -> Any
+def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms: str='', exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='', lr: str='', safe: str='off', search_type: str='', site_search: str='', site_search_filter: str='', sort: str='', img_size: str='', img_type: str='', img_color_type: str='', img_dominant_color: str='', time: int=10 ) -> Any
 ```
 
 Retrieve Google Programmable Search Engine results.
 
 #### 🎯 Purpose
 
-Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
 
 #### 📥 Arguments
 
@@ -741,10 +741,6 @@ Retrieve results through Google Programmable Search Engine (Custom Search JSON A
   - Dominant-color filter used for Google image search.
 - `time`
   - Request timeout in seconds.
-- `api_key`
-  - Optional credential override used for the active request.
-- `cse_id`
-  - Google Programmable Search Engine identifier.
 
 #### 📤 Returns
 
@@ -1105,14 +1101,14 @@ ValueError: If a required value is missing, blank, or outside the supported rang
 **Index:** 24
 
 ```python
-def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=0.0, longitude: float=0.0, place_id: str='', language: str='en', region: str='', result_type: str='', location_type: str='', time: int=10, api_key: Optional[str]=None ) -> Any
+def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=0.0, longitude: float=0.0, place_id: str='', language: str='en', region: str='', result_type: str='', location_type: str='', time: int=10 ) -> Any
 ```
 
 Retrieve Google forward, reverse, and place geocoding.
 
 #### 🎯 Purpose
 
-Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported.
 
 #### 📥 Arguments
 
@@ -1136,8 +1132,6 @@ Retrieve Google forward, reverse, and place geocoding through Google Geocoding. 
   - Provider type selector for location.
 - `time`
   - Request timeout in seconds.
-- `api_key`
-  - Optional credential override used for the active request.
 
 #### 📤 Returns
 
@@ -1652,14 +1646,14 @@ ValueError: If a required value is missing, blank, or outside the supported rang
 **Index:** 37
 
 ```python
-def fetch_news( endpoint: str='all', query: str='', language: str='en', categories: str='', exclude_categories: str='', locale: str='', domains: str='', exclude_domains: str='', source_ids: str='', exclude_source_ids: str='', published_after: str='', published_before: str='', published_on: str='', sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True, headlines_per_category: int=6, time: int=10, api_key: str | None=None ) -> Any
+def fetch_news( endpoint: str='all', query: str='', language: str='en', categories: str='', exclude_categories: str='', locale: str='', domains: str='', exclude_domains: str='', source_ids: str='', exclude_source_ids: str='', published_after: str='', published_before: str='', published_on: str='', sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True, headlines_per_category: int=6, time: int=10 ) -> Any
 ```
 
 Retrieve The News API article.
 
 #### 🎯 Purpose
 
-Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
 
 #### 📥 Arguments
 
@@ -1701,8 +1695,6 @@ Retrieve The News API article through The News API. The query text determines th
   - Maximum number of headlines returned for each category in headline mode.
 - `time`
   - Request timeout in seconds.
-- `api_key`
-  - Optional credential override used for the active request.
 
 #### 📤 Returns
 
@@ -1805,7 +1797,7 @@ ValueError: If a required value is missing, blank, or outside the supported rang
 **Index:** 40
 
 ```python
-def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', begin: int | None=None, end: int | None=None, time_value: int | None=None, lamin: float | None=None, lomin: float | None=None, lamax: float | None=None, lomax: float | None=None, extended: bool=False, client_id: str=None, client_secret: str=None, time: int=20 ) -> Any
+def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', begin: int | None=None, end: int | None=None, time_value: int | None=None, lamin: float | None=None, lomin: float | None=None, lamax: float | None=None, lomax: float | None=None, extended: bool=False, time: int=20 ) -> Any
 ```
 
 Retrieve OpenSky Network aircraft, airport, and state-vector data.
@@ -1838,10 +1830,6 @@ Retrieve OpenSky Network aircraft, airport, and state-vector data through OpenSk
   - Bounding-box maximum longitude in decimal degrees.
 - `extended`
   - Whether extended OpenSky state-vector fields should be requested.
-- `client_id`
-  - Optional credential override used for the active request.
-- `client_secret`
-  - Optional credential override used for the active request.
 - `time`
   - Request timeout in seconds.
 
@@ -2036,14 +2024,14 @@ ValueError: If a required value is missing, blank, or outside the supported rang
 **Index:** 45
 
 ```python
-def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', time: int=20, location: str='ALL', catalog: str='ALL', notification_type: str='all', most_accurate_only: bool=True, complete_entry_only: bool=True, speed: int=0, half_angle: int=0, keyword: str='', api_key: str | None=None ) -> Any
+def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', time: int=20, location: str='ALL', catalog: str='ALL', notification_type: str='all', most_accurate_only: bool=True, complete_entry_only: bool=True, speed: int=0, half_angle: int=0, keyword: str='' ) -> Any
 ```
 
 Retrieve NASA DONKI space weather endpoints.
 
 #### 🎯 Purpose
 
-Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied.
 
 #### 📥 Arguments
 
@@ -2071,8 +2059,6 @@ Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time ar
   - Half-angle constraint used by the space-weather query.
 - `keyword`
   - Keyword used to filter provider records.
-- `api_key`
-  - Optional credential override used for the active request.
 
 #### 📤 Returns
 
