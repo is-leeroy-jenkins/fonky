@@ -94,6 +94,29 @@ class OpenScienceTests( unittest.TestCase ):
             with self.assertRaises( Error ):
                 self.science.fetch_metadata( query='id.accession=OSD-48' )
 
+    def test_canonical_output_formats( self ) -> None:
+        """Preserve supported format selectors and reject noncanonical inputs."""
+        response = Mock( )
+        response.headers = { 'Content-Type': 'application/json' }
+        response.json.return_value = { 'data': [ ] }
+        for method in ( self.science.fetch_metadata, self.science.fetch_assays,
+                self.science.fetch_data ):
+            for format_value in ( 'json', 'csv', 'tsv', 'browser' ):
+                with self.subTest( method=method, format_value=format_value ):
+                    with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+                        method( query='id.accession=OSD-48', format_value=format_value )
+                    self.assertEqual( request.call_args.kwargs['params']['format'],
+                        format_value )
+                    self.assertEqual( self.science.format_value, format_value )
+            with patch( 'fonky.fetchers.requests.get' ) as request:
+                for format_value in ( '', None, 'JSON', ' json ', 'xml', 1 ):
+                    with self.subTest( method=method, format_value=format_value ):
+                        with self.assertRaises( Error ):
+                            method( query='id.accession=OSD-48', format_value=format_value )
+                request.assert_not_called( )
+        self.assertNotIn( 'validate_format', vars( fetchers.OpenScience ) )
+        self.assertNotIn( 'validate_format', dir( self.science ) )
+
     def test_dispatcher_and_schema( self ) -> None:
         """Preserve existing mode routing and schema structure."""
         for mode, method in (('dataset', 'fetch_dataset'),
