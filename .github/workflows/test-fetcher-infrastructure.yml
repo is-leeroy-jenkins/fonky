@@ -13,6 +13,7 @@ on:
       - "tests/test_boogr_diagnostics.py"
       - "tests/test_result_tool_serialization.py"
       - "tests/test_web_fetcher.py"
+      - "tests/test_provider_credentials.py"
       - ".github/workflows/test-fetcher-infrastructure.yml"
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - "tests/test_boogr_diagnostics.py"
       - "tests/test_result_tool_serialization.py"
       - "tests/test_web_fetcher.py"
+      - "tests/test_provider_credentials.py"
       - ".github/workflows/test-fetcher-infrastructure.yml"
   workflow_dispatch:
 
@@ -50,4 +52,4 @@ jobs:
         run: |
           python -m py_compile boogr.py config.py models.py fetchers.py gpt/tools.py gemini/tools.py grok/tools.py claude/tools.py mistral/tools.py langchain/tools.py tests/test_encode_image.py tests/test_opensky_authentication.py tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py
       - name: Run deterministic infrastructure regressions
-        run: python -m pytest -q tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py tests/test_web_fetcher.py
+        run: python -m pytest -q tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py tests/test_web_fetcher.py tests/test_provider_credentials.py

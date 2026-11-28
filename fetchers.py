@@ -7639,7 +7639,7 @@ class GovData( Fetcher ):
 			self.response = requests.post( url=self.url, params=self.params, json=self.payload,
 				headers=self.headers, timeout=self.timeout )
 			self.response.raise_for_status( )
-			self.result = { 'mode': self.mode, 'url': self.url, 'params': self.params,
+			self.result = { 'mode': self.mode, 'url': self.url, 'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 				'payload': self.payload, 'data': self.response.json( ) }
 			
 			return self.result
@@ -7694,7 +7694,7 @@ class GovData( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'payload': self.payload,
 					'data': self.response.json( )
 			}
@@ -7764,7 +7764,7 @@ class GovData( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'payload': self.payload,
 					'data': self.response.json( )
 			}
@@ -8975,7 +8975,7 @@ class Congress( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'data': self.payload
 			}
 			
@@ -19032,7 +19032,7 @@ class AirNow( Fetcher ):
 			self.payload = self.response.json( )
 			self.result = {
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'raw': self.payload
 			}
 			
@@ -19068,7 +19068,7 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'records', records )
+			throw_if( 'records', True if isinstance( records, list ) and all( isinstance( record, dict ) for record in records ) else None )
 			self.records = records
 			rows: List[ Dict[ str, Any ] ] = [ ]
 			
@@ -19123,7 +19123,7 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			max_aqi = None
@@ -19181,14 +19181,13 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			records = self.result.get( 'raw', [ ] ) if isinstance( self.result, dict ) else [ ]
-			records = records or [ ]
+			records = self.result[ 'raw' ]
 			rows = self.shape_rows( records )
 			
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'summary': self.summarize_rows( rows ),
 					'rows': rows,
 					'raw': records
@@ -25767,7 +25766,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'csv_text', csv_text )
+			throw_if( 'csv_text', True if isinstance( csv_text, str ) else None )
 			self.csv_text = csv_text
 			text = self.csv_text or ''
 			if not text.strip( ):
@@ -25810,7 +25809,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			first_date = ''
@@ -25856,9 +25855,10 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
-			self.result = { 'mode': self.mode, 'url': self.url, 'params': self.params,
+			self.result = { 'mode': self.mode, 'url': self.url.replace( f'/{self.map_key}/', '/[REDACTED]/', 1 ) if self.map_key else self.url,
+					'params': self.params.copy( ),
 					'summary': self.summarize_rows( self.rows ), 'rows': self.rows, 'raw': self.payload }
 			
 			return self.result
@@ -25891,7 +25891,6 @@ class Firms( Fetcher ):
 		try:
 			throw_if( 'url', url )
 			self.url = url
-			self.map_key
 			self.url = self.url.strip( )
 			self.timeout = time
 			if self.timeout < 1:
@@ -25901,7 +25900,8 @@ class Firms( Fetcher ):
 				timeout=self.timeout )
 			self.response.raise_for_status( )
 			self.payload = self.response.text or ''
-			self.result = { 'url': self.url, 'params': self.params, 'raw': self.payload }
+			self.result = { 'url': self.url.replace( f'/{self.map_key}/', '/[REDACTED]/', 1 ) if self.map_key else self.url,
+					'params': self.params.copy( ), 'raw': self.payload }
 			return self.result
 		except Exception as e:
 			exception = Error( e )

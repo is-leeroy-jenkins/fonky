@@ -253,3 +253,5 @@ source control. Commit only empty templates or documented variable names.
 ## Web retrieval security
 
 WebFetcher checks initial and redirect destinations for public DNS addresses by default and rejects oversized decoded HTTP bodies before HTML parsing. It disables implicit environment proxies and netrc credentials for its HTTP requests. DNS checks are not connection pinning and cannot prevent DNS rebinding; enforce network egress restrictions independently. Browser retrieval is disabled by default because redirects and subresources cannot be fully controlled by URL prechecks. Enable it only in a separately isolated browser environment. The crawler's `max_bytes` remains a separate extraction limit; it does not increase the deployment body limit.
+
+GovInfo (`GovData`), Congress.gov, AirNow and NASA FIRMS retain authentication credentials in internal request state but exclude the authentication query parameter or FIRMS map-key path segment from returned request metadata. Raw provider payloads remain unchanged; callers must not expose internal request state directly to agents.
