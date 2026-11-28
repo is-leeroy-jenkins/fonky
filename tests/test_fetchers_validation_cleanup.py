@@ -383,5 +383,117 @@ class EnvironmentalAviationValidationTests( unittest.TestCase ):
             self.assertNotIn( name, vars( fetchers.OpenSky ) )
 
 
+class CoordinateTemporalValidationTests( unittest.TestCase ):
+    """Verify coordinate and temporal constraints at public request boundaries."""
+
+    def test_national_map_bbox( self ) -> None:
+        """Preserve valid geographic bounds and reject invalid coordinate strings."""
+        client = fetchers.USGSTheNationalMap( )
+        response = Mock( )
+        response.json.return_value = { 'items': [ ] }
+        bbox = '-180,-90,180,90'
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            client.fetch_products( bbox=bbox )
+            self.assertEqual( request.call_args.kwargs['params']['bbox'], bbox )
+            client.fetch_products( )
+            self.assertNotIn( 'bbox', request.call_args.kwargs['params'] )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for bbox in ( None, ' ', '1,2,3', '-181,-90,180,90',
+                    '0,0,0,1', '0,0,1,91', 'nan,0,1,2', '0,0,inf,2' ):
+                with self.subTest( bbox=bbox ):
+                    with self.assertRaises( Error ):
+                        client.fetch_products( bbox=bbox )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_bbox', vars( fetchers.USGSTheNationalMap ) )
+
+    def test_eonet_bounds_and_dates( self ) -> None:
+        """Preserve EONET coordinate order and validate actual calendar dates."""
+        client = fetchers.EoNet( )
+        response = Mock( )
+        response.json.return_value = { 'events': [ ] }
+        bbox = '-180,90,180,-90'
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            client.fetch_events( bbox=bbox, start_date='2024-02-29',
+                end_date='2024-03-01' )
+            params = request.call_args.kwargs['params']
+            self.assertEqual( params['bbox'], bbox )
+            self.assertEqual( params['start'], '2024-02-29' )
+            self.assertEqual( params['end'], '2024-03-01' )
+            client.fetch_events( )
+            self.assertNotIn( 'bbox', request.call_args.kwargs['params'] )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for bbox in ( None, ' ', '-180,91,180,-90', '0,0,1,1',
+                    'nan,90,180,-90' ):
+                with self.assertRaises( Error ):
+                    client.fetch_events( bbox=bbox )
+            for start, end in ( ('2024-01-01', ''), ('2023-02-29', '2023-03-01'),
+                    ('2024-03-02', '2024-03-01'), (' 2024-01-01', '2024-02-01'),
+                    ('20240101', '2024-02-01') ):
+                with self.assertRaises( Error ):
+                    client.fetch_events( start_date=start, end_date=end )
+            request.assert_not_called( )
+        for name in ( 'validate_bbox', 'validate_date_pair' ):
+            self.assertNotIn( name, vars( fetchers.EoNet ) )
+
+    def test_firms_area_coordinates( self ) -> None:
+        """Preserve FIRMS area representation without rounding precision."""
+        client = fetchers.Firms( )
+        client.map_key = 'test-key'
+        bbox = '-77.123456789,38.123456789,-76.123456789,39.123456789'
+        with patch.object( client, 'request_csv' ) as request:
+            with patch.object( client, 'csv_to_rows', return_value=[ ] ):
+                client.fetch_area( 'VIIRS_SNPP_NRT', area_coordinates=bbox )
+                self.assertIn( '/' + bbox + '/', client.url )
+                self.assertEqual( client.area_coordinates, bbox )
+                client.fetch_area( 'VIIRS_SNPP_NRT' )
+                self.assertIn( '/world/', client.url )
+            self.assertEqual( request.call_count, 2 )
+        with patch.object( client, 'request_csv' ) as request:
+            for bbox in ( '', None, 'WORLD', ' world ', '0,0,1', '0,0,0,1',
+                    '-181,0,1,2', '0,-91,1,2', '0,0,1,inf', 'nan,0,1,2' ):
+                with self.assertRaises( Error ):
+                    client.fetch_area( 'VIIRS_SNPP_NRT', area_coordinates=bbox )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_area_coordinates', vars( fetchers.Firms ) )
+
+    def test_opensky_coordinates_and_epochs( self ) -> None:
+        """Reject lossy coercion and preserve integer timestamps and numeric bounds."""
+        client = fetchers.OpenSky( )
+        with patch.object( client, 'request', return_value={ 'states': [ ], 'time': 0 } ) as request:
+            client.fetch_states( time_value=0, lamin=-90, lomin=-180,
+                lamax=90, lomax=180 )
+            params = request.call_args.kwargs['params']
+            self.assertEqual( params, { 'time': 0, 'lamin': -90, 'lomin': -180,
+                'lamax': 90, 'lomax': 180 } )
+            self.assertIs( type( params['lamin'] ), int )
+        with patch.object( client, 'request', return_value=[ ] ) as request:
+            client.fetch_flights_aircraft( 'abc123', 0, 1 )
+            self.assertEqual( request.call_args.kwargs['params']['begin'], 0 )
+        with patch.object( client, 'request' ) as request:
+            for value in ( -1, True, '1', 1.5 ):
+                with self.assertRaises( Error ):
+                    client.fetch_states( time_value=value )
+                with self.assertRaises( Error ):
+                    client.fetch_track_aircraft( 'abc123', time_value=value )
+                with self.assertRaises( Error ):
+                    client.fetch_flights_aircraft( 'abc123', value, 2 )
+                with self.assertRaises( Error ):
+                    client.fetch_arrivals_airport( 'KIAD', 0, value )
+                with self.assertRaises( Error ):
+                    client.fetch_departures_airport( 'KIAD', 0, value )
+            for bounds in ( (None, 0, 1, 2), ('0', 0, 1, 2),
+                    (False, 0, 1, 2), (float( 'nan' ), 0, 1, 2),
+                    (-91, 0, 1, 2), (0, -181, 1, 2), (1, 0, 1, 2) ):
+                with self.assertRaises( Error ):
+                    client.fetch_states( lamin=bounds[0], lomin=bounds[1],
+                        lamax=bounds[2], lomax=bounds[3] )
+            with self.assertRaises( Error ):
+                client.fetch_flights_aircraft( 'abc123', 2, 1 )
+            request.assert_not_called( )
+        for name in ( 'validate_epoch', 'validate_time_range', 'validate_latitude',
+                'validate_longitude', 'validate_bbox' ):
+            self.assertNotIn( name, vars( fetchers.OpenSky ) )
+
+
 if __name__ == '__main__':
     unittest.main( )
