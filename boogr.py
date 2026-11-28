@@ -54,7 +54,6 @@ import sqlite3
 import traceback
 from datetime import datetime
 from pathlib import Path
-from sys import exc_info
 from typing import Any, List
 
 from . import config as cfg
@@ -77,7 +76,7 @@ class Error( Exception ):
 		cause (str | None): Logical component or class responsible for the failure.
 		method (str | None): Stable method or function signature where the failure occurred.
 		module (str | None): Source module where the failure occurred.
-		type (type | None): Active exception type reported by ``sys.exc_info``.
+		type (type): Type of the original exception.
 		trace (str): Formatted traceback text captured at wrapper construction time.
 		info (str): Combined exception type and formatted traceback text.
 	"""
@@ -105,11 +104,11 @@ class Error( Exception ):
 		self.cause = cause
 		self.method = method
 		self.module = module
-		self.type = exc_info( )[ 0 ]
-		self.trace = traceback.format_exc( )
-		self.info = str( exc_info( )[ 0 ] ) + ': \r\n \r\n' + traceback.format_exc( )
+		self.type = type( error )
+		self.trace = ''.join( traceback.format_exception( error ) )
+		self.info = str( self.type ) + ': \r\n \r\n' + self.trace
 	
-	def __str__( self ) -> str | None:
+	def __str__( self ) -> str:
 		"""Return the captured diagnostic text.
 
 		Purpose:
@@ -120,10 +119,9 @@ class Error( Exception ):
 		Returns:
 			Captured exception information when available.
 		"""
-		if self.info is not None:
-			return self.info
+		return self.info
 	
-	def __dir__( self ) -> List[ str ] | None:
+	def __dir__( self ) -> List[ str ]:
 		"""Return the public diagnostic member names.
 
 		Purpose:
@@ -134,7 +132,7 @@ class Error( Exception ):
 		Returns:
 			Ordered diagnostic member names exposed by the wrapper.
 		"""
-		return [ 'message', 'cause', 'method', 'module', 'scaler', 'stack_trace', 'info' ]
+		return [ 'exception', 'heading', 'cause', 'method', 'module', 'type', 'trace', 'info' ]
 
 class Logger( ):
 	"""Persist wrapped exception details to the configured SQLite logging database.
@@ -218,7 +216,7 @@ class Logger( ):
 		"""
 		try:
 			self.create_table( )
-			message = str( getattr( error, 'exception', '' ) )
+			message = str( error.exception )
 			self.query = f'''
 				INSERT INTO {self.table} (
 					created,
@@ -233,12 +231,12 @@ class Logger( ):
 			'''
 			self.values = (
 					datetime.now( ).isoformat( timespec='seconds' ),
-					getattr( error, 'cause', None ),
-					getattr( error, 'module', None ),
-					getattr( error, 'method', None ),
+					error.cause,
+					error.module,
+					error.method,
 					message,
-					getattr( error, 'info', None ),
-					getattr( error, 'trace', None ),
+					error.info,
+					error.trace,
 			)
 			with sqlite3.connect( self.path ) as connection:
 				connection.execute( self.query, self.values )

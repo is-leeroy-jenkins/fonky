@@ -57,6 +57,7 @@ from typing import Any, Dict, List, Optional, Union, get_args, get_origin, get_t
 
 from pydantic import BaseModel, ConfigDict
 from requests import Response
+from requests.structures import CaseInsensitiveDict
 
 def throw_if( name: str, value: Any ) -> None:
 	"""Validate a required model argument.
@@ -948,14 +949,14 @@ class Result( ):
 		status_code (int | None): HTTP status code returned by the request.
 		text (str | None): Response body text.
 		encoding (str | None): Response encoding reported by ``requests``.
-		headers (str | None): Response headers captured from the response object.
+		headers (CaseInsensitiveDict): Case-insensitive HTTP response headers.
 		response (Response | None): Original ``requests.Response`` object.
 	"""
 	url: Optional[ str ]
 	status_code: Optional[ int ]
 	text: Optional[ str ]
 	encoding: Optional[ str ]
-	headers: Optional[ str ]
+	headers: CaseInsensitiveDict
 	response: Optional[ Response ]
 	
 	def __init__( self, response: Response ) -> None:
@@ -992,8 +993,7 @@ class Result( ):
 		         'encoding',
 		         'headers',
 		         'has_html',
-		         'to_dict',
-		         'from_response' ]
+		         'to_dict' ]
 	
 	def to_dict( self ) -> Dict[ str, Any ]:
 		"""Convert the result to a dictionary.

@@ -78,7 +78,7 @@ from requests import Response
 from sscws.sscws import SscWs
 import time
 from . import config as cfg
-from .boogr import Error
+from .boogr import Error, Logger
 from .models import Result
 import xml.etree.ElementTree as ET
 
@@ -91,8 +91,8 @@ def throw_if( name: str, value: object ) -> None:
 	    filesystem, or parsing work begins.
 
 	Args:
-	    name: Argument name included in the validation error message.
-	    value: Candidate value checked for ``None``, blank text, or an empty container.
+	    name (str): Argument name included in the validation error message.
+	    value (object): Required value checked for ``None``, blank text, or an empty container. Numeric zero and False are valid.
 
 	Returns:
 	    None: Validation succeeds silently; invalid values raise ``ValueError``.
@@ -118,17 +118,26 @@ def encode_image( path: str ) -> str:
 	    be embedded in request or tool workflows.
 
 	Args:
-	    path: Local filesystem path to the source file.
+	    path (str): Nonblank local filesystem path to the source file.
 
 	Returns:
-	    str: Base64-encoded image data.
+	    str: Base64-encoded file bytes.
 
 	Raises:
-	    ValueError: If a required value is missing, blank, or outside the supported range.
+	    ValueError: If path is missing, blank, or not a string.
+	    OSError: If the file cannot be read.
 	"""
-	throw_if( 'path', path )
-	data = Path( path ).read_bytes( )
-	return base64.b64encode( data ).decode( "utf-8" )
+	try:
+		throw_if( 'path', path if isinstance( path, str ) else None )
+		data = Path( path ).read_bytes( )
+		return base64.b64encode( data ).decode( 'utf-8' )
+	except Exception as e:
+		exception = Error( e )
+		exception.module = 'fetchers'
+		exception.cause = 'encode_image'
+		exception.method = 'encode_image( path: str ) -> str'
+		Logger( ).write( exception )
+		raise
 
 class Fetcher:
 	"""Fetcher fetcher.
@@ -139,12 +148,12 @@ class Fetcher:
 	    service through a consistent fetcher interface.
 
 	Attributes:
-	    timeout: timeout state retained by the instance.
-	    headers: headers state retained by the instance.
-	    response: response state retained by the instance.
-	    url: URL state retained by the instance.
-	    result: result state retained by the instance.
-	    query: query state retained by the instance.
+	    timeout (int | None): HTTP request timeout in seconds, set by the provider.
+	    headers (Dict[str, Any] | None): Provider-specific HTTP request headers.
+	    response (Response | None): Most recent HTTP response.
+	    url (str | None): Active provider request URL.
+	    result (Result | None): Processed HTTP response; subclasses may use specialized results.
+	    query (str | None): Active provider search or lookup expression.
 	"""
 	timeout: Optional[ int ]
 	headers: Optional[ Dict[ str, Any ] ]
@@ -188,10 +197,8 @@ class Fetcher:
 		"""Fetch base fetcher operations.
 
 		Purpose:
-		    Retrieves base fetcher operations using validated arguments and the stored Fetcher runtime
-		    configuration. The method assembles request parameters, executes the provider call or
-		    dispatches to a specialized helper, records response state when applicable, and returns a
-		    normalized payload for downstream analysis or tool execution.
+		    Defines the base retrieval interface. Subclasses implement provider-specific requests;
+		    this method performs no validation or network operation itself.
 
 		Args:
 		    query: Search text, lookup value, or provider query submitted by the caller.
