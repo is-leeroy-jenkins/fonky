@@ -5407,46 +5407,11 @@ class OpenScience( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'base_url', 'url', 'params', 'query_text', 'format_value', 'size', 'endpoint',
-			'validate_format', 'coerce_response', 'request', 'fetch_dataset',
+			'coerce_response', 'request', 'fetch_dataset',
 			'fetch_metadata', 'fetch_assays', 'fetch_data', 'fetch',
 			'create_schema' ]
 	
-	def validate_format( self, format_value: str ) -> str:
-		"""Validate format.
 
-		Purpose:
-		    Validates and normalizes format before it is used in NASA Open Science Data Repository
-		    resources. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    format_value: Provider output format.
-
-		Returns:
-		    str: Validated format value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'format_value', format_value )
-			self.format_value = format_value
-			value = self.format_value.strip( ).lower( )
-			
-			allowed = { 'json', 'csv', 'tsv', 'browser' }
-			if value not in allowed:
-				raise ValueError( "Unsupported format. Use one of: json, csv, tsv, browser." )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenScience'
-			exception.method = "validate_format( self, format_value: str ) -> str"
-			raise exception
-	
 	def coerce_response( self, response: requests.Response ) -> Dict[ str, Any ] | str:
 		"""Coerce response.
 
@@ -5584,7 +5549,10 @@ class OpenScience( Fetcher ):
 			throw_if( 'query', query )
 			self.query = query
 			self.query_text = self.query
-			self.format_value = self.validate_format( format_value )
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/metadata/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
@@ -5628,7 +5596,10 @@ class OpenScience( Fetcher ):
 			throw_if( 'query', query )
 			self.query = query
 			self.query_text = self.query
-			self.format_value = self.validate_format( format_value )
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/assays/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
@@ -5672,7 +5643,10 @@ class OpenScience( Fetcher ):
 			throw_if( 'query', query )
 			self.query = query
 			self.query_text = self.query
-			self.format_value = self.validate_format( format_value )
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/data/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
