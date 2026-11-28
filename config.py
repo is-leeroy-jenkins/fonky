@@ -198,6 +198,10 @@ LOG_DIR: Path = get_path( 'LOG_DIR', ROOT_DIR / 'logging' )
 LOG_PATH: str = get_text( 'LOG_PATH', str( LOG_DIR / 'Exceptions.db' ) )
 LOG_FILE: str = get_text( 'LOG_FILE', 'Exceptions' )
 AGENTS: str = get_text( 'FONKY_USER_AGENT', 'Fonky/0.1.0' )
+WEB_ALLOW_PRIVATE_NETWORK: bool = get_bool( 'FONKY_WEB_ALLOW_PRIVATE_NETWORK', False )
+WEB_ALLOW_BROWSER: bool = get_bool( 'FONKY_WEB_ALLOW_BROWSER', False )
+WEB_MAX_RESPONSE_BYTES: int = get_int( 'FONKY_WEB_MAX_RESPONSE_BYTES', 8388608 )
+WEB_MAX_REDIRECTS: int = get_int( 'FONKY_WEB_MAX_REDIRECTS', 5 )
 
 
 # ------ ENVIRONMENT API KEYS  -------------------

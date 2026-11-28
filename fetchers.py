@@ -50,6 +50,8 @@ import io
 import re
 import os
 import urllib.parse
+import ipaddress
+import socket
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -237,6 +239,9 @@ class WebFetcher( Fetcher ):
 	    result (Result | None): Most recent successful HTTP result.
 	    headers (Dict[ str, Any ]): HTTP request headers.
 	    timeout (int): Request timeout in seconds.
+	    allow_private_network (bool): Deployment permission for nonpublic destinations.
+	    max_response_bytes (int): Maximum decoded HTTP body bytes before parsing.
+	    max_redirects (int): Maximum HTTP redirect hops.
 	    value (Any): Current item being converted.
 	    limit (int): Maximum source characters for truncation.
 	    base_url (str): Base URL for link extraction.
@@ -279,6 +284,9 @@ class WebFetcher( Fetcher ):
 	result: Result | None
 	headers: Dict[ str, Any ]
 	timeout: int
+	allow_private_network: bool
+	max_response_bytes: int
+	max_redirects: int
 	value: Any
 	limit: int
 	base_url: str
@@ -321,6 +329,9 @@ class WebFetcher( Fetcher ):
 		"""
 		super( ).__init__( )
 		self.timeout = 10
+		self.allow_private_network = cfg.WEB_ALLOW_PRIVATE_NETWORK
+		self.max_response_bytes = cfg.WEB_MAX_RESPONSE_BYTES
+		self.max_redirects = cfg.WEB_MAX_REDIRECTS
 		self.re_tag = re.compile( r'<[^>]+>' )
 		self.re_ws = re.compile( r'\s+' )
 		self.url = None
@@ -350,13 +361,61 @@ class WebFetcher( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'agents', 'url', 'html', 'text', 'source_url', 'source_html', 'selected_methods',
-			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws', 'fetch',
+			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws', 'allow_private_network', 'max_response_bytes', 'max_redirects', 'validate_destination', 'fetch',
 			'html_to_text', 'coerce_items', 'extract_title', 'truncate_text', 'normalize_url',
 			'same_domain', 'extract_links', 'extract_structured_data', 'scrape_headings',
 			'scrape_paragraphs', 'scrape_lists', 'scrape_tables', 'scrape_articles',
 			'scrape_sections', 'scrape_divisions', 'scrape_blockquotes', 'scrape_hyperlinks',
 			'scrape_images', 'create_schema' ]
 	
+
+	def validate_destination( self, url: str ) -> None:
+		"""Validate a web destination before opening a connection.
+
+		Purpose:
+			Accepts absolute HTTP(S) URLs without embedded credentials. Unless the
+			deployment explicitly permits private-network access, rejects hostnames
+			that resolve to any non-global address. DNS checks are defense in depth;
+			deployments must also enforce network-level egress restrictions.
+
+		Args:
+			url (str): Absolute request or redirect URL.
+
+		Returns:
+			None: The destination passes the application policy.
+
+		Raises:
+			Error: The URL is invalid, resolution fails, or the destination is prohibited.
+		"""
+		try:
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			parsed = urllib.parse.urlsplit( url )
+			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
+				and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url )
+				and parsed.username is None and parsed.password is None else None )
+			port = parsed.port
+			if port == 0:
+				raise ValueError( 'A nonzero HTTP port is required.' )
+			if not self.allow_private_network:
+				addresses = socket.getaddrinfo( parsed.hostname,
+					port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM )
+				throw_if( 'addresses', addresses )
+				for address in addresses:
+					ip = ipaddress.ip_address( address[ 4 ][ 0 ].split( '%' )[ 0 ] )
+					if isinstance( ip, ipaddress.IPv6Address ) and ip.ipv4_mapped is not None:
+						ip = ip.ipv4_mapped
+					if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local:
+						raise ValueError( 'Web destination is prohibited by the network policy.' )
+		except Error:
+			raise
+		except Exception as exc:
+			exception = Error( exc )
+			exception.module = 'fetchers'
+			exception.cause = 'WebFetcher'
+			exception.method = 'validate_destination( self, url: str ) -> None'
+			Logger( ).write( exception )
+			raise exception from None
+
 	def fetch( self, url: str, time: int=10 ) -> Result | None:
 		"""Fetch HTTP web page retrieval and HTML extraction.
 
@@ -379,12 +438,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url if isinstance( url, str ) else None )
-			parsed = urllib.parse.urlsplit( url )
-			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
-				and not any( character.isspace( ) or ord( character ) < 32 for character in url )
-				and parsed.username is None and parsed.password is None else None )
-			parsed.port
+			self.validate_destination( url )
 			throw_if( 'time', time if type( time ) is int and time > 0 else None )
 			self.url = url
 			self.timeout = time
@@ -393,9 +447,42 @@ class WebFetcher( Fetcher ):
 			self.html = None
 			self.soup = None
 			self.text = None
-			self.response = requests.get( url=self.url, headers=self.headers,
-				timeout=self.timeout )
-			self.response.raise_for_status( )
+			throw_if( 'max_response_bytes', self.max_response_bytes if type( self.max_response_bytes ) is int
+				and self.max_response_bytes > 0 else None )
+			throw_if( 'max_redirects', self.max_redirects if type( self.max_redirects ) is int
+				and self.max_redirects >= 0 else None )
+			current_url = self.url
+			request_headers = self.headers.copy( )
+			with requests.Session( ) as session:
+				session.trust_env = False
+				for hop in range( self.max_redirects + 1 ):
+					prepared = session.prepare_request( requests.Request( 'GET', current_url, headers=request_headers ) )
+					# HTTPAdapter.send performs one request without Requests' automatic redirect-body consumption.
+					adapter = session.get_adapter( prepared.url )
+					with adapter.send( prepared, stream=True, timeout=self.timeout, verify=True ) as response:
+						if response.is_redirect:
+							if hop >= self.max_redirects:
+								raise ValueError( 'HTTP redirect limit exceeded.' )
+							next_url = urllib.parse.urljoin( current_url, response.headers[ 'Location' ] )
+							self.validate_destination( next_url )
+							old_origin = urllib.parse.urlsplit( current_url )
+							new_origin = urllib.parse.urlsplit( next_url )
+							if (old_origin.scheme, old_origin.netloc) != (new_origin.scheme, new_origin.netloc):
+								request_headers = { name: value for name, value in request_headers.items( )
+									if name.lower( ) in ( 'accept', 'user-agent' ) }
+							current_url = next_url
+							continue
+						response.raise_for_status( )
+						body = bytearray( )
+						for chunk in response.iter_content( chunk_size=65536 ):
+							if len( body ) + len( chunk ) > self.max_response_bytes:
+								raise ValueError( 'HTTP response exceeded the configured decoded body limit.' )
+							body.extend( chunk )
+						# Requests exposes no public setter for the buffered response body.
+						response._content = bytes( body )
+						response._content_consumed = True
+						self.response = response
+						break
 			self.html = self.response.text or ''
 			self.soup = BeautifulSoup( self.html, 'html.parser' )
 			self.result = Result( self.response )
@@ -1205,6 +1292,7 @@ class WebCrawler( WebFetcher ):
 
 	Attributes:
 	    use_playwright (bool): Whether browser rendering is enabled.
+	    allow_browser (bool): Deployment permission to execute browser retrieval.
 	    browser_context (Any | None): Reserved browser context state.
 	    raw_url (str | None): Final browser navigation URL.
 	    raw_html (str | None): Most recent browser-produced HTML.
@@ -1214,6 +1302,7 @@ class WebCrawler( WebFetcher ):
 	    summary (Dict[str, Any]): Most recent crawl execution summary.
 	"""
 	use_playwright: Optional[ bool ]
+	allow_browser: bool
 	browser_context: Optional[ Any ]
 	raw_url: Optional[ str ]
 	raw_html: Optional[ str ]
@@ -1247,6 +1336,7 @@ class WebCrawler( WebFetcher ):
 		self.pages = [ ]
 		self.summary = { }
 		self.use_playwright = use_playwright
+		self.allow_browser = cfg.WEB_ALLOW_BROWSER
 		if headers is not None:
 			self.headers = headers.copy( )
 		
@@ -1335,12 +1425,9 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url if isinstance( url, str ) else None )
-			parsed = urllib.parse.urlsplit( url )
-			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
-				and not any( character.isspace( ) or ord( character ) < 32 for character in url )
-				and parsed.username is None and parsed.password is None else None )
-			parsed.port
+			if not self.allow_browser:
+				raise ValueError( 'Browser retrieval requires explicit deployment authorization and isolated network egress.' )
+			self.validate_destination( url )
 			throw_if( 'timeout', timeout if type( timeout ) is int and timeout > 0 else None )
 			self.url = url
 			self.timeout = timeout
@@ -1350,13 +1437,16 @@ class WebCrawler( WebFetcher ):
 			with sync_playwright( ) as p:
 				browser = p.chromium.launch( timeout=self.timeout * 1000 )
 				try:
-					page = browser.new_page( extra_http_headers=self.headers )
+					page = browser.new_page( extra_http_headers=self.headers, service_workers='block', accept_downloads=False )
 					response = page.goto( self.url, timeout=self.timeout * 1000 )
 					if response is not None:
 						self.render_status = response.status
 					page.wait_for_load_state( 'networkidle', timeout=self.timeout * 1000 )
 					self.raw_url = page.url
+					self.validate_destination( self.raw_url )
 					self.raw_html = page.content( )
+					if len( self.raw_html.encode( 'utf-8' ) ) > self.max_response_bytes:
+						raise ValueError( 'Rendered HTML exceeded the configured body limit.' )
 					return self.raw_html
 				finally:
 					browser.close( )

@@ -8,6 +8,10 @@ reads these values during import with `os.getenv(...)`.
 | `config.py` constant | Environment variable | Service / setting |
 |---|---|---|
 | `AGENTS` | `FONKY_USER_AGENT` | HTTP user agent (default `Fonky/0.1.0`) |
+| `WEB_ALLOW_PRIVATE_NETWORK` | `FONKY_WEB_ALLOW_PRIVATE_NETWORK` | Permit nonpublic destinations (default false; trusted deployments only) |
+| `WEB_ALLOW_BROWSER` | `FONKY_WEB_ALLOW_BROWSER` | Permit Playwright execution (default false; requires isolated network egress) |
+| `WEB_MAX_RESPONSE_BYTES` | `FONKY_WEB_MAX_RESPONSE_BYTES` | Positive decoded HTTP body limit (default 8388608 bytes) |
+| `WEB_MAX_REDIRECTS` | `FONKY_WEB_MAX_REDIRECTS` | Nonnegative HTTP redirect limit (default 5) |
 | `AIRNOW_API_KEY` | `AIRNOW_API_KEY` | AirNow |
 | `CLAUDE_API_KEY` | `CLAUDE_API_KEY` | Anthropic Claude |
 | `CONGRESS_API_KEY` | `CONGRESS_API_KEY` | Congress.gov / congressional data |
@@ -245,3 +249,7 @@ The Python constant name and the environment-variable name are not always identi
 
 Keep populated `.env` files, OAuth tokens, service-account files, and other credentials outside
 source control. Commit only empty templates or documented variable names.
+
+## Web retrieval security
+
+WebFetcher checks initial and redirect destinations for public DNS addresses by default and rejects oversized decoded HTTP bodies before HTML parsing. It disables implicit environment proxies and netrc credentials for its HTTP requests. DNS checks are not connection pinning and cannot prevent DNS rebinding; enforce network egress restrictions independently. Browser retrieval is disabled by default because redirects and subresources cannot be fully controlled by URL prechecks. Enable it only in a separately isolated browser environment. The crawler's `max_bytes` remains a separate extraction limit; it does not increase the deployment body limit.
