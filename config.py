@@ -197,6 +197,11 @@ ROOT_DIR = Path( __file__ ).resolve( ).parent
 LOG_DIR: Path = get_path( 'LOG_DIR', ROOT_DIR / 'logging' )
 LOG_PATH: str = get_text( 'LOG_PATH', str( LOG_DIR / 'Exceptions.db' ) )
 LOG_FILE: str = get_text( 'LOG_FILE', 'Exceptions' )
+AGENTS: str = get_text( 'FONKY_USER_AGENT', 'Fonky/0.1.0' )
+WEB_ALLOW_PRIVATE_NETWORK: bool = get_bool( 'FONKY_WEB_ALLOW_PRIVATE_NETWORK', False )
+WEB_ALLOW_BROWSER: bool = get_bool( 'FONKY_WEB_ALLOW_BROWSER', False )
+WEB_MAX_RESPONSE_BYTES: int = get_int( 'FONKY_WEB_MAX_RESPONSE_BYTES', 8388608 )
+WEB_MAX_REDIRECTS: int = get_int( 'FONKY_WEB_MAX_REDIRECTS', 5 )
 
 
 # ------ ENVIRONMENT API KEYS  -------------------
@@ -239,7 +244,7 @@ O365_CLIENT_SECRET = os.getenv( 'O365_CLIENT_SECRET' )
 OPENAQ_API_KEY = os.getenv( 'OPENAQ_API_KEY' )
 OPENSKY_API_CLIENT_ID = os.getenv( 'OPENSKY_API_CLIENT_ID' )
 OPENSKY_API_CREDENTIALS = os.getenv( 'OPENSKY_API_CREDENTIALS' )
-OPENSKY_API_CLIENT_SECRET = os.getenv( 'OPENSKY_API_CLIENT_ID' )
+OPENSKY_API_CLIENT_SECRET = os.getenv( 'OPENSKY_API_CLIENT_SECRET' ) or OPENSKY_API_CREDENTIALS
 CENSUS_API_KEY = os.getenv( 'CENSUS_API_KEY' )
 SOCRATA_API_KEY = os.getenv( 'SOCRATA_API_KEY' )
 HEALTHDATA_API_KEY = os.getenv( 'HEALTHDATA_API_KEY' )

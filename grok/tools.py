@@ -208,11 +208,11 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
 		source_ids: str='', exclude_source_ids: str='', published_after: str='',
 		published_before: str='', published_on: str='', sort: str='published_at',
 		limit: int=10, page: int=1, include_similar: bool=True,
-		headlines_per_category: int=6, time: int=10, api_key: str | None=None ) -> Any:
+		headlines_per_category: int=6, time: int=10 ) -> Any:
     """Retrieve The News API article.
 
         Purpose:
-            Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content. When supplied, ``api_key`` overrides the configured provider credential for this request.
+            Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
 
         Args:
             endpoint (str): Provider endpoint or endpoint family to request.
@@ -234,7 +234,7 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
             include_similar (bool): Whether to include similar in the result.
             headlines_per_category (int): Maximum number of headlines returned for each category in headline mode.
             time (int): Request timeout in seconds.
-            api_key (str | None): Optional credential override used for the active request.
+
 
         Returns:
             Any: Structured mapping produced by the operation.
@@ -251,17 +251,17 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
 	    exclude_source_ids=exclude_source_ids, published_after=published_after,
 	    published_before=published_before, published_on=published_on, sort=sort, limit=limit,
 	    page=page, include_similar=include_similar, headlines_per_category=headlines_per_category,
-	    time=time, api_key=api_key )
+	    time=time )
 
 def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms: str='',
 		exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='', lr: str='',
 		safe: str='off', search_type: str='', site_search: str='', site_search_filter: str='',
 		sort: str='', img_size: str='', img_type: str='', img_color_type: str='',
-		img_dominant_color: str='', time: int=10, api_key: str | None=None, cse_id: str | None=None ) -> Any:
+		img_dominant_color: str='', time: int=10 ) -> Any:
     """Retrieve Google Programmable Search Engine results.
 
         Purpose:
-            Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested. When supplied, ``api_key`` overrides the configured provider credential for this request.
+            Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
 
         Args:
             keywords (str): Search text, lookup value, or provider query submitted by the caller.
@@ -283,8 +283,8 @@ def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms:
             img_color_type (str): Google image color-type filter.
             img_dominant_color (str): Dominant-color filter used for Google image search.
             time (int): Request timeout in seconds.
-            api_key (str | None): Optional credential override used for the active request.
-            cse_id (str | None): Google Programmable Search Engine identifier.
+
+
 
         Returns:
             Any: Structured mapping produced by the operation.
@@ -300,7 +300,7 @@ def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms:
 	    date_restrict=date_restrict, gl=gl, lr=lr, safe=safe, search_type=search_type,
 	    site_search=site_search, site_search_filter=site_search_filter, sort=sort,
 	    img_size=img_size, img_type=img_type, img_color_type=img_color_type,
-	    img_dominant_color=img_dominant_color, time=time, api_key=api_key, cse_id=cse_id )
+	    img_dominant_color=img_dominant_color, time=time )
 
 def fetch_gov_data( mode: str='search', query: str='', page_size: int=10, offset_mark: str='*',
 		sort_field: str='score', sort_order: str='DESC', package_id: str='', collection: str='',
@@ -613,11 +613,11 @@ def fetch_open_science( mode: str='dataset', query: str='', accession: str='',
 def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', time: int=20,
 		location: str='ALL', catalog: str='ALL', notification_type: str='all',
 		most_accurate_only: bool=True, complete_entry_only: bool=True, speed: int=0,
-		half_angle: int=0, keyword: str='', api_key: str | None=None ) -> Any:
+		half_angle: int=0, keyword: str='' ) -> Any:
     """Retrieve NASA DONKI space weather endpoints.
 
         Purpose:
-            Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied. When supplied, ``api_key`` overrides the configured provider credential for this request.
+            Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -632,7 +632,7 @@ def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', 
             speed (int): Minimum or target speed constraint used by the space-weather query.
             half_angle (int): Half-angle constraint used by the space-weather query.
             keyword (str): Keyword used to filter provider records.
-            api_key (str | None): Optional credential override used for the active request.
+
 
         Returns:
             Any: Structured mapping produced by the operation.
@@ -646,7 +646,7 @@ def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', 
     return _instance.fetch( mode=mode, start_date=start_date, end_date=end_date, time=time,
 	    location=location, catalog=catalog, notification_type=notification_type,
 	    most_accurate_only=most_accurate_only, complete_entry_only=complete_entry_only,
-	    speed=speed, half_angle=half_angle, keyword=keyword, api_key=api_key )
+	    speed=speed, half_angle=half_angle, keyword=keyword )
 
 
 def fetch_astro_catalog( mode: str='object_query', query: str='', quantity: str='',
@@ -796,7 +796,7 @@ def fetch_star_chart( mode: str='object_chart', query: str='', ra: float=0.0,
 def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', begin: int | None=None,
 		end: int | None=None, time_value: int | None=None, lamin: float | None=None,
 		lomin: float | None=None, lamax: float | None=None, lomax: float | None=None,
-		extended: bool=False, client_id: str=None, client_secret: str=None, time: int=20 ) -> Any:
+		extended: bool=False, time: int=20 ) -> Any:
     """Retrieve OpenSky Network aircraft, airport, and state-vector data.
 
         Purpose:
@@ -814,8 +814,8 @@ def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', be
             lamax (float | None): Bounding-box maximum latitude in decimal degrees.
             lomax (float | None): Bounding-box maximum longitude in decimal degrees.
             extended (bool): Whether extended OpenSky state-vector fields should be requested.
-            client_id (str): Optional credential override used for the active request.
-            client_secret (str): Optional credential override used for the active request.
+
+
             time (int): Request timeout in seconds.
 
         Returns:
@@ -829,7 +829,7 @@ def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', be
     _instance = OpenSky( )
     return _instance.fetch( mode=mode, icao24=icao24, airport=airport, begin=begin, end=end,
 	    time_value=time_value, lamin=lamin, lomin=lomin, lamax=lamax, lomax=lomax,
-	    extended=extended, client_id=client_id, client_secret=client_secret, time=time )
+	    extended=extended, time=time )
 
 # ==========================================================================================
 # CLOUD STORAGE AND REMOTE DOCUMENT LOADER TOOLS
@@ -2278,11 +2278,11 @@ def fetch_global_imagery_mercator_map( ccrs: Any | None=None ) -> Any:
 
 def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=0.0,
 		longitude: float=0.0, place_id: str='', language: str='en', region: str='',
-		result_type: str='', location_type: str='', time: int=10, api_key: Optional[str]=None ) -> Any:
+		result_type: str='', location_type: str='', time: int=10 ) -> Any:
     """Retrieve Google forward, reverse, and place geocoding.
 
         Purpose:
-            Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported. When supplied, ``api_key`` overrides the configured provider credential for this request.
+            Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported.
 
         Args:
             mode (str): Operation selector. Supported values detected in the implementation include ``forward``, ``place``, ``reverse``.
@@ -2295,7 +2295,7 @@ def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=
             result_type (str): Provider type selector for result.
             location_type (str): Provider type selector for location.
             time (int): Request timeout in seconds.
-            api_key (Optional[str]): Optional credential override used for the active request.
+
 
         Returns:
             Any: Structured mapping produced by the operation.
@@ -2308,7 +2308,7 @@ def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=
     _instance = GoogleGeocoding( )
     return _instance.fetch( mode=mode, query=query, latitude=latitude, longitude=longitude,
 	    place_id=place_id, language=language, region=region, result_type=result_type,
-	    location_type=location_type, time=time, api_key=api_key )
+	    location_type=location_type, time=time )
 
 
 def fetch_usgs_national_map( mode: str='products', dataset: str='', q: str='', bbox: str='',
@@ -2471,22 +2471,23 @@ def load_pubmed( query: str, max_docs: int=5 ) -> Any:
 # WEB FETCHING, CRAWLING, LOADING, AND SCRAPING TOOLS
 # ==========================================================================================
 
-def fetch_web_page( url: str, time: int=10 ) -> Any:
+def fetch_web_page( url: str, time: int=10 ) -> Dict[ str, Any ] | None:
     """Retrieve HTTP web page content and HTML extraction data.
 
         Purpose:
-            Retrieve HTTP web page content and HTML extraction data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Retrieve HTTP web page content and metadata as a structured agent tool result.
 
         Args:
             url (str): URL used by the operation.
             time (int): Request timeout in seconds.
 
         Returns:
-            Any: Value produced by the delegated Fonky implementation.
+            Dict[str, Any] | None: Serializable response metadata and body, or None if no result is returned.
         
     """
     _instance = WebFetcher( )
-    return _instance.fetch( url=url, time=time )
+    result = _instance.fetch( url=url, time=time )
+    return result.to_tool_dict( ) if result is not None else None
 
 
 def convert_html_to_text( html: str ) -> Any:

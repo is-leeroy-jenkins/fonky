@@ -42,7 +42,7 @@ class EncodeImageTests( unittest.TestCase ):
 
     def test_encode_image_rejects_empty_paths_before_reading( self ) -> None:
         """Check that missing and blank paths raise ValueError without disk reads."""
-        for path in (None, '', '   ', '\t\n'):
+        for path in (None, '', '   ', '\t\n', 123, False):
             with self.subTest( path=path ):
                 with patch.object( fetchers.Path, 'read_bytes' ) as reader:
                     with self.assertRaises( ValueError ) as caught:

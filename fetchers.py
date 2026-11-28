@@ -50,6 +50,8 @@ import io
 import re
 import os
 import urllib.parse
+import ipaddress
+import socket
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -78,7 +80,7 @@ from requests import Response
 from sscws.sscws import SscWs
 import time
 from . import config as cfg
-from .boogr import Error
+from .boogr import Error, Logger
 from .models import Result
 import xml.etree.ElementTree as ET
 
@@ -91,8 +93,8 @@ def throw_if( name: str, value: object ) -> None:
 	    filesystem, or parsing work begins.
 
 	Args:
-	    name: Argument name included in the validation error message.
-	    value: Candidate value checked for ``None``, blank text, or an empty container.
+	    name (str): Argument name included in the validation error message.
+	    value (object): Required value checked for ``None``, blank text, or an empty container. Numeric zero and False are valid.
 
 	Returns:
 	    None: Validation succeeds silently; invalid values raise ``ValueError``.
@@ -118,17 +120,26 @@ def encode_image( path: str ) -> str:
 	    be embedded in request or tool workflows.
 
 	Args:
-	    path: Local filesystem path to the source file.
+	    path (str): Nonblank local filesystem path to the source file.
 
 	Returns:
-	    str: Base64-encoded image data.
+	    str: Base64-encoded file bytes.
 
 	Raises:
-	    ValueError: If a required value is missing, blank, or outside the supported range.
+	    ValueError: If path is missing, blank, or not a string.
+	    OSError: If the file cannot be read.
 	"""
-	throw_if( 'path', path )
-	data = Path( path ).read_bytes( )
-	return base64.b64encode( data ).decode( "utf-8" )
+	try:
+		throw_if( 'path', path if isinstance( path, str ) else None )
+		data = Path( path ).read_bytes( )
+		return base64.b64encode( data ).decode( 'utf-8' )
+	except Exception as e:
+		exception = Error( e )
+		exception.module = 'fetchers'
+		exception.cause = 'encode_image'
+		exception.method = 'encode_image( path: str ) -> str'
+		Logger( ).write( exception )
+		raise
 
 class Fetcher:
 	"""Fetcher fetcher.
@@ -139,12 +150,12 @@ class Fetcher:
 	    service through a consistent fetcher interface.
 
 	Attributes:
-	    timeout: timeout state retained by the instance.
-	    headers: headers state retained by the instance.
-	    response: response state retained by the instance.
-	    url: URL state retained by the instance.
-	    result: result state retained by the instance.
-	    query: query state retained by the instance.
+	    timeout (int | None): HTTP request timeout in seconds, set by the provider.
+	    headers (Dict[str, Any] | None): Provider-specific HTTP request headers.
+	    response (Response | None): Most recent HTTP response.
+	    url (str | None): Active provider request URL.
+	    result (Result | None): Processed HTTP response; subclasses may use specialized results.
+	    query (str | None): Active provider search or lookup expression.
 	"""
 	timeout: Optional[ int ]
 	headers: Optional[ Dict[ str, Any ] ]
@@ -188,10 +199,8 @@ class Fetcher:
 		"""Fetch base fetcher operations.
 
 		Purpose:
-		    Retrieves base fetcher operations using validated arguments and the stored Fetcher runtime
-		    configuration. The method assembles request parameters, executes the provider call or
-		    dispatches to a specialized helper, records response state when applicable, and returns a
-		    normalized payload for downstream analysis or tool execution.
+		    Defines the base retrieval interface. Subclasses implement provider-specific requests;
+		    this method performs no validation or network operation itself.
 
 		Args:
 		    query: Search text, lookup value, or provider query submitted by the caller.
@@ -208,7 +217,7 @@ class Fetcher:
 		raise NotImplementedError( 'Must be implemented by a subclass.' )
 
 class WebFetcher( Fetcher ):
-	"""Web Fetcher fetcher.
+	"""Retrieve HTTP pages and extract structured HTML content.
 
 	Purpose:
 	    Coordinates HTTP web page retrieval and HTML extraction within Fonky. The class stores provider
@@ -216,36 +225,97 @@ class WebFetcher( Fetcher ):
 	    can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    soup: soup state retained by the instance.
-	    agents: agents state retained by the instance.
-	    url: URL state retained by the instance.
-	    html: HTML state retained by the instance.
-	    text: text state retained by the instance.
-	    source_url: source URL state retained by the instance.
-	    source_html: source HTML state retained by the instance.
-	    selected_methods: selected methods state retained by the instance.
-	    re_tag: re tag state retained by the instance.
-	    re_ws: re ws state retained by the instance.
-	    response: response state retained by the instance.
-	    result: result state retained by the instance.
-	    headers: headers state retained by the instance.
-	    timeout: timeout state retained by the instance.
+	    soup (BeautifulSoup | None): Parsed HTML document.
+	    agents (str): Configured HTTP user agent.
+	    url (str | None): Requested URL.
+	    html (str | None): Retrieved HTML.
+	    text (str | None): Extracted or supplied plain text.
+	    source_url (str | None): Base URL used for link resolution.
+	    source_html (str | None): HTML supplied for extraction.
+	    selected_methods (List[ str ] | None): Selected extraction method names.
+	    re_tag (Pattern): Compiled markup removal expression.
+	    re_ws (Pattern): Compiled whitespace expression.
+	    response (Response | None): Most recent HTTP response.
+	    result (Result | None): Most recent successful HTTP result.
+	    headers (Dict[ str, Any ]): HTTP request headers.
+	    timeout (int): Request timeout in seconds.
+	    allow_private_network (bool): Deployment permission for nonpublic destinations.
+	    max_response_bytes (int): Maximum decoded HTTP body bytes before parsing.
+	    max_redirects (int): Maximum HTTP redirect hops.
+	    value (Any): Current item being converted.
+	    limit (int): Maximum source characters for truncation.
+	    base_url (str): Base URL for link extraction.
+	    href (str): Link target under resolution.
+	    absolute_url (str): Resolved absolute URL.
+	    parsed_url (urllib.parse.ParseResult): Parsed absolute URL.
+	    normalized_path (str): Path used for the normalized URL.
+	    normalized_url (urllib.parse.ParseResult): URL with fragment removed.
+	    left_url (str): First URL in hostname comparison.
+	    right_url (str): Second URL in hostname comparison.
+	    left_host (str | None): First parsed hostname.
+	    right_host (str | None): Second parsed hostname.
+	    results (List[ str ] | Dict[ str, List[ str ] ]): Current extracted link list or structured data.
+	    seen (set[ str ]): Values encountered during deduplication.
+	    candidate (str): Current normalized link candidate.
+	    registry (Dict[ str, Tuple[ str, Any ] ]): Extraction labels and callables.
+	    method_name (str): Current extraction method name.
+	    label (str): Current output category label.
+	    extractor (Any): Current extraction callable.
+	    values (List[ str ]): Values returned by current extractor.
+	    deduped (List[ str ]): Unique values in extraction order.
+	    uri (str): URL supplied to a scrape method.
+	    function (str): Function name in the tool schema.
+	    tool (str): Service name in the tool schema.
+	    description (str): Tool description.
+	    parameters (dict): JSON Schema property mapping.
+	    required (list[ str ]): Required property names.
 	"""
-	soup: Optional[ BeautifulSoup ]
-	agents: Optional[ str ]
-	url: Optional[ str ]
-	html: Optional[ str ]
-	text: Optional[ str ]
-	source_url: Optional[ str ]
-	source_html: Optional[ str ]
-	selected_methods: Optional[ List[ str ] ]
-	re_tag: Optional[ Pattern ]
-	re_ws: Optional[ Pattern ]
-	response: Optional[ Response ]
-	result: Optional[ Result ]
-	headers: Optional[ Dict[ str, Any ] ]
-	timeout: Optional[ int ]
+	soup: BeautifulSoup | None
+	agents: str
+	url: str | None
+	html: str | None
+	text: str | None
+	source_url: str | None
+	source_html: str | None
+	selected_methods: List[ str ] | None
+	re_tag: Pattern
+	re_ws: Pattern
+	response: Response | None
+	result: Result | None
+	headers: Dict[ str, Any ]
+	timeout: int
+	allow_private_network: bool
+	max_response_bytes: int
+	max_redirects: int
+	value: Any
+	limit: int
+	base_url: str
+	href: str
+	absolute_url: str
+	parsed_url: urllib.parse.ParseResult
+	normalized_path: str
+	normalized_url: urllib.parse.ParseResult
+	left_url: str
+	right_url: str
+	left_host: str | None
+	right_host: str | None
+	results: List[ str ] | Dict[ str, List[ str ] ]
+	seen: set[ str ]
+	candidate: str
+	registry: Dict[ str, Tuple[ str, Any ] ]
+	method_name: str
+	label: str
+	extractor: Any
+	values: List[ str ]
+	deduped: List[ str ]
+	uri: str
+	function: str
+	tool: str
+	description: str
+	parameters: dict
+	required: list[ str ]
 	
+
 	def __init__( self ) -> None:
 		"""Initialize Web Fetcher.
 
@@ -259,6 +329,9 @@ class WebFetcher( Fetcher ):
 		"""
 		super( ).__init__( )
 		self.timeout = 10
+		self.allow_private_network = cfg.WEB_ALLOW_PRIVATE_NETWORK
+		self.max_response_bytes = cfg.WEB_MAX_RESPONSE_BYTES
+		self.max_redirects = cfg.WEB_MAX_REDIRECTS
 		self.re_tag = re.compile( r'<[^>]+>' )
 		self.re_ws = re.compile( r'\s+' )
 		self.url = None
@@ -288,13 +361,61 @@ class WebFetcher( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'agents', 'url', 'html', 'text', 'source_url', 'source_html', 'selected_methods',
-			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws', 'fetch',
+			'timeout', 'headers', 'response', 'result', 'soup', 're_tag', 're_ws', 'allow_private_network', 'max_response_bytes', 'max_redirects', 'validate_destination', 'fetch',
 			'html_to_text', 'coerce_items', 'extract_title', 'truncate_text', 'normalize_url',
 			'same_domain', 'extract_links', 'extract_structured_data', 'scrape_headings',
 			'scrape_paragraphs', 'scrape_lists', 'scrape_tables', 'scrape_articles',
 			'scrape_sections', 'scrape_divisions', 'scrape_blockquotes', 'scrape_hyperlinks',
 			'scrape_images', 'create_schema' ]
 	
+
+	def validate_destination( self, url: str ) -> None:
+		"""Validate a web destination before opening a connection.
+
+		Purpose:
+			Accepts absolute HTTP(S) URLs without embedded credentials. Unless the
+			deployment explicitly permits private-network access, rejects hostnames
+			that resolve to any non-global address. DNS checks are defense in depth;
+			deployments must also enforce network-level egress restrictions.
+
+		Args:
+			url (str): Absolute request or redirect URL.
+
+		Returns:
+			None: The destination passes the application policy.
+
+		Raises:
+			Error: The URL is invalid, resolution fails, or the destination is prohibited.
+		"""
+		try:
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			parsed = urllib.parse.urlsplit( url )
+			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
+				and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url )
+				and parsed.username is None and parsed.password is None else None )
+			port = parsed.port
+			if port == 0:
+				raise ValueError( 'A nonzero HTTP port is required.' )
+			if not self.allow_private_network:
+				addresses = socket.getaddrinfo( parsed.hostname,
+					port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM )
+				throw_if( 'addresses', addresses )
+				for address in addresses:
+					ip = ipaddress.ip_address( address[ 4 ][ 0 ].split( '%' )[ 0 ] )
+					if isinstance( ip, ipaddress.IPv6Address ) and ip.ipv4_mapped is not None:
+						ip = ip.ipv4_mapped
+					if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local:
+						raise ValueError( 'Web destination is prohibited by the network policy.' )
+		except Error:
+			raise
+		except Exception as exc:
+			exception = Error( exc )
+			exception.module = 'fetchers'
+			exception.cause = 'WebFetcher'
+			exception.method = 'validate_destination( self, url: str ) -> None'
+			Logger( ).write( exception )
+			raise exception from None
+
 	def fetch( self, url: str, time: int=10 ) -> Result | None:
 		"""Fetch HTTP web page retrieval and HTML extraction.
 
@@ -305,8 +426,8 @@ class WebFetcher( Fetcher ):
 		    and returns a normalized payload for downstream analysis or tool execution.
 
 		Args:
-		    url: URL or URI value used as the request or parsing source.
-		    time: Request timeout in seconds.
+		    url (str): Absolute HTTP or HTTPS URL without embedded credentials or whitespace.
+		    time (int): Positive request timeout in seconds (default 10).
 
 		Returns:
 		    Result | None: Normalized provider response, result payload, or document collection returned
@@ -317,23 +438,64 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			self.validate_destination( url )
+			throw_if( 'time', time if type( time ) is int and time > 0 else None )
 			self.url = url
-			self.url = self.url.strip( )
 			self.timeout = time
-			self.response = requests.get( url=self.url, headers=self.headers,
-				timeout=self.timeout )
-			self.response.raise_for_status( )
+			self.response = None
+			self.result = None
+			self.html = None
+			self.soup = None
+			self.text = None
+			throw_if( 'max_response_bytes', self.max_response_bytes if type( self.max_response_bytes ) is int
+				and self.max_response_bytes > 0 else None )
+			throw_if( 'max_redirects', self.max_redirects if type( self.max_redirects ) is int
+				and self.max_redirects >= 0 else None )
+			current_url = self.url
+			request_headers = self.headers.copy( )
+			with requests.Session( ) as session:
+				session.trust_env = False
+				for hop in range( self.max_redirects + 1 ):
+					prepared = session.prepare_request( requests.Request( 'GET', current_url, headers=request_headers ) )
+					# HTTPAdapter.send performs one request without Requests' automatic redirect-body consumption.
+					adapter = session.get_adapter( prepared.url )
+					with adapter.send( prepared, stream=True, timeout=self.timeout, verify=True ) as response:
+						if response.is_redirect:
+							if hop >= self.max_redirects:
+								raise ValueError( 'HTTP redirect limit exceeded.' )
+							next_url = urllib.parse.urljoin( current_url, response.headers[ 'Location' ] )
+							self.validate_destination( next_url )
+							old_origin = urllib.parse.urlsplit( current_url )
+							new_origin = urllib.parse.urlsplit( next_url )
+							if (old_origin.scheme, old_origin.netloc) != (new_origin.scheme, new_origin.netloc):
+								request_headers = { name: value for name, value in request_headers.items( )
+									if name.lower( ) in ( 'accept', 'user-agent' ) }
+							current_url = next_url
+							continue
+						response.raise_for_status( )
+						body = bytearray( )
+						for chunk in response.iter_content( chunk_size=65536 ):
+							if len( body ) + len( chunk ) > self.max_response_bytes:
+								raise ValueError( 'HTTP response exceeded the configured decoded body limit.' )
+							body.extend( chunk )
+						# Requests exposes no public setter for the buffered response body.
+						response._content = bytes( body )
+						response._content_consumed = True
+						self.response = response
+						break
 			self.html = self.response.text or ''
 			self.soup = BeautifulSoup( self.html, 'html.parser' )
 			self.result = Result( self.response )
 			return self.result
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "fetch( self, *args, **kwargs ) -> Result | None"
-			raise exception
+			exception.method = "fetch( self, url: str, time: int=10 ) -> Result | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def html_to_text( self, html: str ) -> str:
 		"""HTML to text.
@@ -344,7 +506,7 @@ class WebFetcher( Fetcher ):
 		    downstream text processing.
 
 		Args:
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    str: Plain-text representation of the supplied HTML content.
@@ -354,7 +516,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', html )
+			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.text = re.sub( r'<script[\s\S]*?</script>', ' ', self.source_html,
 				flags=re.IGNORECASE )
@@ -365,12 +527,15 @@ class WebFetcher( Fetcher ):
 			self.text = re.sub( self.re_tag, ' ', self.text )
 			self.text = re.sub( self.re_ws, ' ', self.text ).strip( )
 			return self.text
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "html_to_text( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "html_to_text( self, html: str ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def coerce_items( self, value: Any ) -> List[ str ]:
 		"""Coerce items.
@@ -381,12 +546,11 @@ class WebFetcher( Fetcher ):
 		    provider response cannot be represented more specifically.
 
 		Args:
-		    value: Candidate argument value to validate.
+		    value (Any): Scalar or list to convert; None and empty lists yield an empty list.
 
 		Returns:
 		    List[str]: Text or identifier values produced by the operation.
 		"""
-		throw_if( 'value', value )
 		self.value = value
 		if self.value is None:
 			return [ ]
@@ -405,7 +569,7 @@ class WebFetcher( Fetcher ):
 		    required by callers.
 
 		Args:
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    str: Extracted and normalized content values.
@@ -415,7 +579,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', html )
+			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			if self.soup.title and self.soup.title.string:
@@ -429,12 +593,15 @@ class WebFetcher( Fetcher ):
 			
 			return re.sub( r'\s+', ' ', match.group( 1 ) ).strip( )
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_title( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "extract_title( self, html: str ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def truncate_text( self, text: str, limit: int=12000 ) -> str:
 		"""Truncate text.
@@ -445,8 +612,8 @@ class WebFetcher( Fetcher ):
 		    displays.
 
 		Args:
-		    text: Text content to process.
-		    limit: Maximum number of records or items to return.
+		    text (str): Text content, including an empty string.
+		    limit (int): Maximum source characters before the truncation marker; nonnegative.
 
 		Returns:
 		    str: Text produced by the operation.
@@ -456,19 +623,23 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'text', text )
+			throw_if( 'text', True if isinstance( text, str ) else None )
+			throw_if( 'limit', limit if type( limit ) is int and limit >= 0 else None )
 			self.text = text
 			self.limit = limit
 			if len( self.text ) <= self.limit:
 				return self.text
 			
 			return self.text[ : self.limit ] + '\n\n... [truncated]'
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "truncate_text( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "truncate_text( self, text: str, limit: int=12000 ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def normalize_url( self, base_url: str, href: str ) -> str:
 		"""Normalize url.
@@ -486,13 +657,13 @@ class WebFetcher( Fetcher ):
 		    str: Canonical value prepared for request construction or response processing.
 		"""
 		try:
-			throw_if( 'base_url', base_url )
+			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
 			self.base_url = base_url
-			throw_if( 'href', href )
+			throw_if( 'href', href if isinstance( href, str ) else None )
 			self.href = href
-			self.source_url = self.base_url.strip( )
+			self.source_url = self.base_url
 			self.href = self.href.strip( )
-			if self.href.startswith( ('mailto:', 'tel:', 'javascript:', '#') ):
+			if self.href.lower( ).startswith( ('mailto:', 'tel:', 'javascript:', '#') ):
 				return ''
 			
 			self.absolute_url = urllib.parse.urljoin( self.source_url, self.href )
@@ -500,9 +671,10 @@ class WebFetcher( Fetcher ):
 			if self.parsed_url.scheme not in ('http', 'https'):
 				return ''
 			
-			if not self.parsed_url.netloc:
+			if not self.parsed_url.hostname or self.parsed_url.username is not None or self.parsed_url.password is not None:
 				return ''
 			
+			self.parsed_url.port
 			self.normalized_path = self.parsed_url.path or '/'
 			self.normalized_url = self.parsed_url._replace( path=self.normalized_path,
 				fragment='' )
@@ -531,10 +703,8 @@ class WebFetcher( Fetcher ):
 			self.left_url = left_url
 			throw_if( 'right_url', right_url )
 			self.right_url = right_url
-			self.left_url = self.left_url.strip( )
-			self.right_url = self.right_url.strip( )
-			self.left_host = urllib.parse.urlparse( self.left_url ).netloc.lower( )
-			self.right_host = urllib.parse.urlparse( self.right_url ).netloc.lower( )
+			self.left_host = urllib.parse.urlparse( self.left_url ).hostname
+			self.right_host = urllib.parse.urlparse( self.right_url ).hostname
 			return bool( self.left_host ) and self.left_host == self.right_host
 		except Exception:
 			return False
@@ -549,7 +719,7 @@ class WebFetcher( Fetcher ):
 
 		Args:
 		    base_url: URL or URI value used as the request or parsing source.
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    List[str]: Extracted and normalized content values.
@@ -559,10 +729,10 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'base_url', base_url )
+			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
 			self.base_url = base_url
-			throw_if( 'html', html )
-			self.source_url = self.base_url.strip( )
+			throw_if( 'html', True if isinstance( html, str ) else None )
+			self.source_url = self.base_url
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			self.results = [ ]
@@ -573,12 +743,15 @@ class WebFetcher( Fetcher ):
 					self.seen.add( self.candidate )
 					self.results.append( self.candidate )
 			return self.results
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_links( self, *args, **kwargs ) -> List[ str ]"
-			raise exception
+			exception.method = "extract_links( self, base_url: str, html: str ) -> List[ str ]"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def extract_structured_data( self, url: str, html: str,
 			selected_methods: Optional[ List[ str ] ] = None ) -> Dict[ str, List[ str ] ]:
@@ -591,8 +764,8 @@ class WebFetcher( Fetcher ):
 
 		Args:
 		    url: URL or URI value used as the request or parsing source.
-		    html: Raw HTML content to parse or transform.
-		    selected_methods: Extraction method names to execute against the supplied HTML.
+		    html (str): HTML content, including an empty document.
+		    selected_methods (List[str] | None): Registered extraction methods; None or an empty list selects no methods.
 
 		Returns:
 		    Dict[str, List[str]]: Extracted and normalized content values.
@@ -602,12 +775,13 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'url', url if isinstance( url, str ) else None )
 			self.url = url
-			throw_if( 'html', html )
-			self.source_url = self.url.strip( )
+			throw_if( 'html', True if isinstance( html, str ) else None )
+			self.source_url = self.url
 			self.source_html = html
-			self.selected_methods = selected_methods or [ ]
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			self.selected_methods = selected_methods if selected_methods is not None else [ ]
 			self.results = { }
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			self.registry = {
@@ -682,36 +856,26 @@ class WebFetcher( Fetcher ):
 					'scrape_hyperlinks': (
 							'Hyperlinks',
 							lambda: [
-									self.normalize_url(
-										self.source_url,
-										tag.get( 'href', '' )
-									)
+									candidate
 									for tag in self.soup.find_all( 'a', href=True )
-									if self.normalize_url(
-										self.source_url,
-										tag.get( 'href', '' )
-									)
+									if (candidate := self.normalize_url( self.source_url,
+										tag.get( 'href', '' ) ))
 							]
 					),
 					'scrape_images': (
 							'Images',
 							lambda: [
-									self.normalize_url(
-										self.source_url,
-										tag.get( 'src', '' )
-									)
+									candidate
 									for tag in self.soup.find_all( 'img', src=True )
-									if self.normalize_url(
-										self.source_url,
-										tag.get( 'src', '' )
-									)
+									if (candidate := self.normalize_url( self.source_url,
+										tag.get( 'src', '' ) ))
 							]
 					),
 			}
 			
 			for self.method_name in self.selected_methods:
-				if self.method_name not in self.registry:
-					continue
+				throw_if( 'selected_methods', self.method_name if isinstance( self.method_name, str )
+					and self.method_name in self.registry else None )
 				
 				self.label, self.extractor = self.registry[ self.method_name ]
 				self.values = self.coerce_items( self.extractor( ) )
@@ -724,12 +888,15 @@ class WebFetcher( Fetcher ):
 				
 				self.results[ self.label ] = self.deduped
 			return self.results
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_structured_data( self, *args, **kwargs ) -> Dict[ str, List[ str ] ]"
-			raise exception
+			exception.method = "extract_structured_data( self, url: str, html: str, selected_methods: Optional[ List[ str ] ]=None ) -> Dict[ str, List[ str ] ]"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_paragraphs( self, uri: str ) -> List[ str ] | None:
 		"""Extract paragraphs from an HTML page.
@@ -750,18 +917,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_paragraphs( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_paragraphs( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_lists( self, uri: str ) -> List[ str ] | None:
 		"""Extract lists from an HTML page.
@@ -782,18 +950,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_lists( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_lists( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_tables( self, uri: str ) -> List[ str ] | None:
 		"""Extract tables from an HTML page.
@@ -814,18 +983,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_tables' ] ).get( 'Tables', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_tables( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_tables( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_articles( self, uri: str ) -> List[ str ] | None:
 		"""Extract articles from an HTML page.
@@ -846,18 +1016,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_articles' ] ).get( 'Articles', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_articles' ] ).get( 'Articles', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_articles( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_articles( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_headings( self, uri: str ) -> List[ str ] | None:
 		"""Extract headings from an HTML page.
@@ -878,18 +1049,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_headings' ] ).get( 'Headings', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_headings( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_headings( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_divisions( self, uri: str ) -> List[ str ] | None:
 		"""Extract divisions from an HTML page.
@@ -910,18 +1082,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_divisions' ] ).get( 'Divisions', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_divisions( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_divisions( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_sections( self, uri: str ) -> List[ str ] | None:
 		"""Extract sections from an HTML page.
@@ -942,18 +1115,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_sections' ] ).get( 'Sections', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_sections( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_sections( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_blockquotes( self, uri: str ) -> List[ str ] | None:
 		"""Extract blockquotes from an HTML page.
@@ -974,18 +1148,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_blockquotes' ] ).get( 'Blockquotes', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_blockquotes( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_blockquotes( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_hyperlinks( self, uri: str ) -> List[ str ] | None:
 		"""Extract hyperlinks from an HTML page.
@@ -1006,18 +1181,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_hyperlinks' ] ).get( 'Hyperlinks', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_hyperlinks( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_hyperlinks( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_images( self, uri: str ) -> List[ str ] | None:
 		"""Extract images from an HTML page.
@@ -1038,21 +1214,22 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_images' ] ).get( 'Images', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_images( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_images( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def create_schema( self, function: str, tool: str, description: str, parameters: dict,
-			required: list[ str ] | None=None ) -> Dict[ str, str ] | None:
+			required: list[ str ] | None=None ) -> Dict[ str, Any ] | None:
 		"""Create an AI tool schema.
 
 		Purpose:
@@ -1064,11 +1241,11 @@ class WebFetcher( Fetcher ):
 		    function: Callable or function name represented by the schema.
 		    tool: Provider or service name used by the generated tool description.
 		    description: Human-readable description of the callable or tool.
-		    parameters: JSON Schema property definitions keyed by parameter name.
-		    required: Parameter names that should be marked as required in the generated schema.
+		    parameters (dict): JSON Schema property definitions; an empty mapping is valid.
+		    required (list[str] | None): Unique required property names; None selects all properties.
 
 		Returns:
-		    Dict[str, str] | None: Function schema dictionary used by downstream AI tool-calling
+		    Dict[str, Any] | None: Function schema dictionary used by downstream AI tool-calling
 		    integrations.
 
 		Raises:
@@ -1076,28 +1253,34 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'function', function )
+			throw_if( 'function', function if isinstance( function, str ) else None )
 			self.function = function
-			throw_if( 'tool', tool )
+			throw_if( 'tool', tool if isinstance( tool, str ) else None )
 			self.tool = tool
-			throw_if( 'description', description )
+			throw_if( 'description', description if isinstance( description, str ) else None )
 			self.description = description
-			throw_if( 'parameters', parameters )
+			throw_if( 'parameters', True if isinstance( parameters, dict ) and all(
+				isinstance( name, str ) and isinstance( schema, ( dict, bool ) )
+				for name, schema in parameters.items( ) ) else None )
 			self.parameters = parameters
-			if required is None:
-				required = list( self.parameters.keys( ) )
-			return { 'name': self.function.strip( ),
-					'description': (f'{description.strip( )} This function uses the '
-					                f'{tool.strip( )} service.'),
+			throw_if( 'required', True if required is None or (isinstance( required, list )
+				and all( isinstance( name, str ) and name in self.parameters for name in required )
+				and len( required ) == len( set( required ) )) else None )
+			self.required = list( self.parameters ) if required is None else required
+			return { 'name': self.function,
+					'description': (f'{self.description} This function uses the {self.tool} service.'),
 					'parameters': { 'type': 'object', 'properties': self.parameters,
-							'required': required, } }
+							'required': self.required, } }
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "create_schema( self, *args, **kwargs ) -> Dict[ str, str ] | None"
-			raise exception
+			exception.method = "create_schema( self, function: str, tool: str, description: str, parameters: dict, required: list[ str ] | None=None ) -> Dict[ str, Any ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 
 class WebCrawler( WebFetcher ):
 	"""Web Crawler fetcher.
@@ -1108,17 +1291,23 @@ class WebCrawler( WebFetcher ):
 	    state so callers can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    use_playwright: use playwright state retained by the instance.
-	    browser_context: browser context state retained by the instance.
-	    raw_url: raw URL state retained by the instance.
-	    raw_html: raw HTML state retained by the instance.
-	    pages: pages state retained by the instance.
-	    summary: summary state retained by the instance.
+	    use_playwright (bool): Whether browser rendering is enabled.
+	    allow_browser (bool): Deployment permission to execute browser retrieval.
+	    browser_context (Any | None): Reserved browser context state.
+	    raw_url (str | None): Final browser navigation URL.
+	    raw_html (str | None): Most recent browser-produced HTML.
+	    render_status (int | None): Actual browser navigation response status.
+	    seed_url (str): Starting URL supplied to crawl().
+	    pages (List[Dict[str, Any]]): Most recent crawl page results.
+	    summary (Dict[str, Any]): Most recent crawl execution summary.
 	"""
 	use_playwright: Optional[ bool ]
+	allow_browser: bool
 	browser_context: Optional[ Any ]
 	raw_url: Optional[ str ]
 	raw_html: Optional[ str ]
+	render_status: Optional[ int ]
+	seed_url: str
 	pages: Optional[ List[ Dict[ str, Any ] ] ]
 	summary: Optional[ Dict[ str, Any ] ]
 	
@@ -1142,15 +1331,17 @@ class WebCrawler( WebFetcher ):
 		self.browser_context = None
 		self.raw_url = None
 		self.raw_html = None
+		self.render_status = None
 		self.response = None
 		self.pages = [ ]
 		self.summary = { }
 		self.use_playwright = use_playwright
+		self.allow_browser = cfg.WEB_ALLOW_BROWSER
 		if headers is not None:
-			self.headers = headers
+			self.headers = headers.copy( )
 		
-		if 'User-Agent' not in self.headers:
-			self.headers[ 'User-Agent' ] = cfg.AGENTS
+		if not any( name.lower( ) == 'user-agent' for name in self.headers ):
+			self.headers[ 'User-Agent' ] = self.agents
 	
 	def __dir__( self ) -> List[ str ]:
 		"""Return public member names.
@@ -1163,7 +1354,7 @@ class WebCrawler( WebFetcher ):
 		Returns:
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
-		return [ 'use_playwright', 'browser_context', 'raw_url', 'raw_html', 'pages', 'summary',
+		return [ 'use_playwright', 'browser_context', 'raw_url', 'raw_html', 'render_status', 'seed_url', 'pages', 'summary',
 		         'fetch', 'html_to_text', 'coerce_items', 'extract_title', 'truncate_text',
 		         'normalize_url', 'same_domain', 'extract_links', 'extract_structured_data',
 		         'render_with_playwright', 'scrape_page', 'crawl' ]
@@ -1191,23 +1382,29 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
-			self.url = url
+			self.raw_url = None
+			self.raw_html = None
+			self.render_status = None
 			if self.use_playwright:
-				self.url = self.url.strip( )
-				self.timeout = time
-				self.raw_url = self.url
-				self.raw_html = self.render_with_playwright( self.url, timeout=self.timeout )
-				self.html = self.raw_html or ''
+				self.response = None
+				self.result = None
+				self.html = None
+				self.soup = None
+				self.text = None
+				self.raw_html = self.render_with_playwright( url, timeout=time )
+				self.html = self.raw_html
 				self.soup = BeautifulSoup( self.html, 'html.parser' )
 				return None
-			return super( ).fetch( url=self.url, time=time )
+			return super( ).fetch( url=url, time=time )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
 			exception.method = "fetch( self, url: str, time: int=10 ) -> Result | None"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def render_with_playwright( self, url: str, timeout: int=15 ) -> str:
 		"""Render with playwright.
@@ -1228,22 +1425,40 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			if not self.allow_browser:
+				raise ValueError( 'Browser retrieval requires explicit deployment authorization and isolated network egress.' )
+			self.validate_destination( url )
+			throw_if( 'timeout', timeout if type( timeout ) is int and timeout > 0 else None )
 			self.url = url
+			self.timeout = timeout
+			self.raw_url = None
+			self.raw_html = None
+			self.render_status = None
 			with sync_playwright( ) as p:
-				browser = p.chromium.launch( )
-				page = browser.new_page( )
-				page.goto( self.url, timeout=timeout * 1000 )
-				page.wait_for_load_state( 'networkidle', timeout=timeout * 1000 )
-				html = page.content( )
-				browser.close( )
-				return html
+				browser = p.chromium.launch( timeout=self.timeout * 1000 )
+				try:
+					page = browser.new_page( extra_http_headers=self.headers, service_workers='block', accept_downloads=False )
+					response = page.goto( self.url, timeout=self.timeout * 1000 )
+					if response is not None:
+						self.render_status = response.status
+					page.wait_for_load_state( 'networkidle', timeout=self.timeout * 1000 )
+					self.raw_url = page.url
+					self.validate_destination( self.raw_url )
+					self.raw_html = page.content( )
+					if len( self.raw_html.encode( 'utf-8' ) ) > self.max_response_bytes:
+						raise ValueError( 'Rendered HTML exceeded the configured body limit.' )
+					return self.raw_html
+				finally:
+					browser.close( )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
 			exception.method = "render_with_playwright( self, url: str, timeout: int=15 ) -> str"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_page( self, url: str, include_title: bool=True, include_basic_text: bool=True,
 		include_raw_html: bool=False, selected_methods: Optional[ List[ str ] ]=None,
@@ -1262,26 +1477,33 @@ class WebCrawler( WebFetcher ):
 		    include_raw_html: Whether to include raw html in the result.
 		    selected_methods: Extraction method names to execute against the supplied HTML.
 		    request_timeout: Request timeout in seconds.
-		    max_bytes: Maximum bytes permitted by the operation.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
 
 		Returns:
 		    Dict[str, Any]: Extracted and normalized content values.
 		"""
-		throw_if( 'url', url )
-		self.url = url
-		page_result: Dict[ str, Any ] = { 'url': self.url, 'status_code': None, 'encoding': None,
+		page_result: Dict[ str, Any ] = { 'url': url, 'status_code': None, 'encoding': None,
 			'title': '', 'plain_text': '', 'raw_html': '', 'links_discovered': [ ], 'data': { },
 			'errors': [ ], 'content_bytes': 0, 'truncated_by_max_bytes': False, }
 		try:
-			methods = selected_methods or [ ]
-			self.fetch( url=self.url, time=request_timeout )
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
+			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
+			throw_if( 'include_title', True if type( include_title ) is bool else None )
+			throw_if( 'include_basic_text', True if type( include_basic_text ) is bool else None )
+			throw_if( 'include_raw_html', True if type( include_raw_html ) is bool else None )
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			methods = selected_methods if selected_methods is not None else [ ]
+			self.fetch( url=url, time=request_timeout )
 			raw_html = self.html or ''
 			if self.response is not None:
-				page_result[ 'status_code' ] = getattr( self.response, 'status_code', None )
-				page_result[ 'encoding' ] = getattr( self.response, 'encoding', None )
+				page_result[ 'status_code' ] = self.response.status_code
+				page_result[ 'encoding' ] = self.response.encoding
+				page_result[ 'url' ] = self.response.url or url
 			else:
-				page_result[ 'status_code' ] = 200
+				page_result[ 'status_code' ] = self.render_status
 				page_result[ 'encoding' ] = 'rendered'
+				page_result[ 'url' ] = self.raw_url or url
 			raw_bytes = raw_html.encode( 'utf-8', errors='ignore' )
 			page_result[ 'content_bytes' ] = len( raw_bytes )
 			if max_bytes > 0 and len( raw_bytes ) > max_bytes:
@@ -1290,7 +1512,7 @@ class WebCrawler( WebFetcher ):
 				page_result[ 'errors' ].append(
 					f'Response exceeded max bytes and was truncated to {max_bytes} bytes.' )
 			
-			page_result[ 'links_discovered' ] = self.extract_links( self.url, raw_html )
+			page_result[ 'links_discovered' ] = self.extract_links( page_result[ 'url' ], raw_html )
 			if include_title:
 				page_result[ 'title' ] = self.extract_title( raw_html )
 			
@@ -1303,7 +1525,7 @@ class WebCrawler( WebFetcher ):
 			if include_raw_html:
 				page_result[ 'raw_html' ] = raw_html
 			
-			page_result[ 'data' ] = self.extract_structured_data( url=self.url, html=raw_html,
+			page_result[ 'data' ] = self.extract_structured_data( url=page_result[ 'url' ], html=raw_html,
 				selected_methods=methods )
 			return page_result
 		except Exception as exc:
@@ -1333,7 +1555,7 @@ class WebCrawler( WebFetcher ):
 		    same_domain_only: Whether crawl traversal should remain on the seed URL domain.
 		    request_timeout: Request timeout in seconds.
 		    delay_seconds: Delay in seconds inserted between crawl requests.
-		    max_bytes: Maximum bytes permitted by the operation.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
 
 		Returns:
 		    Dict[str, Any]: Structured mapping produced by the operation.
@@ -1344,16 +1566,30 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'seed_url', seed_url )
+			throw_if( 'seed_url', seed_url if isinstance( seed_url, str ) else None )
+			throw_if( 'max_depth', max_depth if type( max_depth ) is int and max_depth >= 0 else None )
+			throw_if( 'max_pages', max_pages if type( max_pages ) is int and max_pages > 0 else None )
+			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
+			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
+			throw_if( 'delay_seconds', delay_seconds if type( delay_seconds ) in ( int, float )
+				and 0 <= delay_seconds < float( 'inf' ) else None )
+			for name, value in ( ( 'recursive', recursive ), ( 'same_domain_only', same_domain_only ),
+				( 'include_title', include_title ), ( 'include_basic_text', include_basic_text ),
+				( 'include_raw_html', include_raw_html ) ):
+				throw_if( name, True if type( value ) is bool else None )
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
 			self.seed_url = seed_url
+			self.pages = [ ]
+			self.summary = { }
 			started_at = dt.datetime.now( )
 			normalized_seed = self.normalize_url( self.seed_url, self.seed_url )
 			if not normalized_seed:
 				raise ValueError( 'A valid absolute URL is required.' )
 			
-			methods = selected_methods or [ ]
+			methods = selected_methods if selected_methods is not None else [ ]
 			queue: List[ Tuple[ str, int ] ] = [ (normalized_seed, 0) ]
 			visited: set[ str ] = set( )
+			visited_urls: List[ str ] = [ ]
 			enqueued: set[ str ] = { normalized_seed }
 			skipped_urls: List[ str ] = [ ]
 			pages: List[ Dict[ str, Any ] ] = [ ]
@@ -1363,7 +1599,10 @@ class WebCrawler( WebFetcher ):
 				index += 1
 				if current_url in visited:
 					continue
+				if pages and delay_seconds > 0:
+					time.sleep( delay_seconds )
 				visited.add( current_url )
+				visited_urls.append( current_url )
 				page_result = self.scrape_page( url=current_url, include_title=include_title,
 					include_basic_text=include_basic_text, include_raw_html=include_raw_html,
 					selected_methods=methods, request_timeout=request_timeout,
@@ -1371,8 +1610,6 @@ class WebCrawler( WebFetcher ):
 				
 				page_result[ 'depth' ] = depth
 				pages.append( page_result )
-				if delay_seconds > 0 and index < len( queue ):
-					time.sleep( delay_seconds )
 				
 				if not recursive:
 					continue
@@ -1411,15 +1648,18 @@ class WebCrawler( WebFetcher ):
 				'use_playwright': self.use_playwright,
 				'started_at': started_at.isoformat( ), 'finished_at': finished_at.isoformat( ),
 				'elapsed_seconds': round( (finished_at - started_at).total_seconds( ), 3 ),
-				'visited_urls': list( visited ), 'skipped_urls': skipped_urls, }
+				'visited_urls': visited_urls, 'skipped_urls': skipped_urls, }
 			
 			return { 'pages': self.pages, 'summary': self.summary }
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
-			exception.method = "crawl( self, *args ) -> Dict[ str, Any ]"
-			raise exception
+			exception.method = "crawl( self, seed_url: str, include_title: bool=True, include_basic_text: bool=True, include_raw_html: bool=False, selected_methods: Optional[ List[ str ] ]=None, recursive: bool=False, max_depth: int=1, max_pages: int=10, same_domain_only: bool=True, request_timeout: int=10, delay_seconds: float=0.25, max_bytes: int=1000000 ) -> Dict[ str, Any ]"
+			Logger( ).write( exception )
+			raise exception from None
 
 class ArXiv( Fetcher ):
 	"""ArXiv fetcher.
@@ -1430,19 +1670,27 @@ class ArXiv( Fetcher ):
 	    can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    fetcher: fetcher state retained by the instance.
-	    documents: documents state retained by the instance.
-	    max_documents: max documents state retained by the instance.
-	    full_documents: full documents state retained by the instance.
-	    include_metadata: include metadata state retained by the instance.
-	    query: query state retained by the instance.
+	    fetcher (ArxivRetriever | None): Retriever for the latest operation.
+	    documents (List[Document] | None): Retrieved documents, including an empty result.
+	    max_documents (int): Default document limit, from 1 to 300.
+	    full_documents (bool): Default full-text retrieval flag.
+	    include_metadata (bool): Default extended-metadata flag.
+	    query (str | None): Search expression submitted to the retriever.
+	    question (str): Original caller search expression.
+	    active_max_documents (int): Effective document limit for the current request.
+	    active_full_documents (bool): Effective full-text retrieval flag.
+	    active_include_metadata (bool): Effective extended-metadata flag.
 	"""
 	fetcher: Optional[ ArxivRetriever ]
 	documents: Optional[ List[ Document ] ]
-	max_documents: Optional[ int ]
-	full_documents: Optional[ bool ]
-	include_metadata: Optional[ bool ]
+	max_documents: int
+	full_documents: bool
+	include_metadata: bool
 	query: Optional[ str ]
+	question: str
+	active_max_documents: int
+	active_full_documents: bool
+	active_include_metadata: bool
 	
 	def __init__( self, max_documents: int=5, full_documents: bool=False,
 			include_metadata: bool=False ) -> None:
@@ -1454,9 +1702,9 @@ class ArXiv( Fetcher ):
 		    method calls without executing an external provider request.
 
 		Args:
-		    max_documents: Maximum number of documents to retrieve.
-		    full_documents: Whether to retrieve full document content instead of abbreviated search results.
-		    include_metadata: Whether provider metadata should be included with retrieved content.
+		    max_documents: Document limit from 1 to 300; None in fetch() retains the constructor default.
+		    full_documents: Boolean full-text flag; None in fetch() retains the constructor default.
+		    include_metadata: Boolean extended-metadata flag; None in fetch() retains the constructor default.
 
 		Returns:
 		    None: Constructors initialize instance state and do not return a value.
@@ -1465,12 +1713,12 @@ class ArXiv( Fetcher ):
 		self.fetcher = None
 		self.documents = None
 		self.query = None
-		self.max_documents = max( 1, min( max_documents, 300 ) )
+		self.max_documents = max_documents
 		self.full_documents = full_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, max_documents: int=None,
-			full_documents: bool=None, include_metadata: bool=None ) -> List[ Document ] | None:
+	def fetch( self, question: str, max_documents: int | None=None,
+			full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None:
 		"""Fetch ArXiv research document retrieval.
 
 		Purpose:
@@ -1480,10 +1728,10 @@ class ArXiv( Fetcher ):
 		    normalized payload for downstream analysis or tool execution.
 
 		Args:
-		    question: Search text, lookup value, or provider query submitted by the caller.
-		    max_documents: Maximum number of documents to retrieve.
-		    full_documents: Whether to retrieve full document content instead of abbreviated search results.
-		    include_metadata: Whether provider metadata should be included with retrieved content.
+		    question (str): Nonblank arXiv search expression.
+		    max_documents: Document limit from 1 to 300; None in fetch() retains the constructor default.
+		    full_documents: Boolean full-text flag; None in fetch() retains the constructor default.
+		    include_metadata: Boolean extended-metadata flag; None in fetch() retains the constructor default.
 
 		Returns:
 		    List[Document] | None: Normalized provider response, result payload, or document collection
@@ -1494,28 +1742,34 @@ class ArXiv( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'question', question )
+			throw_if( 'question', question if isinstance( question, str ) else None )
 			self.question = question
 			self.query = self.question.strip( )
-			max_docs = self.max_documents if max_documents is None else \
-				max( 1, min( max_documents, 300 ) )
-			
-			get_full = self.full_documents if full_documents is None else  full_documents
-			
-			load_meta = self.include_metadata if include_metadata is None else include_metadata
-			
-			self.fetcher = ArxivRetriever( load_max_docs=max_docs, get_full_documents=get_full,
-				load_all_available_meta=load_meta )
+			self.active_max_documents = self.max_documents if max_documents is None else max_documents
+			self.active_full_documents = self.full_documents if full_documents is None else full_documents
+			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
+			throw_if( 'max_documents', self.active_max_documents if type( self.active_max_documents ) is int
+				and 1 <= self.active_max_documents <= 300 else None )
+			throw_if( 'full_documents', True if type( self.active_full_documents ) is bool else None )
+			throw_if( 'include_metadata', True if type( self.active_include_metadata ) is bool else None )
+			self.documents = None
+			self.fetcher = None
+			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
+				top_k_results=self.active_max_documents, get_full_documents=self.active_full_documents,
+				load_all_available_meta=self.active_include_metadata )
 			
 			self.documents = self.fetcher.invoke( self.query )
 			return self.documents
 		
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'fetchers'
 			exception.cause = 'ArXiv'
-			exception.method = "fetch( self, *kwargs ) -> List[ Document ]"
-			raise exception
+			exception.method = 'fetch( self, question: str, max_documents: int | None=None, full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
+			Logger( ).write( exception )
+			raise exception from None
 
 class GoogleDrive( Fetcher ):
 	"""Google Drive fetcher.
@@ -1891,7 +2145,7 @@ class TheNews( Fetcher ):
 		exclude_domains: str='', source_ids: str='', exclude_source_ids: str='',
 		published_after: str='', published_before: str='', published_on: str='',
 		sort: str='published_at', limit: int=10, page: int=1, include_similar: bool=True,
-		headlines_per_category: int=6, time: int=10, api_key: str=None ) -> Dict[ str, Any ]:
+		headlines_per_category: int=6, time: int=10 ) -> Dict[ str, Any ]:
 		"""Fetch The News API article retrieval.
 
 		Purpose:
@@ -1920,7 +2174,7 @@ class TheNews( Fetcher ):
 		    include_similar: Whether to include similar in the result.
 		    headlines_per_category: Maximum number of headlines returned for each category in headline mode.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any]: Normalized provider response, result payload, or document collection returned
@@ -1936,8 +2190,7 @@ class TheNews( Fetcher ):
 			self.timeout = time
 			self.limit = max( 1, min( limit, 50 ) )
 			self.page = max( 1, page )
-			active_key = (api_key or self.api_key or '').strip( )
-			if not active_key:
+			if not self.api_key:
 				raise ValueError( 'The News API key is required.' )
 			
 			valid_endpoints = { 'all', 'top', 'headlines', 'sources' }
@@ -1945,7 +2198,7 @@ class TheNews( Fetcher ):
 				raise ValueError( f"Unsupported endpoint '{self.endpoint}'. "
 				                  f"Supported endpoints: {', '.join( sorted( valid_endpoints ) )}." )
 			
-			self.params = { 'api_token': active_key }
+			self.params = { 'api_token': self.api_key }
 			if self.endpoint in ('all', 'top'):
 				if query and query.strip( ):
 					self.params[ 'search' ] = query.strip( )
@@ -2178,8 +2431,7 @@ class GoogleSearch( Fetcher ):
 		exclude_terms: str='', file_type: str='', date_restrict: str='', gl: str='',
 		lr: str='', safe: str='off', search_type: str='', site_search: str='',
 		site_search_filter: str='', sort: str='', img_size: str='', img_type: str='',
-		img_color_type: str='', img_dominant_color: str='', time: int=10, api_key: str=None,
-		cse_id: str=None ) -> Dict[ str, Any ] | None:
+		img_color_type: str='', img_dominant_color: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Fetch Google Custom Search retrieval.
 
 		Purpose:
@@ -2209,8 +2461,8 @@ class GoogleSearch( Fetcher ):
 		    img_color_type: Google image color-type filter.
 		    img_dominant_color: Dominant-color filter used for Google image search.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
-		    cse_id: Google Programmable Search Engine identifier.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -2224,12 +2476,6 @@ class GoogleSearch( Fetcher ):
 		try:
 			throw_if( 'keywords', keywords )
 			self.keywords = keywords
-			if api_key:
-				self.api_key = api_key.strip( )
-			
-			if cse_id:
-				self.cse_id = cse_id.strip( )
-			
 			self.timeout = time
 			self.keywords = self.keywords.strip( )
 			self.results = results
@@ -5776,8 +6022,7 @@ class SpaceWeather( Fetcher ):
 			time: int=20, location: str='', catalog: str='',
 			notification_type: str='', most_accurate_only: bool=True,
 			complete_entry_only: bool=True, speed: int=0,
-			half_angle: int=0, keyword: str='',
-			api_key: str=None ) -> Dict[ str, Any ] | None:
+			half_angle: int=0, keyword: str='' ) -> Dict[ str, Any ] | None:
 		"""Retrieve endpoint data.
 
 		Purpose:
@@ -5799,7 +6044,7 @@ class SpaceWeather( Fetcher ):
 		    speed: Minimum or target speed constraint used by the space-weather query.
 		    half_angle: Half-angle constraint used by the space-weather query.
 		    keyword: Keyword used to filter provider records.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -5833,7 +6078,7 @@ class SpaceWeather( Fetcher ):
 				if start > end:
 					raise ValueError( 'start_date must precede or equal end_date.' )
 			# NASA documents DEMO_KEY for limited unauthenticated use.
-			self.active_key = (api_key or self.api_key or 'DEMO_KEY').strip( )
+			self.active_key = self.api_key or 'DEMO_KEY'
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { 'api_key': self.active_key }
 			if self.start_date:
@@ -5887,8 +6132,7 @@ class SpaceWeather( Fetcher ):
 			time: int=20, location: str='ALL', catalog: str='ALL',
 			notification_type: str='all', most_accurate_only: bool=True,
 			complete_entry_only: bool=True, speed: int=0,
-			half_angle: int=0, keyword: str='',
-			api_key: str=None ) -> Dict[ str, Any ] | None:
+			half_angle: int=0, keyword: str='' ) -> Dict[ str, Any ] | None:
 		"""Fetch NASA DONKI space weather endpoints.
 
 		Purpose:
@@ -5910,7 +6154,7 @@ class SpaceWeather( Fetcher ):
 		    speed: Minimum or target speed constraint used by the space-weather query.
 		    half_angle: Half-angle constraint used by the space-weather query.
 		    keyword: Keyword used to filter provider records.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -5939,8 +6183,7 @@ class SpaceWeather( Fetcher ):
 				notification_type=(notification_type or 'all').strip( ),
 				most_accurate_only=most_accurate_only,
 				complete_entry_only=complete_entry_only, speed=speed,
-				half_angle=half_angle, keyword=(keyword or '').strip( ),
-				api_key=api_key )
+				half_angle=half_angle, keyword=(keyword or '').strip( ) )
 		
 		except Exception as exc:
 			exception = Error( exc )
@@ -7393,7 +7636,7 @@ class GovData( Fetcher ):
 			self.response = requests.post( url=self.url, params=self.params, json=self.payload,
 				headers=self.headers, timeout=self.timeout )
 			self.response.raise_for_status( )
-			self.result = { 'mode': self.mode, 'url': self.url, 'params': self.params,
+			self.result = { 'mode': self.mode, 'url': self.url, 'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 				'payload': self.payload, 'data': self.response.json( ) }
 			
 			return self.result
@@ -7448,7 +7691,7 @@ class GovData( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'payload': self.payload,
 					'data': self.response.json( )
 			}
@@ -7518,7 +7761,7 @@ class GovData( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'payload': self.payload,
 					'data': self.response.json( )
 			}
@@ -8729,7 +8972,7 @@ class Congress( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'data': self.payload
 			}
 			
@@ -11175,8 +11418,7 @@ class GoogleGeocoding( Fetcher ):
 				'create_schema'
 		]
 	
-	def request( self, params: Dict[ str, Any ], time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+	def request( self, params: Dict[ str, Any ], time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Request Google forward, reverse, and place geocoding.
 
 		Purpose:
@@ -11188,7 +11430,7 @@ class GoogleGeocoding( Fetcher ):
 		Args:
 		    params: HTTP query-parameter mapping sent to the provider.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11200,15 +11442,10 @@ class GoogleGeocoding( Fetcher ):
 		"""
 		try:
 			throw_if( 'params', params )
-			self.params = params
-			
-			if api_key:
-				self.api_key = api_key.strip( )
-			
 			self.timeout = time
 			self.params = { }
 			
-			for key, value in (self.params or { }).items( ):
+			for key, value in params.items( ):
 				if value is None:
 					continue
 				
@@ -11231,7 +11468,7 @@ class GoogleGeocoding( Fetcher ):
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'key' },
 					'status': self.payload.get( 'status', '' ) if isinstance( self.payload,
 						dict ) else '',
 					'results': self.payload.get( 'results', [ ] )
@@ -11252,8 +11489,7 @@ class GoogleGeocoding( Fetcher ):
 			raise exception
 	
 	def fetch_forward( self, query: str, language: str='en',
-			region: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			region: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve forward data.
 
 		Purpose:
@@ -11267,7 +11503,7 @@ class GoogleGeocoding( Fetcher ):
 		    language: Language code used for provider results or parsing.
 		    region: Provider region filter or regional bias value.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11296,8 +11532,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11311,8 +11546,7 @@ class GoogleGeocoding( Fetcher ):
 	
 	def fetch_reverse( self, latitude: float, longitude: float,
 			language: str='en', result_type: str='',
-			location_type: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			location_type: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve reverse data.
 
 		Purpose:
@@ -11328,7 +11562,7 @@ class GoogleGeocoding( Fetcher ):
 		    result_type: Provider type selector for result.
 		    location_type: Provider type selector for location.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11362,8 +11596,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11376,8 +11609,7 @@ class GoogleGeocoding( Fetcher ):
 			raise exception
 	
 	def fetch_place( self, place_id: str, language: str='en',
-			region: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			region: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Retrieve place data.
 
 		Purpose:
@@ -11391,7 +11623,7 @@ class GoogleGeocoding( Fetcher ):
 		    language: Language code used for provider results or parsing.
 		    region: Provider region filter or regional bias value.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11420,8 +11652,7 @@ class GoogleGeocoding( Fetcher ):
 			
 			return self.request(
 				params=self.params,
-				time=self.timeout,
-				api_key=api_key
+				time=self.timeout
 			)
 		
 		except Exception as e:
@@ -11436,8 +11667,7 @@ class GoogleGeocoding( Fetcher ):
 	def fetch( self, mode: str='forward', query: str='',
 			latitude: float = 0.0, longitude: float = 0.0,
 			place_id: str='', language: str='en', region: str='',
-			result_type: str='', location_type: str='', time: int=10,
-			api_key: Optional[ str ] = None ) -> Dict[ str, Any ] | None:
+			result_type: str='', location_type: str='', time: int=10 ) -> Dict[ str, Any ] | None:
 		"""Fetch Google forward, reverse, and place geocoding.
 
 		Purpose:
@@ -11458,7 +11688,7 @@ class GoogleGeocoding( Fetcher ):
 		    result_type: Provider type selector for result.
 		    location_type: Provider type selector for location.
 		    time: Request timeout in seconds.
-		    api_key: Optional credential override used for the active request.
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -11477,8 +11707,7 @@ class GoogleGeocoding( Fetcher ):
 					query=query,
 					language=language,
 					region=region,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			if self.mode == 'reverse':
@@ -11488,8 +11717,7 @@ class GoogleGeocoding( Fetcher ):
 					language=language,
 					result_type=result_type,
 					location_type=location_type,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			if self.mode == 'place':
@@ -11497,8 +11725,7 @@ class GoogleGeocoding( Fetcher ):
 					place_id=place_id,
 					language=language,
 					region=region,
-					time=time,
-					api_key=api_key
+					time=time
 				)
 			
 			raise ValueError( "Unsupported geocoding mode. Use 'forward', 'reverse', or 'place'." )
@@ -18786,7 +19013,7 @@ class AirNow( Fetcher ):
 			self.payload = self.response.json( )
 			self.result = {
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'raw': self.payload
 			}
 			
@@ -18822,7 +19049,7 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'records', records )
+			throw_if( 'records', True if isinstance( records, list ) and all( isinstance( record, dict ) for record in records ) else None )
 			self.records = records
 			rows: List[ Dict[ str, Any ] ] = [ ]
 			
@@ -18877,7 +19104,7 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			max_aqi = None
@@ -18935,14 +19162,13 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			records = self.result.get( 'raw', [ ] ) if isinstance( self.result, dict ) else [ ]
-			records = records or [ ]
+			records = self.result[ 'raw' ]
 			rows = self.shape_rows( records )
 			
 			self.result = {
 					'mode': self.mode,
 					'url': self.url,
-					'params': self.params,
+					'params': { key: value for key, value in self.params.items( ) if key.lower( ) != 'api_key' },
 					'summary': self.summarize_rows( rows ),
 					'rows': rows,
 					'raw': records
@@ -25521,7 +25747,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'csv_text', csv_text )
+			throw_if( 'csv_text', True if isinstance( csv_text, str ) else None )
 			self.csv_text = csv_text
 			text = self.csv_text or ''
 			if not text.strip( ):
@@ -25564,7 +25790,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
 			count = len( self.rows or [ ] )
 			first_date = ''
@@ -25610,9 +25836,10 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'rows', rows )
+			throw_if( 'rows', True if isinstance( rows, list ) and all( isinstance( row, dict ) for row in rows ) else None )
 			self.rows = rows
-			self.result = { 'mode': self.mode, 'url': self.url, 'params': self.params,
+			self.result = { 'mode': self.mode, 'url': self.url.replace( f'/{self.map_key}/', '/[REDACTED]/', 1 ) if self.map_key else self.url,
+					'params': self.params.copy( ),
 					'summary': self.summarize_rows( self.rows ), 'rows': self.rows, 'raw': self.payload }
 			
 			return self.result
@@ -25645,7 +25872,6 @@ class Firms( Fetcher ):
 		try:
 			throw_if( 'url', url )
 			self.url = url
-			self.map_key
 			self.url = self.url.strip( )
 			self.timeout = time
 			if self.timeout < 1:
@@ -25655,7 +25881,8 @@ class Firms( Fetcher ):
 				timeout=self.timeout )
 			self.response.raise_for_status( )
 			self.payload = self.response.text or ''
-			self.result = { 'url': self.url, 'params': self.params, 'raw': self.payload }
+			self.result = { 'url': self.url.replace( f'/{self.map_key}/', '/[REDACTED]/', 1 ) if self.map_key else self.url,
+					'params': self.params.copy( ), 'raw': self.payload }
 			return self.result
 		except Exception as e:
 			exception = Error( e )
@@ -25929,7 +26156,7 @@ class OpenSky( Fetcher ):
 		self.token_url = ( 'https://auth.opensky-network.org/auth/realms/opensky-network/'
 				'protocol/openid-connect/token' )
 		self.client_id = cfg.OPENSKY_API_CLIENT_ID
-		self.client_secret = cfg.OPENSKY_API_CREDENTIALS
+		self.client_secret = cfg.OPENSKY_API_CLIENT_SECRET
 		self.access_token = None
 		self.mode = 'states_bbox'
 		self.endpoint = ''
@@ -25968,7 +26195,7 @@ class OpenSky( Fetcher ):
 				'lomax', 'extended', 'params', 'payload', 'agents', 'validate_mode',
 				'validate_endpoint', 'validate_icao24', 'validate_airport', 'validate_epoch',
 				'validate_time_range', 'validate_latitude', 'validate_longitude', 'validate_bbox',
-				'assign_credentials', 'authenticate', 'request', 'normalize_states',
+				'authenticate', 'request', 'normalize_states',
 				'normalize_flights', 'normalize_track', 'fetch_states', 'fetch_flights_aircraft',
 				'fetch_arrivals_airport', 'fetch_departures_airport', 'fetch_track_aircraft',
 				'fetch', 'create_schema' ]
@@ -26353,45 +26580,6 @@ class OpenSky( Fetcher ):
 			)
 			raise exception
 	
-	def assign_credentials( self, client_id: str=None,
-			client_secret: str=None ) -> None:
-		"""Assign credentials.
-
-		Purpose:
-		    Resolves OpenSky client credentials from explicit arguments or configured defaults and stores
-		    the active authentication state.
-
-		Args:
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
-
-		Returns:
-		    None: The operation completes without producing a return value.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			if client_id is not None and client_id.strip( ):
-				self.client_id = client_id.strip( )
-			else:
-				self.client_id = cfg.OPENSKY_API_CLIENT_ID
-			
-			if client_secret is not None and client_secret.strip( ):
-				self.client_secret = client_secret.strip( )
-			else:
-				self.client_secret = cfg.OPENSKY_API_CREDENTIALS
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = (
-					'assign_credentials( self, *args, **kwargs ) -> None'
-			)
-			raise exception
-	
 	def authenticate( self ) -> str | None:
 		"""Authenticate.
 
@@ -26407,31 +26595,40 @@ class OpenSky( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not self.client_id or not self.client_secret:
+			self.access_token = None
+			self.headers.pop( 'Authorization', None )
+			if not self.client_id and not self.client_secret:
 				return None
-			
+
+			if not self.client_id or not self.client_secret:
+				raise ValueError( 'OpenSky requires both a client ID and a client secret.' )
+
 			self.response = requests.post( url=self.token_url, data={
 					'grant_type': 'client_credentials', 'client_id': self.client_id,
 					'client_secret': self.client_secret, }, headers={ 'Accept': 'application/json',
 					'User-Agent': self.agents, }, timeout=self.timeout )
 			self.response.raise_for_status( )
-			token_payload = self.response.json( ) or { }
-			self.access_token = token_payload.get( 'access_token', None )
-			
-			if self.access_token:
-				self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
-			
+			token_payload = self.response.json( )
+			if not isinstance( token_payload, dict ):
+				raise ValueError( 'OpenSky returned an invalid authentication response.' )
+
+			token = token_payload.get( 'access_token' )
+			throw_if( 'access_token', token if isinstance( token, str ) else None )
+			self.access_token = token
+			self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
 			return self.access_token
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'OpenSky'
 			exception.method = "authenticate( self ) -> str | None"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
-	def request( self, endpoint: str, params: Dict[ str, Any ] | None = None,
-			client_id: str=None, client_secret: str=None ) -> Any:
+	def request( self, endpoint: str, params: Dict[ str, Any ] | None = None ) -> Any:
 		"""Request OpenSky Network aircraft, airport, and state-vector data.
 
 		Purpose:
@@ -26443,8 +26640,8 @@ class OpenSky( Fetcher ):
 		Args:
 		    endpoint: Provider endpoint or endpoint family to request.
 		    params: HTTP query-parameter mapping sent to the provider.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    object: Normalized provider response, result payload, or document collection returned by the
@@ -26458,7 +26655,6 @@ class OpenSky( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			self.endpoint = self.validate_endpoint( self.endpoint )
-			self.assign_credentials( client_id=client_id, client_secret=client_secret )
 			self.authenticate( )
 			
 			self.url = f'{self.base_url}{self.endpoint}'
@@ -26480,12 +26676,15 @@ class OpenSky( Fetcher ):
 			
 			return self.payload
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'OpenSky'
 			exception.method = "request( self, *args, **kwargs ) -> Any"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def normalize_states( self, payload: Dict[ str, Any ] | None ) -> Dict[ str, Any ] | None:
 		"""Normalize states.
@@ -26675,8 +26874,7 @@ class OpenSky( Fetcher ):
 	def fetch_states( self, icao24: str='', time_value: int=None,
 			lamin: float | None = None, lomin: float | None = None,
 			lamax: float | None = None, lomax: float | None = None,
-			extended: bool=False, client_id: str=None,
-			client_secret: str=None ) -> Dict[ str, Any ] | None:
+			extended: bool=False ) -> Dict[ str, Any ] | None:
 		"""Retrieve states data.
 
 		Purpose:
@@ -26693,8 +26891,8 @@ class OpenSky( Fetcher ):
 		    lamax: Bounding-box maximum latitude in decimal degrees.
 		    lomax: Bounding-box maximum longitude in decimal degrees.
 		    extended: Whether extended OpenSky state-vector fields should be requested.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26739,8 +26937,7 @@ class OpenSky( Fetcher ):
 			if self.extended:
 				self.params[ 'extended' ] = 1
 			
-			self.payload = self.request( '/states/all', params=self.params, client_id=client_id,
-				client_secret=client_secret )
+			self.payload = self.request( '/states/all', params=self.params )
 			
 			return self.normalize_states( self.payload )
 		
@@ -26751,8 +26948,7 @@ class OpenSky( Fetcher ):
 			exception.method = ('fetch_states( self, *args, **kwargs ) -> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_flights_aircraft( self, icao24: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_flights_aircraft( self, icao24: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch flights aircraft.
 
 		Purpose:
@@ -26765,8 +26961,8 @@ class OpenSky( Fetcher ):
 		    icao24: 24-bit ICAO aircraft transponder address.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26788,8 +26984,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'icao24': self.icao24, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/aircraft', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/aircraft', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -26801,8 +26996,7 @@ class OpenSky( Fetcher ):
 			                    '-> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_arrivals_airport( self, airport: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_arrivals_airport( self, airport: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch arrivals airport.
 
 		Purpose:
@@ -26815,8 +27009,8 @@ class OpenSky( Fetcher ):
 		    airport: ICAO airport identifier used to query arrivals or departures.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26838,8 +27032,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/arrival', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/arrival', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -26851,8 +27044,7 @@ class OpenSky( Fetcher ):
 			                    '-> Dict[ str, Any ] | None')
 			raise exception
 	
-	def fetch_departures_airport( self, airport: str, begin: int, end: int,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_departures_airport( self, airport: str, begin: int, end: int ) -> Dict[ str, Any ] | None:
 		"""Fetch departures airport.
 
 		Purpose:
@@ -26865,8 +27057,8 @@ class OpenSky( Fetcher ):
 		    airport: ICAO airport identifier used to query arrivals or departures.
 		    begin: Beginning Unix timestamp for the requested aviation interval.
 		    end: Ending Unix timestamp for the requested aviation interval.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26888,8 +27080,7 @@ class OpenSky( Fetcher ):
 			self.begin, self.end = self.validate_time_range( self.begin, self.end )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
-			self.payload = self.request( '/flights/departure', params=self.params,
-				client_id=client_id, client_secret=client_secret )
+			self.payload = self.request( '/flights/departure', params=self.params )
 			
 			return self.normalize_flights( self.payload, self.mode )
 		
@@ -26900,8 +27091,7 @@ class OpenSky( Fetcher ):
 			exception.method = "fetch_departures_airport( self, *args, **kwargs ) -> Dict[str, Any]"
 			raise exception
 	
-	def fetch_track_aircraft( self, icao24: str, time_value: int=None,
-			client_id: str=None, client_secret: str=None ) -> Dict[ str, Any ] | None:
+	def fetch_track_aircraft( self, icao24: str, time_value: int=None ) -> Dict[ str, Any ] | None:
 		"""Fetch track aircraft.
 
 		Purpose:
@@ -26913,8 +27103,8 @@ class OpenSky( Fetcher ):
 		Args:
 		    icao24: 24-bit ICAO aircraft transponder address.
 		    time_value: Clock time or timestamp used by the selected provider operation.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 
 		Returns:
 		    Dict[str, Any] | None: Normalized provider response, result payload, or document collection
@@ -26933,8 +27123,7 @@ class OpenSky( Fetcher ):
 				self.validate_epoch( 'time_value', time_value ) if time_value is not None else 0)
 			self.params = { 'icao24': self.icao24, 'time': self.time_value, }
 			
-			self.payload = self.request( '/tracks/all', params=self.params, client_id=client_id,
-				client_secret=client_secret )
+			self.payload = self.request( '/tracks/all', params=self.params )
 			
 			return self.normalize_track( self.payload )
 		
@@ -26950,8 +27139,7 @@ class OpenSky( Fetcher ):
 			begin: int=None, end: int=None, time_value: int=None,
 			lamin: float | None = None, lomin: float | None = None,
 			lamax: float | None = None, lomax: float | None = None,
-			extended: bool=False, client_id: str=None,
-			client_secret: str=None, time: int=20 ) -> Dict[ str, Any ] | None:
+			extended: bool=False, time: int=20 ) -> Dict[ str, Any ] | None:
 		"""Fetch OpenSky Network aircraft, airport, and state-vector data.
 
 		Purpose:
@@ -26974,8 +27162,8 @@ class OpenSky( Fetcher ):
 		    lamax: Bounding-box maximum latitude in decimal degrees.
 		    lomax: Bounding-box maximum longitude in decimal degrees.
 		    extended: Whether extended OpenSky state-vector fields should be requested.
-		    client_id: Optional credential override used for the active request.
-		    client_secret: Optional credential override used for the active request.
+
+
 		    time: Request timeout in seconds.
 
 		Returns:
@@ -26996,24 +27184,19 @@ class OpenSky( Fetcher ):
 			
 			if self.mode == 'states_bbox':
 				return self.fetch_states( icao24=icao24, time_value=time_value, lamin=lamin,
-					lomin=lomin, lamax=lamax, lomax=lomax, extended=extended, client_id=client_id,
-					client_secret=client_secret )
+					lomin=lomin, lamax=lamax, lomax=lomax, extended=extended )
 			
 			if self.mode == 'flights_aircraft':
-				return self.fetch_flights_aircraft( icao24=icao24, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_flights_aircraft( icao24=icao24, begin=begin, end=end )
 			
 			if self.mode == 'arrivals_airport':
-				return self.fetch_arrivals_airport( airport=airport, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_arrivals_airport( airport=airport, begin=begin, end=end )
 			
 			if self.mode == 'departures_airport':
-				return self.fetch_departures_airport( airport=airport, begin=begin, end=end,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_departures_airport( airport=airport, begin=begin, end=end )
 			
 			if self.mode == 'track_aircraft':
-				return self.fetch_track_aircraft( icao24=icao24, time_value=time_value,
-					client_id=client_id, client_secret=client_secret )
+				return self.fetch_track_aircraft( icao24=icao24, time_value=time_value )
 			
 			raise ValueError( "Unsupported mode. Use 'states_bbox', 'flights_aircraft', "
 			                  "'arrivals_airport', 'departures_airport', or 'track_aircraft'." )

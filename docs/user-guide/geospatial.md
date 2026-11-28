@@ -325,12 +325,12 @@ Retrieve Google forward, reverse, and place geocoding.
 ### Signature
 
 ```python
-def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=0.0, longitude: float=0.0, place_id: str='', language: str='en', region: str='', result_type: str='', location_type: str='', time: int=10, api_key: Optional[str]=None ) -> Any
+def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=0.0, longitude: float=0.0, place_id: str='', language: str='en', region: str='', result_type: str='', location_type: str='', time: int=10 ) -> Any
 ```
 
 ### Purpose
 
-Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported. When supplied, ``api_key`` overrides the configured provider credential for this request.
+Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported.
 
 ### Example
 
@@ -356,7 +356,6 @@ print( result )
 | `result_type` | `str` | Provider type selector for result. |
 | `location_type` | `str` | Provider type selector for location. |
 | `time` | `int` | Request timeout in seconds. |
-| `api_key` | `Optional[str]` | Optional credential override used for the active request. |
 
 ### Returns
 
