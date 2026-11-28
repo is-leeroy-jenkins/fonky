@@ -16197,65 +16197,13 @@ class USGSTheNationalMap( Fetcher ):
 		return [ 'base_url', 'mode', 'endpoint', 'dataset', 'query_text', 'bbox', 'prod_formats',
 				'max_items', 'offset', 'params', 'payload', 'result', 'response', 'url', 'timeout',
 				'agents', 'headers', 
-				'validate_bbox', 'coalesce_records', 'shape_dataset_rows', 'shape_product_rows',
+				'coalesce_records', 'shape_dataset_rows', 'shape_product_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_datasets',
 				 'fetch_products',
 				'fetch', 'create_schema' ]
 	
 
-	def validate_bbox( self, bbox: str ) -> str:
-		"""Validate bbox.
 
-		Purpose:
-		    Validates and normalizes bbox before it is used in USGS National Map datasets and products.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    bbox: Bounding box defining the geographic extent of the request.
-
-		Returns:
-		    str: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bbox', bbox )
-			self.bbox = bbox
-			value = (self.bbox or '').strip( )
-			
-			if not value:
-				return ''
-			
-			parts = [
-					part.strip( )
-					for part in value.split( ',' )
-			]
-			
-			if len( parts ) != 4:
-				raise ValueError( 'bbox must use minx,miny,maxx,maxy format.' )
-			
-			numbers = [ float( part ) for part in parts ]
-			minx, miny, maxx, maxy = numbers
-			
-			if minx >= maxx:
-				raise ValueError( 'bbox minx must be less than maxx.' )
-			
-			if miny >= maxy:
-				raise ValueError( 'bbox miny must be less than maxy.' )
-			
-			return ','.join( [ str( number ) for number in numbers ] )
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_bbox( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -16679,7 +16627,16 @@ class USGSTheNationalMap( Fetcher ):
 			self.mode = 'products'
 			self.dataset = dataset
 			self.query_text = q
-			self.bbox = self.validate_bbox( bbox )
+			self.bbox = bbox
+			if not isinstance( self.bbox, str ):
+				raise ValueError( 'bbox must be a string.' )
+			if self.bbox != '':
+				parts = self.bbox.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'bbox must contain four comma-separated numeric coordinates.' )
+				min_lon, min_lat, max_lon, max_lat = [ float( part ) for part in parts ]
+				if not -180 <= min_lon < max_lon <= 180 or not -90 <= min_lat < max_lat <= 90:
+					raise ValueError( 'bbox coordinates are outside the valid range or order.' )
 			self.prod_formats = prod_formats
 			self.max_items = max_items
 			self.offset = offset
@@ -18869,117 +18826,13 @@ class EoNet( Fetcher ):
 		return [ 'base_url', 'mode', 'endpoint', 'source', 'category', 'status', 'limit', 'days',
 				'start_date', 'end_date', 'bbox', 'params', 'payload', 'result', 'response', 'url',
 				'timeout', 'agents', 'headers', 
-				'validate_bbox', 'validate_date_pair',
+				
 				'shape_event_rows', 'shape_category_rows', 'summarize_rows', 'package_response',
 				'request', 'fetch_events', 'fetch_categories', 'fetch', 'create_schema' ]
 	
 
-	def validate_bbox( self, bbox: str ) -> str:
-		"""Validate bbox.
 
-		Purpose:
-		    Validates and normalizes bbox before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    bbox: Bounding box defining the geographic extent of the request.
-
-		Returns:
-		    str: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bbox', bbox )
-			self.bbox = bbox
-			value = (self.bbox or '').strip( )
-			
-			if not value:
-				return ''
-			
-			parts = [
-					part.strip( )
-					for part in value.split( ',' )
-			]
-			
-			if len( parts ) != 4:
-				raise ValueError( 'bbox must use min_lon,max_lat,max_lon,min_lat format.' )
-			
-			numbers = [ float( part ) for part in parts ]
-			min_lon, max_lat, max_lon, min_lat = numbers
-			
-			if min_lon < -180.0 or min_lon > 180.0:
-				raise ValueError( 'bbox min_lon must be between -180 and 180.' )
-			
-			if max_lon < -180.0 or max_lon > 180.0:
-				raise ValueError( 'bbox max_lon must be between -180 and 180.' )
-			
-			if min_lat < -90.0 or min_lat > 90.0:
-				raise ValueError( 'bbox min_lat must be between -90 and 90.' )
-			
-			if max_lat < -90.0 or max_lat > 90.0:
-				raise ValueError( 'bbox max_lat must be between -90 and 90.' )
-			
-			if min_lon >= max_lon:
-				raise ValueError( 'bbox min_lon must be less than max_lon.' )
-			
-			if min_lat >= max_lat:
-				raise ValueError( 'bbox min_lat must be less than max_lat.' )
-			
-			return ','.join( [ str( number ) for number in numbers ] )
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_bbox( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_date_pair( self, start_date: str='', end_date: str='' ) -> Tuple[ str, str ]:
-		"""Validate date pair.
-
-		Purpose:
-		    Validates and normalizes date pair before it is used in NASA EONET environmental event data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    start_date: Inclusive start date for the requested time range, in the provider-supported format.
-		    end_date: Inclusive end date for the requested time range, in the provider-supported format.
-
-		Returns:
-		    Tuple[str, str]: Validated date pair value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			start_value = (start_date or '').strip( )
-			end_value = (end_date or '').strip( )
-			
-			if bool( start_value ) != bool( end_value ):
-				raise ValueError( 'start_date and end_date must both be supplied or both blank.' )
-			
-			if start_value and end_value and start_value > end_value:
-				raise ValueError( 'start_date must be on or before end_date.' )
-			
-			return start_value, end_value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = (
-					'validate_date_pair( self, *args, **kwargs ) -> Tuple[ str, str ]'
-			)
-			raise exception
-	
 	def shape_event_rows( self,
 			records: List[ Dict[ str, Any ] ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape event rows.
@@ -19271,9 +19124,27 @@ class EoNet( Fetcher ):
 			self.status = status
 			self.limit = limit
 			self.days = days
-			self.start_date, self.end_date = self.validate_date_pair( start_date=start_date,
-				end_date=end_date )
-			self.bbox = self.validate_bbox( bbox )
+			self.start_date = start_date
+			self.end_date = end_date
+			if not isinstance( self.start_date, str ) or not isinstance( self.end_date, str ):
+				raise ValueError( 'Dates must be strings.' )
+			if bool( self.start_date ) != bool( self.end_date ):
+				raise ValueError( 'start_date and end_date must both be supplied or both blank.' )
+			if self.start_date:
+				if not re.fullmatch( r'[0-9]{4}-[0-9]{2}-[0-9]{2}', self.start_date ) or not re.fullmatch( r'[0-9]{4}-[0-9]{2}-[0-9]{2}', self.end_date ):
+					raise ValueError( 'Dates must use YYYY-MM-DD format.' )
+				if dt.date.fromisoformat( self.start_date ) > dt.date.fromisoformat( self.end_date ):
+					raise ValueError( 'start_date must be on or before end_date.' )
+			self.bbox = bbox
+			if not isinstance( self.bbox, str ):
+				raise ValueError( 'bbox must be a string.' )
+			if self.bbox != '':
+				parts = self.bbox.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'bbox must contain four comma-separated numeric coordinates.' )
+				min_lon, max_lat, max_lon, min_lat = [ float( part ) for part in parts ]
+				if not -180 <= min_lon < max_lon <= 180 or not -90 <= min_lat < max_lat <= 90:
+					raise ValueError( 'bbox coordinates are outside the valid range or order.' )
 			self.timeout = time
 			self.request( endpoint='events',
 				params={ 'source': self.source, 'category': self.category, 'status': self.status,
@@ -23232,67 +23103,12 @@ class Firms( Fetcher ):
 				'sensor', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
 				'headers', 
 				
-				'validate_area_coordinates', 'csv_to_rows', 'summarize_rows', 'package_response',
+				'csv_to_rows', 'summarize_rows', 'package_response',
 				'request_csv', 'fetch_area', 'fetch_data_availability', 'fetch', 'create_schema' ]
 	
 
 
-	def validate_area_coordinates( self, area_coordinates: str='world' ) -> str:
-		"""Validate area coordinates.
 
-		Purpose:
-		    Validates and normalizes area coordinates before it is used in NASA FIRMS active fire data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    area_coordinates: FIRMS area-of-interest coordinates or ``world`` selector.
-
-		Returns:
-		    str: Validated area coordinates value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = area_coordinates.strip( )
-			if value.lower( ) == 'world':
-				return 'world'
-			
-			parts = [ part.strip( ) for part in value.split( ',' ) ]
-			if len( parts ) != 4:
-				raise ValueError( 'area_coordinates must be world or west,south,east,north.' )
-			
-			west, south, east, north = [ float( part ) for part in parts ]
-			if west < -180.0 or west > 180.0:
-				raise ValueError( 'west longitude must be between -180 and 180.' )
-			
-			if east < -180.0 or east > 180.0:
-				raise ValueError( 'east longitude must be between -180 and 180.' )
-			
-			if south < -90.0 or south > 90.0:
-				raise ValueError( 'south latitude must be between -90 and 90.' )
-			
-			if north < -90.0 or north > 90.0:
-				raise ValueError( 'north latitude must be between -90 and 90.' )
-			
-			if west >= east:
-				raise ValueError( 'west longitude must be less than east longitude.' )
-			
-			if south >= north:
-				raise ValueError( 'south latitude must be less than north latitude.' )
-			
-			return f'{west:g},{south:g},{east:g},{north:g}'
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_area_coordinates( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def csv_to_rows( self, csv_text: str ) -> List[ Dict[ str, Any ] ]:
 		"""CSV to rows.
 
@@ -23483,7 +23299,16 @@ class Firms( Fetcher ):
 			if self.source not in { 'LANDSAT_NRT', 'MODIS_NRT', 'MODIS_SP', 'VIIRS_NOAA20_NRT',
 					'VIIRS_NOAA20_SP', 'VIIRS_NOAA21_NRT', 'VIIRS_SNPP_NRT', 'VIIRS_SNPP_SP' }:
 				raise ValueError( 'Unsupported FIRMS source.' )
-			self.area_coordinates = self.validate_area_coordinates( area_coordinates )
+			self.area_coordinates = area_coordinates
+			if not isinstance( self.area_coordinates, str ):
+				raise ValueError( 'area_coordinates must be a string.' )
+			if self.area_coordinates != 'world':
+				parts = self.area_coordinates.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'area_coordinates must be world or west,south,east,north.' )
+				west, south, east, north = [ float( part ) for part in parts ]
+				if not -180 <= west < east <= 180 or not -90 <= south < north <= 90:
+					raise ValueError( 'area_coordinates are outside the valid range or order.' )
 			self.day_range = day_range
 			self.date = date
 			self.timeout = time
@@ -23757,8 +23582,8 @@ class OpenSky( Fetcher ):
 				'base_url', 'client_id', 'client_secret', 'access_token', 'mode', 'endpoint',
 				'icao24', 'airport', 'begin', 'end', 'time_value', 'lamin', 'lomin', 'lamax',
 				'lomax', 'extended', 'params', 'payload', 'agents', 
-				'validate_epoch',
-				'validate_time_range', 'validate_latitude', 'validate_longitude', 'validate_bbox',
+				
+				
 				'authenticate', 'request', 'normalize_states',
 				'normalize_flights', 'normalize_track', 'fetch_states', 'fetch_flights_aircraft',
 				'fetch_arrivals_airport', 'fetch_departures_airport', 'fetch_track_aircraft',
@@ -23767,226 +23592,11 @@ class OpenSky( Fetcher ):
 
 
 
-	def validate_epoch( self, name: str, value: Any ) -> int:
-		"""Validate epoch.
 
-		Purpose:
-		    Validates and normalizes epoch before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
 
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
 
-		Returns:
-		    int: Validated epoch value.
 
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			
-			number = int( self.value )
-			
-			if number < 0:
-				raise ValueError( f'{name} must be greater than or equal to 0.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_epoch( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_time_range( self, begin: int, end: int ) -> Tuple[ int, int ]:
-		"""Validate time range.
 
-		Purpose:
-		    Validates and normalizes time range before it is used in OpenSky Network aircraft, airport,
-		    and state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    begin: Beginning Unix timestamp for the requested aviation interval.
-		    end: Ending Unix timestamp for the requested aviation interval.
-
-		Returns:
-		    Tuple[int, int]: Validated time range value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'begin', begin )
-			self.begin = begin
-			throw_if( 'end', end )
-			self.end = end
-			start = self.validate_epoch( 'begin', self.begin )
-			stop = self.validate_epoch( 'end', self.end )
-			
-			if start > stop:
-				raise ValueError( 'begin must be less than or equal to end.' )
-			
-			return start, stop
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = ( 'validate_time_range( self, *args, **kwargs ) -> Tuple[ int, int ]' )
-			raise exception
-	
-	def validate_latitude( self, name: str, value: Any ) -> float:
-		"""Validate latitude.
-
-		Purpose:
-		    Validates and normalizes latitude before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated latitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			
-			number = float( self.value )
-			
-			if number < -90.0 or number > 90.0:
-				raise ValueError( f'{name} must be between -90 and 90.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_latitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_longitude( self, name: str, value: Any ) -> float:
-		"""Validate longitude.
-
-		Purpose:
-		    Validates and normalizes longitude before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated longitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			
-			number = float( self.value )
-			
-			if number < -180.0 or number > 180.0:
-				raise ValueError( f'{name} must be between -180 and 180.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_longitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_bbox( self, lamin: float, lomin: float,
-			lamax: float, lomax: float ) -> Tuple[ float, float, float, float ]:
-		"""Validate bbox.
-
-		Purpose:
-		    Validates and normalizes bbox before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    lamin: Bounding-box minimum latitude in decimal degrees.
-		    lomin: Bounding-box minimum longitude in decimal degrees.
-		    lamax: Bounding-box maximum latitude in decimal degrees.
-		    lomax: Bounding-box maximum longitude in decimal degrees.
-
-		Returns:
-		    Tuple[float, float, float, float]: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'lamin', lamin )
-			self.lamin = lamin
-			throw_if( 'lomin', lomin )
-			self.lomin = lomin
-			throw_if( 'lamax', lamax )
-			self.lamax = lamax
-			throw_if( 'lomax', lomax )
-			self.lomax = lomax
-			min_lat = self.validate_latitude( 'lamin', self.lamin )
-			min_lon = self.validate_longitude( 'lomin', self.lomin )
-			max_lat = self.validate_latitude( 'lamax', self.lamax )
-			max_lon = self.validate_longitude( 'lomax', self.lomax )
-			
-			if min_lat >= max_lat:
-				raise ValueError( 'lamin must be less than lamax.' )
-			
-			if min_lon >= max_lon:
-				raise ValueError( 'lomin must be less than lomax.' )
-			
-			return min_lat, min_lon, max_lat, max_lon
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = (
-					'validate_bbox( self, *args, **kwargs ) '
-					'-> Tuple[ float, float, float, float ]'
-			)
-			raise exception
-	
 	def authenticate( self ) -> str | None:
 		"""Authenticate.
 
@@ -24318,9 +23928,9 @@ class OpenSky( Fetcher ):
 			if self.icao24 != '':
 				if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
 					raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
-			self.time_value = (
-					self.validate_epoch( 'time_value', time_value ) if time_value is not None else
-					None)
+			self.time_value = time_value
+			if self.time_value is not None and (type( self.time_value ) is not int or self.time_value < 0):
+				raise ValueError( 'time_value must be a nonnegative integer timestamp.' )
 			self.extended = extended
 			
 			self.params = { }
@@ -24339,8 +23949,11 @@ class OpenSky( Fetcher ):
 				raise ValueError( 'lamin, lomin, lamax, and lomax must all be supplied together.' )
 			
 			if has_bbox:
-				self.lamin, self.lomin, self.lamax, self.lomax = self.validate_bbox( lamin=lamin,
-					lomin=lomin, lamax=lamax, lomax=lomax )
+				self.lamin, self.lomin, self.lamax, self.lomax = lamin, lomin, lamax, lomax
+				if any( type( value ) not in (int, float) for value in (self.lamin, self.lomin, self.lamax, self.lomax) ):
+					raise ValueError( 'Bounding box coordinates must be numeric.' )
+				if not -90 <= self.lamin < self.lamax <= 90 or not -180 <= self.lomin < self.lomax <= 180:
+					raise ValueError( 'Bounding box coordinates are outside the valid range or order.' )
 				self.params[ 'lamin' ] = self.lamin
 				self.params[ 'lomin' ] = self.lomin
 				self.params[ 'lamax' ] = self.lamax
@@ -24394,7 +24007,8 @@ class OpenSky( Fetcher ):
 			self.mode = 'flights_aircraft'
 			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
 				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'icao24': self.icao24, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/aircraft', params=self.params )
@@ -24443,7 +24057,8 @@ class OpenSky( Fetcher ):
 			self.mode = 'arrivals_airport'
 			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
 				raise ValueError( 'airport must be a four-character ICAO airport code.' )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/arrival', params=self.params )
@@ -24492,7 +24107,8 @@ class OpenSky( Fetcher ):
 			self.mode = 'departures_airport'
 			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
 				raise ValueError( 'airport must be a four-character ICAO airport code.' )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/departure', params=self.params )
@@ -24535,8 +24151,9 @@ class OpenSky( Fetcher ):
 			self.mode = 'track_aircraft'
 			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
 				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
-			self.time_value = (
-				self.validate_epoch( 'time_value', time_value ) if time_value is not None else 0)
+			self.time_value = time_value if time_value is not None else 0
+			if type( self.time_value ) is not int or self.time_value < 0:
+				raise ValueError( 'time_value must be a nonnegative integer timestamp.' )
 			self.params = { 'icao24': self.icao24, 'time': self.time_value, }
 			
 			self.payload = self.request( '/tracks/all', params=self.params )
