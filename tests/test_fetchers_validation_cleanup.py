@@ -293,5 +293,95 @@ class USGSValidationTests( unittest.TestCase ):
         self.assertNotIn( 'validate_endpoint', vars( fetchers.USGSScienceBase ) )
 
 
+class EnvironmentalAviationValidationTests( unittest.TestCase ):
+    """Cover canonical selectors in the second four-provider cleanup batch."""
+
+    def test_eonet_endpoints( self ) -> None:
+        """Preserve supported EONET paths and reject noncanonical endpoints."""
+        client = fetchers.EoNet( )
+        response = Mock( )
+        response.json.return_value = { }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            for endpoint in ( 'events', 'categories' ):
+                client.request( endpoint=endpoint )
+                self.assertEqual( request.call_args.kwargs['url'],
+                    client.base_url + '/' + endpoint )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for endpoint in ( '', 'EVENTS', ' events ', '../events' ):
+                with self.assertRaises( Error ):
+                    client.request( endpoint=endpoint )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_endpoint', vars( fetchers.EoNet ) )
+
+    def test_openaq_endpoints( self ) -> None:
+        """Preserve resource paths and reject malformed endpoint selectors."""
+        client = fetchers.OpenAQ( )
+        client.api_key = 'test-key'
+        client.headers['X-API-Key'] = client.api_key
+        response = Mock( )
+        response.json.return_value = { 'meta': { }, 'results': [ ] }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            for endpoint in ( 'countries', 'providers', 'parameters', 'locations',
+                    'parameters/2/latest', 'locations/1/latest' ):
+                client.request( endpoint=endpoint, params={ 'limit': 1 } )
+                self.assertEqual( request.call_args.kwargs['url'],
+                    client.base_url + '/' + endpoint )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for endpoint in ( '', '/locations', ' locations ', '../locations',
+                    'locations/x/latest', 'https://example.com/locations' ):
+                with self.assertRaises( Error ):
+                    client.request( endpoint=endpoint )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_endpoint', vars( fetchers.OpenAQ ) )
+
+    def test_firms_selectors( self ) -> None:
+        """Preserve FIRMS selectors without repairing invalid casing."""
+        client = fetchers.Firms( )
+        client.map_key = 'test-key'
+        with patch.object( client, 'request_csv' ) as request:
+            with patch.object( client, 'csv_to_rows', return_value=[ ] ):
+                client.fetch_area( source='VIIRS_SNPP_NRT' )
+                self.assertIn( '/test-key/VIIRS_SNPP_NRT/world/', client.url )
+                client.fetch_data_availability( sensor='ALL' )
+                self.assertTrue( client.url.endswith( '/test-key/ALL' ) )
+            self.assertEqual( request.call_count, 2 )
+        with patch.object( client, 'request_csv' ) as request:
+            for source in ( '', 'viirs_snpp_nrt', ' VIIRS_SNPP_NRT ' ):
+                with self.assertRaises( Error ):
+                    client.fetch_area( source=source )
+            for sensor in ( '', 'all', ' ALL ' ):
+                with self.assertRaises( Error ):
+                    client.fetch_data_availability( sensor=sensor )
+            request.assert_not_called( )
+        for name in ( 'validate_source', 'validate_sensor' ):
+            self.assertNotIn( name, vars( fetchers.Firms ) )
+
+    def test_opensky_selectors( self ) -> None:
+        """Preserve canonical aviation identifiers and reject malformed selectors."""
+        client = fetchers.OpenSky( )
+        with patch.object( client, 'request', return_value=[ ] ) as request:
+            client.fetch_flights_aircraft( 'abc123', 1, 2 )
+            self.assertEqual( request.call_args.kwargs['params']['icao24'], 'abc123' )
+            client.fetch_arrivals_airport( 'KIAD', 1, 2 )
+            self.assertEqual( request.call_args.kwargs['params']['airport'], 'KIAD' )
+            client.fetch_departures_airport( 'KIAD', 1, 2 )
+            self.assertEqual( request.call_args.kwargs['params']['airport'], 'KIAD' )
+        with patch.object( client, 'request' ) as request:
+            for identifier in ( '', 'ABC123', ' abc123 ', 'xyz123' ):
+                with self.assertRaises( Error ):
+                    client.fetch_flights_aircraft( identifier, 1, 2 )
+            for airport in ( '', 'kiad', ' KIAD ', 'IAD' ):
+                with self.assertRaises( Error ):
+                    client.fetch_arrivals_airport( airport, 1, 2 )
+            request.assert_not_called( )
+        with patch.object( client, 'authenticate' ) as authenticate:
+            for endpoint in ( '', ' /states/all ', '/unknown', '../states/all' ):
+                with self.assertRaises( Error ):
+                    client.request( endpoint=endpoint )
+            authenticate.assert_not_called( )
+        for name in ( 'validate_endpoint', 'validate_icao24', 'validate_airport' ):
+            self.assertNotIn( name, vars( fetchers.OpenSky ) )
+
+
 if __name__ == '__main__':
     unittest.main( )
