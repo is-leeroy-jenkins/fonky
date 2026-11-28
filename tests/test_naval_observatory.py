@@ -2,7 +2,7 @@
 
 Purpose:
     Exercise the entire class using mocked USNO responses, covering date/time,
-    coordinate and timeout constraints, result persistence, dispatcher, schema,
+    mandatory argument guards, timeout constraints, result persistence, dispatcher, schema,
     provider errors, and diagnostic metadata.
 """
 
@@ -33,40 +33,33 @@ class NavalObservatoryTests( unittest.TestCase ):
         """Initialize a new fetcher for each regression test."""
         self.observatory = fetchers.NavalObservatory( )
 
-    def test_validators_preserve_valid_values( self ) -> None:
-        """Verify accepted date, time and decimal-degree coordinates."""
-        self.assertEqual( self.observatory.validate_date( '2026-11-08' ), '2026-11-08' )
-        self.assertEqual( self.observatory.validate_time( '15:03:04.123' ), '15:03:04.123' )
-        self.assertEqual( self.observatory.validate_coordinates( 0.0, -77.0369 ),
-            (0.0, -77.0369) )
-        self.assertEqual( self.observatory.validate_coordinates( -90.0, 180.0 ),
-            (-90.0, 180.0) )
-
-    def test_invalid_dates_fail_before_request( self ) -> None:
-        """Reject absent, malformed, impossible and unsupported celestial-navigation dates."""
-        for date in (None, '', '   ', '2026-02-30', '1799-12-31', '2051-01-01'):
-            with self.subTest( date=date ):
-                with self.assertRaises( Error ):
-                    self.observatory.validate_date( date )
-
-    def test_invalid_times_fail_before_request( self ) -> None:
-        """Reject absent, malformed and out-of-range UT1 values."""
-        for time_value in (None, '', '   ', '24:00', '12:60', '12:30:61', 'now'):
-            with self.subTest( time_value=time_value ):
-                with self.assertRaises( Error ):
-                    self.observatory.validate_time( time_value )
-
-    def test_invalid_coordinates_are_rejected( self ) -> None:
-        """Reject missing, out-of-range and non-finite coordinates."""
-        invalid = [
-            (None, -77.0), (38.0, None), (91.0, 0.0), (-91.0, 0.0),
-            (0.0, 181.0), (0.0, -181.0), (float( 'nan' ), 0.0),
-            (0.0, float( 'nan' )), (float( 'inf' ), 0.0),
+    def test_required_arguments_are_guarded( self ) -> None:
+        """Reject missing mandatory inputs before invoking USNO."""
+        cases = [
+            (None, '15:03', 0.0, -77.0),
+            ('', '15:03', 0.0, -77.0),
+            ('2026-11-08', None, 0.0, -77.0),
+            ('2026-11-08', '', 0.0, -77.0),
+            ('2026-11-08', '15:03', None, -77.0),
+            ('2026-11-08', '15:03', 0.0, None),
         ]
-        for latitude, longitude in invalid:
-            with self.subTest( latitude=latitude, longitude=longitude ):
-                with self.assertRaises( Error ):
-                    self.observatory.validate_coordinates( latitude, longitude )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for date_value, time_value, latitude, longitude in cases:
+                with self.subTest( date=date_value, time=time_value,
+                        latitude=latitude, longitude=longitude ):
+                    with self.assertRaises( Error ):
+                        self.observatory.fetch_celnav( date_value, time_value,
+                            latitude, longitude )
+            request.assert_not_called( )
+
+    def test_provider_arguments_are_preserved( self ) -> None:
+        """Verify supplied date, time and coordinates reach the provider unchanged."""
+        response = Mock( )
+        response.json.return_value = { 'type': 'Feature', 'properties': { 'data': [ ] } }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            self.observatory.fetch_celnav( '2026-11-08', '15:03:04.123', -90.0, 180.0 )
+        self.assertEqual( request.call_args.kwargs[ 'params' ],
+            { 'date': '2026-11-08', 'time': '15:03:04.123', 'coords': '-90.0,180.0' } )
 
     def test_fetch_celnav_builds_expected_request_and_state( self ) -> None:
         """Verify documented USNO request parameters and persisted response state."""
@@ -129,17 +122,18 @@ class NavalObservatoryTests( unittest.TestCase ):
         self.assertIn( 'mode: str', caught.exception.method )
 
     def test_create_schema_and_public_members( self ) -> None:
-        """Verify the tool schema and public validation members remain accessible."""
+        """Verify the tool schema and public retrieval method remain accessible."""
         schema = self.observatory.create_schema(
             function='fetch_celnav', tool='USNO', description='Celestial navigation',
             parameters={ 'date_value': { 'type': 'string' } }, required=[ 'date_value' ] )
         self.assertEqual( schema[ 'name' ], 'fetch_celnav' )
-        self.assertIn( 'validate_coordinates', dir( self.observatory ) )
+        self.assertIn( 'fetch_celnav', dir( self.observatory ) )
+        self.assertNotIn( 'validate_coordinates', dir( self.observatory ) )
 
     def test_diagnostics_report_actual_signatures( self ) -> None:
         """Reject bogus variadic signatures for all relevant public methods."""
         operations = [
-            lambda: self.observatory.validate_coordinates( None, 0.0 ),
+            lambda: self.observatory.fetch_celnav( '2026-11-08', '15:03', None, 0.0 ),
             lambda: self.observatory.fetch_celnav( '', '15:03', 0.0, 0.0 ),
             lambda: self.observatory.fetch( mode='invalid' ),
             lambda: self.observatory.create_schema(
