@@ -131,8 +131,7 @@ def encode_image( path: str ) -> str:
 	"""
 	try:
 		throw_if( 'path', path )
-		if not (isinstance( path, str )):
-			raise ValueError( 'Invalid argument "path".' )
+		if not isinstance( path, str ):			raise ValueError( 'Invalid argument "path".' )
 		data = Path( path ).read_bytes( )
 		return base64.b64encode( data ).decode( 'utf-8' )
 	except Exception as e:
@@ -391,8 +390,7 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'url', url )
-			if not (isinstance( url, str )):
-				raise ValueError( 'Invalid argument "url".' )
+			if not isinstance( url, str ):				raise ValueError( 'Invalid argument "url".' )
 			parsed = urllib.parse.urlsplit( url )
 			if not (parsed.scheme in ( 'http', 'https' ) and parsed.hostname and not any( character.isspace( ) or ord( character ) < 32 or character == '\\' for character in url ) and parsed.username is None and parsed.password is None):
 				raise ValueError( 'Invalid argument "url".' )
@@ -521,8 +519,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not (isinstance( html, str )):
-				raise ValueError( 'Invalid argument "html".' )
+			if not isinstance( html, str ):				raise ValueError( 'Invalid argument "html".' )
 			self.source_html = html
 			self.text = re.sub( r'<script[\s\S]*?</script>', ' ', self.source_html,
 				flags=re.IGNORECASE )
@@ -585,8 +582,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not (isinstance( html, str )):
-				raise ValueError( 'Invalid argument "html".' )
+			if not isinstance( html, str ):				raise ValueError( 'Invalid argument "html".' )
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			if self.soup.title and self.soup.title.string:
@@ -630,8 +626,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not (isinstance( text, str )):
-				raise ValueError( 'Invalid argument "text".' )
+			if not isinstance( text, str ):				raise ValueError( 'Invalid argument "text".' )
 			throw_if( 'limit', limit )
 			if not (type( limit ) is int and limit >= 0):
 				raise ValueError( 'Invalid argument "limit".' )
@@ -668,12 +663,10 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'base_url', base_url )
-			if not (isinstance( base_url, str )):
-				raise ValueError( 'Invalid argument "base_url".' )
+			if not isinstance( base_url, str ):				raise ValueError( 'Invalid argument "base_url".' )
 			self.base_url = base_url
 			throw_if( 'href', href )
-			if not (isinstance( href, str )):
-				raise ValueError( 'Invalid argument "href".' )
+			if not isinstance( href, str ):				raise ValueError( 'Invalid argument "href".' )
 			self.href = href
 			self.source_url = self.base_url
 			self.href = self.href.strip( )
@@ -744,11 +737,9 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'base_url', base_url )
-			if not (isinstance( base_url, str )):
-				raise ValueError( 'Invalid argument "base_url".' )
+			if not isinstance( base_url, str ):				raise ValueError( 'Invalid argument "base_url".' )
 			self.base_url = base_url
-			if not (isinstance( html, str )):
-				raise ValueError( 'Invalid argument "html".' )
+			if not isinstance( html, str ):				raise ValueError( 'Invalid argument "html".' )
 			self.source_url = self.base_url
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
@@ -793,11 +784,9 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'url', url )
-			if not (isinstance( url, str )):
-				raise ValueError( 'Invalid argument "url".' )
+			if not isinstance( url, str ):				raise ValueError( 'Invalid argument "url".' )
 			self.url = url
-			if not (isinstance( html, str )):
-				raise ValueError( 'Invalid argument "html".' )
+			if not isinstance( html, str ):				raise ValueError( 'Invalid argument "html".' )
 			self.source_url = self.url
 			self.source_html = html
 			if not (selected_methods is None or isinstance( selected_methods, list )):
@@ -1276,16 +1265,13 @@ class WebFetcher( Fetcher ):
 		"""
 		try:
 			throw_if( 'function', function )
-			if not (isinstance( function, str )):
-				raise ValueError( 'Invalid argument "function".' )
+			if not isinstance( function, str ):				raise ValueError( 'Invalid argument "function".' )
 			self.function = function
 			throw_if( 'tool', tool )
-			if not (isinstance( tool, str )):
-				raise ValueError( 'Invalid argument "tool".' )
+			if not isinstance( tool, str ):				raise ValueError( 'Invalid argument "tool".' )
 			self.tool = tool
 			throw_if( 'description', description )
-			if not (isinstance( description, str )):
-				raise ValueError( 'Invalid argument "description".' )
+			if not isinstance( description, str ):				raise ValueError( 'Invalid argument "description".' )
 			self.description = description
 			if not (isinstance( parameters, dict ) and all( isinstance( name, str ) and isinstance( schema, ( dict, bool ) ) for name, schema in parameters.items( ) )):
 				raise ValueError( 'Invalid argument "parameters".' )
@@ -1515,20 +1501,16 @@ class WebCrawler( WebFetcher ):
 			'errors': [ ], 'content_bytes': 0, 'truncated_by_max_bytes': False, }
 		try:
 			throw_if( 'url', url )
-			if not (isinstance( url, str )):
-				raise ValueError( 'Invalid argument "url".' )
+			if not isinstance( url, str ):				raise ValueError( 'Invalid argument "url".' )
 			throw_if( 'max_bytes', max_bytes )
 			if not (type( max_bytes ) is int and max_bytes >= 0):
 				raise ValueError( 'Invalid argument "max_bytes".' )
 			throw_if( 'request_timeout', request_timeout )
 			if not (type( request_timeout ) is int and request_timeout > 0):
 				raise ValueError( 'Invalid argument "request_timeout".' )
-			if not (type( include_title ) is bool):
-				raise ValueError( 'Invalid argument "include_title".' )
-			if not (type( include_basic_text ) is bool):
-				raise ValueError( 'Invalid argument "include_basic_text".' )
-			if not (type( include_raw_html ) is bool):
-				raise ValueError( 'Invalid argument "include_raw_html".' )
+			if type( include_title ) is not bool:				raise ValueError( 'Invalid argument "include_title".' )
+			if type( include_basic_text ) is not bool:				raise ValueError( 'Invalid argument "include_basic_text".' )
+			if type( include_raw_html ) is not bool:				raise ValueError( 'Invalid argument "include_raw_html".' )
 			if not (selected_methods is None or isinstance( selected_methods, list )):
 				raise ValueError( 'Invalid argument "selected_methods".' )
 			methods = selected_methods if selected_methods is not None else [ ]
@@ -1605,8 +1587,7 @@ class WebCrawler( WebFetcher ):
 		"""
 		try:
 			throw_if( 'seed_url', seed_url )
-			if not (isinstance( seed_url, str )):
-				raise ValueError( 'Invalid argument "seed_url".' )
+			if not isinstance( seed_url, str ):				raise ValueError( 'Invalid argument "seed_url".' )
 			throw_if( 'max_depth', max_depth )
 			if not (type( max_depth ) is int and max_depth >= 0):
 				raise ValueError( 'Invalid argument "max_depth".' )
@@ -1625,8 +1606,7 @@ class WebCrawler( WebFetcher ):
 			for name, value in ( ( 'recursive', recursive ), ( 'same_domain_only', same_domain_only ),
 				( 'include_title', include_title ), ( 'include_basic_text', include_basic_text ),
 				( 'include_raw_html', include_raw_html ) ):
-				if not (type( value ) is bool):
-					raise ValueError( f'Invalid argument "{name}".' )
+				if type( value ) is not bool:					raise ValueError( f'Invalid argument "{name}".' )
 			if not (selected_methods is None or isinstance( selected_methods, list )):
 				raise ValueError( 'Invalid argument "selected_methods".' )
 			self.seed_url = seed_url
@@ -1794,8 +1774,7 @@ class ArXiv( Fetcher ):
 		"""
 		try:
 			throw_if( 'question', question )
-			if not (isinstance( question, str )):
-				raise ValueError( 'Invalid argument "question".' )
+			if not isinstance( question, str ):				raise ValueError( 'Invalid argument "question".' )
 			self.question = question
 			self.query = self.question.strip( )
 			self.active_max_documents = self.max_documents if max_documents is None else max_documents
@@ -1804,10 +1783,8 @@ class ArXiv( Fetcher ):
 			throw_if( 'max_documents', self.active_max_documents )
 			if not (type( self.active_max_documents ) is int and 1 <= self.active_max_documents <= 300):
 				raise ValueError( 'Invalid argument "max_documents".' )
-			if not (type( self.active_full_documents ) is bool):
-				raise ValueError( 'Invalid argument "full_documents".' )
-			if not (type( self.active_include_metadata ) is bool):
-				raise ValueError( 'Invalid argument "include_metadata".' )
+			if type( self.active_full_documents ) is not bool:				raise ValueError( 'Invalid argument "full_documents".' )
+			if type( self.active_include_metadata ) is not bool:				raise ValueError( 'Invalid argument "include_metadata".' )
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
@@ -2110,21 +2087,18 @@ class Wikipedia( Fetcher ):
 		"""
 		try:
 			throw_if( 'question', question )
-			if not (isinstance( question, str )):
-				raise ValueError( 'Invalid argument "question".' )
+			if not isinstance( question, str ):				raise ValueError( 'Invalid argument "question".' )
 			self.question = question
 			self.query = self.question
 			self.active_language = self.language if language is None else language
 			self.active_max_documents = self.max_documents if max_documents is None else max_documents
 			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
 			throw_if( 'language', self.active_language )
-			if not (isinstance( self.active_language, str )):
-				raise ValueError( 'Invalid argument "language".' )
+			if not isinstance( self.active_language, str ):				raise ValueError( 'Invalid argument "language".' )
 			throw_if( 'max_documents', self.active_max_documents )
 			if not (type( self.active_max_documents ) is int and 1 <= self.active_max_documents <= 300):
 				raise ValueError( 'Invalid argument "max_documents".' )
-			if not (type( self.active_include_metadata ) is bool):
-				raise ValueError( 'Invalid argument "include_metadata".' )
+			if type( self.active_include_metadata ) is not bool:				raise ValueError( 'Invalid argument "include_metadata".' )
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = WikipediaRetriever( lang=self.active_language,
@@ -2263,8 +2237,7 @@ class TheNews( Fetcher ):
 		"""
 		try:
 			throw_if( 'endpoint', endpoint )
-			if not (isinstance( endpoint, str )):
-				raise ValueError( 'Invalid argument "endpoint".' )
+			if not isinstance( endpoint, str ):				raise ValueError( 'Invalid argument "endpoint".' )
 			throw_if( 'time', time )
 			if not (type( time ) is int and time > 0):
 				raise ValueError( 'Invalid argument "time".' )
@@ -2354,8 +2327,7 @@ class TheNews( Fetcher ):
 				throw_if( 'headlines_per_category', headlines_per_category )
 				if not (type( headlines_per_category ) is int and 1 <= headlines_per_category <= 10):
 					raise ValueError( 'Invalid argument "headlines_per_category".' )
-				if not (type( include_similar ) is bool):
-					raise ValueError( 'Invalid argument "include_similar".' )
+				if type( include_similar ) is not bool:					raise ValueError( 'Invalid argument "include_similar".' )
 				self.headlines_per_category = headlines_per_category
 				self.include_similar = include_similar
 				self.params[ 'headlines_per_category' ] = self.headlines_per_category
@@ -25859,8 +25831,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not (isinstance( csv_text, str )):
-				raise ValueError( 'Invalid argument "csv_text".' )
+			if not isinstance( csv_text, str ):				raise ValueError( 'Invalid argument "csv_text".' )
 			self.csv_text = csv_text
 			text = self.csv_text or ''
 			if not text.strip( ):
@@ -26729,8 +26700,7 @@ class OpenSky( Fetcher ):
 
 			token = token_payload.get( 'access_token' )
 			throw_if( 'access_token', token )
-			if not (isinstance( token, str )):
-				raise ValueError( 'Invalid argument "access_token".' )
+			if not isinstance( token, str ):				raise ValueError( 'Invalid argument "access_token".' )
 			self.access_token = token
 			self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
 			return self.access_token
