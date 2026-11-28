@@ -202,7 +202,7 @@ def build_parameter_schema( function: Callable[ ..., Any ] ) -> Dict[ str, Any ]
 	    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
 	"""
 	try:
-		throw_if( 'function', function if callable( function ) else None )
+		throw_if( 'function', function )
 		
 		signature = inspect.signature( function )
 		
@@ -611,8 +611,7 @@ class ToolDef( Function ):
 		    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
 		"""
 		try:
-			throw_if( 'function', function if callable( function ) else None )
-			throw_if( 'strict', True if type( strict ) is bool else None )
+			throw_if( 'function', function )
 			
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
@@ -662,8 +661,7 @@ class ToolDef( Function ):
 		"""
 		try:
 			throw_if( 'target', target )
-			throw_if( 'method', method if isinstance( method, str ) else None )
-			throw_if( 'strict', True if type( strict ) is bool else None )
+			throw_if( 'method', method )
 			
 			handler = getattr( target, method )
 			
@@ -758,7 +756,6 @@ class ToolDef( Function ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'arguments', True if arguments is None or isinstance( arguments, dict ) else None )
 			handler = self.resolve_callable( )
 			payload = { } if arguments is None else arguments
 			result = handler( **payload )
