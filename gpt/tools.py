@@ -2475,21 +2475,22 @@ def load_pubmed( query: str, max_docs: int=5 ) -> Any:
 # ==========================================================================================
 
 @function_tool
-def fetch_web_page( url: str, time: int=10 ) -> Any:
+def fetch_web_page( url: str, time: int=10 ) -> Dict[ str, Any ] | None:
     """Retrieve HTTP web page content and HTML extraction data.
 
     Purpose:
-        Retrieve HTTP web page content and HTML extraction data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+        Retrieve HTTP web page content and metadata as a structured agent tool result.
 
     Args:
         url (str): URL used by the operation.
         time (int): Request timeout in seconds.
 
     Returns:
-        Any: Value produced by the delegated Fonky implementation.
+        Dict[str, Any] | None: Serializable response metadata and body, or None if no result is returned.
     """
     _instance = WebFetcher( )
-    return _instance.fetch( url=url, time=time )
+    result = _instance.fetch( url=url, time=time )
+    return result.to_tool_dict( ) if result is not None else None
 
 
 @function_tool

@@ -335,12 +335,15 @@ class WebFetcher( Fetcher ):
 			self.soup = BeautifulSoup( self.html, 'html.parser' )
 			self.result = Result( self.response )
 			return self.result
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
 			exception.method = "fetch( self, *args, **kwargs ) -> Result | None"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def html_to_text( self, html: str ) -> str:
 		"""HTML to text.
@@ -26443,12 +26446,15 @@ class OpenSky( Fetcher ):
 			self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
 			return self.access_token
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'OpenSky'
 			exception.method = "authenticate( self ) -> str | None"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def request( self, endpoint: str, params: Dict[ str, Any ] | None = None,
 			client_id: str=None, client_secret: str=None ) -> Any:
@@ -26500,12 +26506,15 @@ class OpenSky( Fetcher ):
 			
 			return self.payload
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'OpenSky'
 			exception.method = "request( self, *args, **kwargs ) -> Any"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def normalize_states( self, payload: Dict[ str, Any ] | None ) -> Dict[ str, Any ] | None:
 		"""Normalize states.
