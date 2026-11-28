@@ -25942,7 +25942,7 @@ class OpenSky( Fetcher ):
 		self.token_url = ( 'https://auth.opensky-network.org/auth/realms/opensky-network/'
 				'protocol/openid-connect/token' )
 		self.client_id = cfg.OPENSKY_API_CLIENT_ID
-		self.client_secret = cfg.OPENSKY_API_CREDENTIALS
+		self.client_secret = cfg.OPENSKY_API_CLIENT_SECRET
 		self.access_token = None
 		self.mode = 'states_bbox'
 		self.endpoint = ''
@@ -26394,7 +26394,7 @@ class OpenSky( Fetcher ):
 			if client_secret is not None and client_secret.strip( ):
 				self.client_secret = client_secret.strip( )
 			else:
-				self.client_secret = cfg.OPENSKY_API_CREDENTIALS
+				self.client_secret = cfg.OPENSKY_API_CLIENT_SECRET
 		
 		except Exception as exc:
 			exception = Error( exc )
@@ -26420,20 +26420,27 @@ class OpenSky( Fetcher ):
 		        project error type.
 		"""
 		try:
-			if not self.client_id or not self.client_secret:
+			self.access_token = None
+			self.headers.pop( 'Authorization', None )
+			if not self.client_id and not self.client_secret:
 				return None
-			
+
+			if not self.client_id or not self.client_secret:
+				raise ValueError( 'OpenSky requires both a client ID and a client secret.' )
+
 			self.response = requests.post( url=self.token_url, data={
 					'grant_type': 'client_credentials', 'client_id': self.client_id,
 					'client_secret': self.client_secret, }, headers={ 'Accept': 'application/json',
 					'User-Agent': self.agents, }, timeout=self.timeout )
 			self.response.raise_for_status( )
-			token_payload = self.response.json( ) or { }
-			self.access_token = token_payload.get( 'access_token', None )
-			
-			if self.access_token:
-				self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
-			
+			token_payload = self.response.json( )
+			if not isinstance( token_payload, dict ):
+				raise ValueError( 'OpenSky returned an invalid authentication response.' )
+
+			token = token_payload.get( 'access_token' )
+			throw_if( 'access_token', token if isinstance( token, str ) else None )
+			self.access_token = token
+			self.headers[ 'Authorization' ] = f'Bearer {self.access_token}'
 			return self.access_token
 		
 		except Exception as exc:

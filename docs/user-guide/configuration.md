@@ -44,7 +44,7 @@ reads these values during import with `os.getenv(...)`.
 | `OPENAQ_API_KEY` | `OPENAQ_API_KEY` | OpenAQ |
 | `OPENSKY_API_CLIENT_ID` | `OPENSKY_API_CLIENT_ID` | OpenSky API client ID |
 | `OPENSKY_API_CREDENTIALS` | `OPENSKY_API_CREDENTIALS` | OpenSky API credentials |
-| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_ID` | OpenSky API client secret binding in current config.py |
+| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_SECRET` | OpenSky OAuth client secret; falls back to `OPENSKY_API_CREDENTIALS` |
 | `CENSUS_API_KEY` | `CENSUS_API_KEY` | U.S. Census |
 | `SOCRATA_API_KEY` | `SOCRATA_API_KEY` | Socrata |
 | `HEALTHDATA_API_KEY` | `HEALTHDATA_API_KEY` | HealthData.gov |
@@ -141,6 +141,7 @@ NASA_API_KEY=
 NASA_EARTHDATA_TOKEN=
 SKY_MAP_TOKEN=
 OPENSKY_API_CLIENT_ID=
+OPENSKY_API_CLIENT_SECRET=
 OPENSKY_API_CREDENTIALS=
 ```
 
@@ -210,6 +211,7 @@ O365_CLIENT_ID=
 O365_CLIENT_SECRET=
 OPENAQ_API_KEY=
 OPENSKY_API_CLIENT_ID=
+OPENSKY_API_CLIENT_SECRET=
 OPENSKY_API_CREDENTIALS=
 CENSUS_API_KEY=
 SOCRATA_API_KEY=
@@ -232,12 +234,11 @@ The Python constant name and the environment-variable name are not always identi
 | `THENEWS_API_KEY` | `THENEWSAPI_API_KEY` |
 | `USGS_WATERDATA_API_KEY` | `USGS_API_KEY` |
 | `DATA_GOV_API_KEY` | `DATAGOV_API_KEY` |
-| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_ID` in the current source |
+| `OPENSKY_API_CLIENT_SECRET` | `OPENSKY_API_CLIENT_SECRET` |
 
-!!! warning "OpenSky client-secret binding"
-    The current `config.py` reads `OPENSKY_API_CLIENT_SECRET` from `OPENSKY_API_CLIENT_ID`.
-    This page documents the current source behavior. Correct the binding in `config.py` separately
-    if a dedicated client-secret variable is intended.
+!!! note "OpenSky client-secret compatibility"
+    Configure `OPENSKY_API_CLIENT_ID` and `OPENSKY_API_CLIENT_SECRET` for OAuth authentication.
+    Existing deployments using `OPENSKY_API_CREDENTIALS` as the secret remain supported when the dedicated secret is unset.
 
 ## Secret Handling
 
