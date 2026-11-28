@@ -1407,7 +1407,7 @@ class WebCrawler( WebFetcher ):
 		"""
 		try:
 			if not self.allow_browser:
-				raise ValueError( 'Browser retrieval requires deployment authorization and isolated network egress.' )
+				raise ValueError( 'Browser retrieval requires explicit deployment authorization and isolated network egress.' )
 			self.validate_destination( url )
 			throw_if( 'timeout', timeout )
 			self.url = url
@@ -1532,7 +1532,7 @@ class WebCrawler( WebFetcher ):
 		    same_domain_only: Whether crawl traversal should remain on the seed URL domain.
 		    request_timeout: Request timeout in seconds.
 		    delay_seconds: Delay in seconds inserted between crawl requests.
-		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
 
 		Returns:
 		    Dict[str, Any]: Structured mapping produced by the operation.
@@ -1688,8 +1688,8 @@ class ArXiv( Fetcher ):
 		self.full_documents = full_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, max_documents: int=5, full_documents: bool=False,
-		include_metadata: bool=False ) -> List[ Document ] | None:
+	def fetch( self, question: str, max_documents: int | None=None,
+			full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None:
 		"""Fetch ArXiv research document retrieval.
 
 		Purpose:
@@ -1706,7 +1706,7 @@ class ArXiv( Fetcher ):
 
 		Returns:
 		    List[Document] | None: Normalized provider response, result payload, or document collection
-		        returned by the operation.
+		    returned by the operation.
 
 		Raises:
 		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
@@ -1715,10 +1715,10 @@ class ArXiv( Fetcher ):
 		try:
 			throw_if( 'question', question )
 			self.question = question
-			self.query = self.question.strip( )
-			self.active_max_documents = self.max_documents
-			self.active_full_documents = self.full_documents
-			self.active_include_metadata = self.include_metadata
+			self.query = self.question
+			self.active_max_documents = self.max_documents if max_documents is None else max_documents
+			self.active_full_documents = self.full_documents if full_documents is None else full_documents
+			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
@@ -1727,11 +1727,14 @@ class ArXiv( Fetcher ):
 			
 			self.documents = self.fetcher.invoke( self.query )
 			return self.documents
+		
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'fetchers'
 			exception.cause = 'ArXiv'
-			exception.method = 'fetch( self, **args ) -> List[ Document ] | None'
+			exception.method = 'fetch( self, question: str, max_documents: int | None=None, full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
 			Logger( ).write( exception )
 			raise exception from None
 
@@ -1885,12 +1888,12 @@ class GoogleDrive( Fetcher ):
 		try:
 			throw_if( 'question', question )
 			self.question = question
-			self.query = (self.question or '').strip( )
+			self.query = self.question
 			self.folder_id = folder_id
 			self.num_results = results
-			self.template = template.strip( )
+			self.template = template
 			self.mime_type = mime_type
-			self.mode = mode.strip( )
+			self.mode = mode
 			self.credentials_path = cfg.GOOGLE_ACCOUNT_FILE
 			self.token_path = cfg.GOOGLE_DRIVE_TOKEN_PATH
 			if self.num_results < 1 or self.num_results > 100:
@@ -1992,8 +1995,8 @@ class Wikipedia( Fetcher ):
 		self.max_documents = max_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, language: str='en', max_documents: int=45,
-			include_metadata: bool=False ) -> List[ Document ] | None:
+	def fetch( self, question: str, language: str | None=None, max_documents: int | None=None,
+			include_metadata: bool | None=None ) -> List[ Document ] | None:
 		"""Fetch Wikipedia document retrieval.
 
 		Purpose:
@@ -2020,14 +2023,13 @@ class Wikipedia( Fetcher ):
 			throw_if( 'question', question )
 			self.question = question
 			self.query = self.question
-			self.active_language = language
-			self.active_max_documents = max_documents
-			self.active_include_metadata = include_metadata
+			self.active_language = self.language if language is None else language
+			self.active_max_documents = self.max_documents if max_documents is None else max_documents
+			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = WikipediaRetriever( lang=self.active_language,
-				top_k_results=self.active_max_documents,
-				load_all_available_meta=self.active_include_metadata )
+				top_k_results=self.active_max_documents, load_all_available_meta=self.active_include_metadata )
 			self.documents = self.fetcher.invoke( input=self.query )
 			return self.documents
 		except Error:
@@ -2036,7 +2038,7 @@ class Wikipedia( Fetcher ):
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'Wikipedia'
-			exception.method = 'fetch( self, **args ) -> List[ Document ] | None'
+			exception.method = 'fetch( self, question: str, language: str | None=None, max_documents: int | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
 			Logger( ).write( exception )
 			raise exception from None
 
@@ -2459,7 +2461,6 @@ class GoogleSearch( Fetcher ):
 			throw_if( 'keywords', keywords )
 			self.keywords = keywords
 			self.timeout = time
-			self.keywords = self.keywords.strip( )
 			self.results = results
 			self.start = start
 			if self.results < 1:
@@ -2474,21 +2475,21 @@ class GoogleSearch( Fetcher ):
 			if self.start > 91:
 				raise ValueError( 'start cannot exceed 91 when requesting up to 10 results.' )
 			
-			self.exact_terms = (exact_terms or '').strip( )
-			self.exclude_terms = (exclude_terms or '').strip( )
-			self.file_type = (file_type or '').strip( )
-			self.date_restrict = (date_restrict or '').strip( )
-			self.gl = (gl or '').strip( )
-			self.lr = (lr or '').strip( )
-			self.safe = (safe or 'off').strip( )
-			self.search_type = (search_type or '').strip( )
-			self.site_search = (site_search or '').strip( )
-			self.site_search_filter = (site_search_filter or '').strip( )
-			self.sort = (sort or '').strip( )
-			self.img_size = (img_size or '').strip( )
-			self.img_type = (img_type or '').strip( )
-			self.img_color_type = (img_color_type or '').strip( )
-			self.img_dominant_color = (img_dominant_color or '').strip( )
+			self.exact_terms = exact_terms
+			self.exclude_terms = exclude_terms
+			self.file_type = file_type
+			self.date_restrict = date_restrict
+			self.gl = gl
+			self.lr = lr
+			self.safe = safe
+			self.search_type = search_type
+			self.site_search = site_search
+			self.site_search_filter = site_search_filter
+			self.sort = sort
+			self.img_size = img_size
+			self.img_type = img_type
+			self.img_color_type = img_color_type
+			self.img_dominant_color = img_dominant_color
 			self.params = { 'q': self.keywords, 'key': self.api_key, 'cx': self.cse_id,
 				'num': self.results, 'start': self.start, 'safe': self.safe }
 			
@@ -2733,8 +2734,6 @@ class GoogleMaps( Fetcher ):
 			self.lat = lat
 			throw_if( 'long', long )
 			self.long = long
-			throw_if( 'latitude', self.lat )
-			throw_if( 'longitude', self.long )
 			self.mode = 'geocode_coordinates'
 			self.latitude = self.lat
 			self.longitude = self.long
@@ -2832,9 +2831,7 @@ class GoogleMaps( Fetcher ):
 			self.origin = origin
 			throw_if( 'destination', destination )
 			self.destination = destination
-			self.mode = mode.strip( ).lower( )
-			self.origin = self.origin.strip( )
-			self.destination = self.destination.strip( )
+			self.mode = mode
 			self.url = 'https://maps.googleapis.com/maps/api/directions/json'
 			self.params = { 'origin': self.origin, 'destination': self.destination,
 				'mode': self.mode, 'key': self.api_key }
@@ -3026,7 +3023,6 @@ class GoogleWeather( Fetcher ):
 		try:
 			throw_if( 'address', address )
 			self.address = address
-			self.address = self.address.strip( )
 			lat, lng = self.gmaps.geocode_location( address=self.address )
 			self.latitude = float( lat )
 			self.longitude = float( lng )
@@ -3168,8 +3164,8 @@ class GoogleWeather( Fetcher ):
 			throw_if( 'address', address )
 			self.address = address
 			self.mode = 'current'
-			self.units_system = units_system.strip( )
-			self.language_code = language_code.strip( )
+			self.units_system = units_system
+			self.language_code = language_code
 			self.timeout = time
 			self.latitude, self.longitude = self.resolve_coordinates( self.address )
 			self.params = { 'location.latitude': self.latitude,
@@ -3216,8 +3212,8 @@ class GoogleWeather( Fetcher ):
 			self.address = address
 			self.mode = 'hourly_forecast'
 			self.hours = hours
-			self.units_system = units_system.strip( )
-			self.language_code = language_code.strip( )
+			self.units_system = units_system
+			self.language_code = language_code
 			self.timeout = time
 			if self.hours < 1 or self.hours > 240:
 				raise ValueError( 'hours must be between 1 and 240.' )
@@ -3267,8 +3263,8 @@ class GoogleWeather( Fetcher ):
 			self.address = address
 			self.mode = 'daily_forecast'
 			self.days = days
-			self.units_system = units_system.strip( )
-			self.language_code = language_code.strip( )
+			self.units_system = units_system
+			self.language_code = language_code
 			self.timeout = time
 			if self.days < 1 or self.days > 10:
 				raise ValueError( 'days must be between 1 and 10.' )
@@ -3318,8 +3314,8 @@ class GoogleWeather( Fetcher ):
 			self.address = address
 			self.mode = 'hourly_history'
 			self.hours = hours
-			self.units_system = units_system.strip( )
-			self.language_code = language_code.strip( )
+			self.units_system = units_system
+			self.language_code = language_code
 			self.timeout = time
 			if self.hours < 1 or self.hours > 24:
 				raise ValueError( 'hours must be between 1 and 24 for hourly history.' )
@@ -3365,7 +3361,7 @@ class GoogleWeather( Fetcher ):
 			throw_if( 'address', address )
 			self.address = address
 			self.mode = 'alerts'
-			self.language_code = language_code.strip( )
+			self.language_code = language_code
 			self.timeout = time
 			self.latitude, self.longitude = self.resolve_coordinates( self.address )
 			self.params = { 'location.latitude': self.latitude,
@@ -3447,119 +3443,8 @@ class NavalObservatory( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'base_url', 'url', 'params', 'date_value', 'time_value', 'latitude', 'longitude',
-		         'location_label', 'validate_date', 'validate_time', 'validate_coordinates',
+		         'location_label', 
 		         'fetch_celnav', 'fetch', 'create_schema' ]
-	
-	def validate_date( self, date_value: str ) -> str:
-		"""Validate date.
-
-		Purpose:
-		    Validates and normalizes date before it is used in U.S. Naval Observatory celestial-navigation
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    date_value: Calendar date used by the selected provider operation.
-
-		Returns:
-		    str: Validated date value.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'date_value', date_value )
-			self.date_value = date_value
-			value = self.date_value.strip( )
-			calendar_date = dt.datetime.strptime( value, '%Y-%m-%d' )
-			if calendar_date.year < 1800 or calendar_date.year > 2050:
-				raise ValueError( 'Celestial navigation dates must be between 1800 and 2050.' )
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'NavalObservatory'
-			exception.method = "validate_date( self, date_value: str ) -> str"
-			raise exception
-	
-	def validate_time( self, time_value: str ) -> str:
-		"""Validate time.
-
-		Purpose:
-		    Validates and normalizes time before it is used in U.S. Naval Observatory celestial-navigation
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    time_value: Clock time or timestamp used by the selected provider operation.
-
-		Returns:
-		    str: Validated time value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'time_value', time_value )
-			self.time_value = time_value
-			value = self.time_value.strip( )
-			pattern = (r'^(?:[01]\d|2[0-3]):[0-5]\d'
-			           r'(?:'
-			           r':[0-5]\d(?:\.\d{1,6})?'
-			           r')?$')
-			
-			if not re.fullmatch( pattern, value ):
-				raise ValueError( "Invalid time format. Use HH:MM, HH:MM:SS, or HH:MM:SS.S" )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'NavalObservatory'
-			exception.method = "validate_time( self, time_value: str ) -> str"
-			raise exception
-	
-	def validate_coordinates( self, latitude: float, longitude: float ) -> tuple[ float, float ]:
-		"""Validate coordinates.
-
-		Purpose:
-		    Validates and normalizes coordinates before it is used in U.S. Naval Observatory celestial-
-		    navigation data. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    latitude: Latitude in decimal degrees.
-		    longitude: Longitude in decimal degrees.
-
-		Returns:
-		    tuple[float, float]: Validated coordinates value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'latitude', latitude )
-			self.latitude = latitude
-			throw_if( 'longitude', longitude )
-			self.longitude = longitude
-			lat = self.latitude
-			lon = self.longitude
-			if not (-90.0 <= lat <= 90.0):
-				raise ValueError( 'Latitude must be between -90 and 90 and finite.' )
-			if not (-180.0 <= lon <= 180.0):
-				raise ValueError( 'Longitude must be between -180 and 180 and finite.' )
-			return lat, lon
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'NavalObservatory'
-			exception.method = "validate_coordinates( self, latitude: float, longitude: float ) -> tuple[ float, float ]"
-			raise exception
 	
 	def fetch_celnav( self, date_value: str, time_value: str, latitude: float,
 			longitude: float, location_label: str='', time: int=20 ) -> Dict[ str, Any ] | None:
@@ -3600,11 +3485,7 @@ class NavalObservatory( Fetcher ):
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
 
-			self.date_value = self.validate_date( self.date_value )
-			self.time_value = self.validate_time( self.time_value )
-			self.latitude, self.longitude = self.validate_coordinates( latitude=self.latitude,
-				longitude=self.longitude )
-			self.location_label = (location_label or '').strip( )
+			self.location_label = location_label
 			self.url = f'{self.base_url}/celnav'
 			self.params = { 'date': self.date_value, 'time': self.time_value,
 			                'coords': f'{self.latitude},{self.longitude}' }
@@ -3889,10 +3770,8 @@ class SatelliteCenter( Fetcher ):
 			self.start_time = start_time
 			throw_if( 'end_time', end_time )
 			self.end_time = end_time
-			self.observatory_ids = self.observatories.strip( )
-			self.start_time = self.start_time.strip( )
-			self.end_time = self.end_time.strip( )
-			self.coordinate_systems = coordinate_systems.strip( ).lower( )
+			self.observatory_ids = self.observatories
+			self.coordinate_systems = coordinate_systems
 			self.resolution_factor = resolution_factor
 			self.timeout = time
 			if self.timeout < 1:
@@ -4135,13 +4014,13 @@ class EarthObservatory( Fetcher ):
 		"""
 		try:
 			self.mode = 'events'
-			self.status = status.strip( ).lower( )
-			self.category = (category or '').strip( )
-			self.source = (source or '').strip( )
+			self.status = status
+			self.category = category
+			self.source = source
 			self.limit = limit
 			self.days = days
-			self.start_date = (start_date or '').strip( )
-			self.end_date = (end_date or '').strip( )
+			self.start_date = start_date
+			self.end_date = end_date
 			if self.status not in ('open', 'closed', 'all'):
 				raise ValueError( 'status must be open, closed, or all.' )
 			if self.limit < 1 or self.days < 1:
@@ -4278,7 +4157,7 @@ class EarthObservatory( Fetcher ):
 		"""
 		try:
 			self.mode = 'layers'
-			self.category = (category or '').strip( )
+			self.category = category
 			if self.category and not re.fullmatch( r'[A-Za-z0-9_-]+', self.category ):
 				raise ValueError( 'category must be a valid EONET category identifier.' )
 			self.url = f'{self.base_url}/layers'
@@ -4630,9 +4509,7 @@ class GlobalImagery( Fetcher ):
 			self.bbox = bbox
 			self.projection, self.quality, self.version = self.validate_wms_options(
 				projection=projection, quality=quality, version=version )
-			self.layer = self.layer.strip( )
-			self.image_date = self.image_date.strip( )
-			self.image_format = image_format.strip( ).lower( )
+			self.image_format = image_format
 			self.width = width
 			self.height = height
 			if len( self.bbox ) != 4:
@@ -5110,11 +4987,9 @@ class NearbyObjects( Fetcher ):
 			self.end_date = end_date
 			self.limit = limit
 			self.mode = 'close_approaches'
-			self.start_date = self.start_date.strip( )
-			self.end_date = self.end_date.strip( )
-			self.dist_max = (dist_max or '10LD').strip( )
-			self.body = (body or 'Earth').strip( )
-			self.sort = (sort or 'date').strip( )
+			self.dist_max = dist_max
+			self.body = body
+			self.sort = sort
 			self.start = dt.datetime.strptime( self.start_date, '%Y-%m-%d' ).date( )
 			self.end = dt.datetime.strptime( self.end_date, '%Y-%m-%d' ).date( )
 			if self.start > self.end:
@@ -5175,8 +5050,7 @@ class NearbyObjects( Fetcher ):
 			throw_if( 'query', query )
 			self.query = query
 			self.mode = 'object_lookup'
-			self.query = self.query.strip( )
-			self.query_type = query_type.strip( ).lower( )
+			self.query_type = query_type
 			if self.query_type not in ('sstr', 'spk', 'des'):
 				raise ValueError( 'query_type must be sstr, spk, or des.' )
 			self.include_physical = include_physical
@@ -5282,7 +5156,7 @@ class NearbyObjects( Fetcher ):
 			self.designation = designation
 			self.validate_nhats_options( dv=dv, dur=dur, stay=stay, launch=launch )
 			self.mode = 'nhats_object'
-			self.query = self.designation.strip( )
+			self.query = self.designation
 			self.url = f'{self.base_url}/nhats.api'
 			self.params = { 'des': self.query, 'dv': self.dv, 'dur': self.dur,
 				'stay': self.stay, 'launch': self.launch }
@@ -5323,7 +5197,7 @@ class NearbyObjects( Fetcher ):
 			self.limit = limit
 			if self.limit < 1:
 				raise ValueError( 'limit must be positive.' )
-			self.start_date = (date_min or '').strip( )
+			self.start_date = date_min
 			if self.start_date:
 				dt.datetime.strptime( self.start_date, '%Y-%m-%d' )
 			self.mode = 'fireballs'
@@ -5533,46 +5407,11 @@ class OpenScience( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'base_url', 'url', 'params', 'query_text', 'format_value', 'size', 'endpoint',
-			'validate_format', 'coerce_response', 'request', 'fetch_dataset',
+			'coerce_response', 'request', 'fetch_dataset',
 			'fetch_metadata', 'fetch_assays', 'fetch_data', 'fetch',
 			'create_schema' ]
 	
-	def validate_format( self, format_value: str ) -> str:
-		"""Validate format.
 
-		Purpose:
-		    Validates and normalizes format before it is used in NASA Open Science Data Repository
-		    resources. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    format_value: Provider output format.
-
-		Returns:
-		    str: Validated format value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'format_value', format_value )
-			self.format_value = format_value
-			value = self.format_value.strip( ).lower( )
-			
-			allowed = { 'json', 'csv', 'tsv', 'browser' }
-			if value not in allowed:
-				raise ValueError( "Unsupported format. Use one of: json, csv, tsv, browser." )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenScience'
-			exception.method = "validate_format( self, format_value: str ) -> str"
-			raise exception
-	
 	def coerce_response( self, response: requests.Response ) -> Dict[ str, Any ] | str:
 		"""Coerce response.
 
@@ -5668,7 +5507,6 @@ class OpenScience( Fetcher ):
 		try:
 			throw_if( 'accession', accession )
 			self.accession = accession
-			self.accession = self.accession.strip( )
 			if not re.fullmatch( r'[A-Za-z0-9_-]+', self.accession ):
 				raise ValueError( 'Invalid OSDR dataset accession.' )
 			self.endpoint = f'/v2/dataset/{self.accession}/'
@@ -5710,8 +5548,11 @@ class OpenScience( Fetcher ):
 		try:
 			throw_if( 'query', query )
 			self.query = query
-			self.query_text = self.query.strip( )
-			self.format_value = self.validate_format( format_value )
+			self.query_text = self.query
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/metadata/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
@@ -5754,8 +5595,11 @@ class OpenScience( Fetcher ):
 		try:
 			throw_if( 'query', query )
 			self.query = query
-			self.query_text = self.query.strip( )
-			self.format_value = self.validate_format( format_value )
+			self.query_text = self.query
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/assays/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
@@ -5798,8 +5642,11 @@ class OpenScience( Fetcher ):
 		try:
 			throw_if( 'query', query )
 			self.query = query
-			self.query_text = self.query.strip( )
-			self.format_value = self.validate_format( format_value )
+			self.query_text = self.query
+			throw_if( 'format_value', format_value )
+			self.format_value = format_value
+			if self.format_value not in { 'json', 'csv', 'tsv', 'browser' }:
+				raise ValueError( 'Unsupported format. Use one of: json, csv, tsv, browser.' )
 			self.endpoint = '/v2/query/data/'
 			self.url = f'{self.base_url}{self.endpoint}'
 			self.params = dict( urllib.parse.parse_qsl( self.query_text,
@@ -6045,7 +5892,6 @@ class SpaceWeather( Fetcher ):
 			self.timeout = time
 			if self.timeout < 1:
 				raise ValueError( 'time must be a positive integer.' )
-			self.endpoint = self.endpoint.strip( )
 			supported = { 'CME', 'CMEAnalysis', 'GST', 'IPS', 'FLR', 'SEP',
 				'MPC', 'RBE', 'HSS', 'WSAEnlilSimulations', 'notifications' }
 			if self.endpoint not in supported:
@@ -6066,9 +5912,9 @@ class SpaceWeather( Fetcher ):
 			if self.start_date:
 				self.params[ 'startDate' ] = self.start_date
 				self.params[ 'endDate' ] = self.end_date
-			self.location = (location or '').strip( )
-			self.catalog = (catalog or '').strip( )
-			self.notification_type = (notification_type or '').strip( )
+			self.location = location
+			self.catalog = catalog
+			self.notification_type = notification_type
 			if self.endpoint == 'IPS':
 				if self.location:
 					self.params[ 'location' ] = self.location
@@ -6085,7 +5931,7 @@ class SpaceWeather( Fetcher ):
 				self.params[ 'halfAngle' ] = self.half_angle
 				if self.catalog:
 					self.params[ 'catalog' ] = self.catalog
-				self.keyword = (keyword or '').strip( )
+				self.keyword = keyword
 				if self.keyword:
 					self.params[ 'keyword' ] = self.keyword
 			if self.endpoint == 'notifications' and self.notification_type:
@@ -6521,8 +6367,7 @@ class AstroCatalog( Fetcher ):
 		try:
 			throw_if( 'name', name )
 			self.name = name
-			self.name = self.name.strip( )
-			self.format = (data_format or 'json').strip( ).lower( )
+			self.format = data_format
 			if self.format not in ('json', 'csv', 'tsv'):
 				raise ValueError( 'Unsupported AstroCatalog output format.' )
 			route_parts = [ urllib.parse.quote( self.name, safe='' ) ]
@@ -6575,10 +6420,10 @@ class AstroCatalog( Fetcher ):
 			self.ra = ra
 			throw_if( 'dec', dec )
 			self.dec = dec
-			self.right_ascension = self.ra.strip( )
-			self.declination = self.dec.strip( )
+			self.right_ascension = self.ra
+			self.declination = self.dec
 			self.radius = radius
-			self.format = (data_format or 'json').strip( ).lower( )
+			self.format = data_format
 			if self.radius < 1:
 				raise ValueError( 'radius must be positive.' )
 			if self.format not in ('json', 'csv', 'tsv'):
@@ -6638,9 +6483,15 @@ class AstroCatalog( Fetcher ):
 		"""
 		try:
 			active_mode = (mode or 'object_query').strip( ).lower( )
+			
 			if active_mode == 'object_query':
-				return self.fetch_object( name=query, quantity=quantity, attributes=attributes,
-					arguments=arguments, data_format=data_format, time=time )
+				return self.fetch_object(
+					name=query,
+					quantity=quantity,
+					attributes=attributes,
+					arguments=arguments,
+					data_format=data_format,
+					time=time )
 			
 			if active_mode == 'cone_search':
 				return self.cone_search(
@@ -6796,7 +6647,6 @@ class AstroQuery( Fetcher ):
 		try:
 			throw_if( 'name', name )
 			self.name = name
-			self.name = self.name.strip( )
 			self.row_limit = row_limit
 			if self.row_limit < 1:
 				raise ValueError( 'row_limit must be a positive integer.' )
@@ -6836,7 +6686,6 @@ class AstroQuery( Fetcher ):
 		try:
 			throw_if( 'name', name )
 			self.name = name
-			self.name = self.name.strip( )
 			self.row_limit = row_limit
 			if self.row_limit < 1:
 				raise ValueError( 'row_limit must be a positive integer.' )
@@ -6882,8 +6731,8 @@ class AstroQuery( Fetcher ):
 			throw_if( 'dec', dec )
 			self.dec = dec
 			
-			self.right_ascension = self.ra.strip( )
-			self.declination = self.dec.strip( )
+			self.right_ascension = self.ra
+			self.declination = self.dec
 			self.radius = radius
 			if not (0.0 < self.radius <= 180.0):
 				raise ValueError( 'radius must be greater than zero and at most 180 degrees.' )
@@ -6891,7 +6740,7 @@ class AstroQuery( Fetcher ):
 			if self.row_limit < 1:
 				raise ValueError( 'row_limit must be a positive integer.' )
 			unit_map = { 'deg': u.deg, 'arcmin': u.arcmin, 'arcsec': u.arcsec, }
-			self.radius_unit = radius_unit.strip( ).lower( )
+			self.radius_unit = radius_unit
 			if self.radius_unit not in unit_map:
 				raise ValueError( 'radius_unit must be deg, arcmin, or arcsec.' )
 			active_unit = unit_map[ self.radius_unit ]
@@ -7147,7 +6996,7 @@ class StarMap( Fetcher ):
 		try:
 			throw_if( 'name', name )
 			self.name = name
-			self.object = self.name.strip( )
+			self.object = self.name
 			throw_if( 'zoom', zoom )
 			self.zoom = zoom
 			self.box_color = box_color or 'yellow'
@@ -7278,7 +7127,7 @@ class StarMap( Fetcher ):
 			self.declination = dec
 			throw_if( 'zoom', zoom )
 			self.zoom = zoom
-			self.image_source = (image_source or 'DSS2').strip( )
+			self.image_source = image_source
 			self.show_grid = show_grid
 			self.show_lines = show_lines
 			self.show_boundaries = show_boundaries
@@ -7458,121 +7307,9 @@ class GovData( Fetcher ):
 		"""
 		return [ 'api_key', 'base_url', 'url', 'params', 'payload', 'result', 'mode', 'query',
 			'page_size', 'offset_mark', 'sort_field', 'sort_order', 'package_id', 'collection',
-			'start_date', 'response', 'headers', 'agents', 'validate_page_size',
-			'validate_sort_field', 'validate_sort_order', 'fetch_search', 'fetch_package_summary',
+			'start_date', 'response', 'headers', 'agents',
+			'fetch_search', 'fetch_package_summary',
 			'fetch_collection', 'fetch', 'create_schema' ]
-	
-	def validate_page_size( self, page_size: int ) -> int:
-		"""Validate page size.
-
-		Purpose:
-		    Validates and normalizes page size before it is used in Data.gov package and collection
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    page_size: Maximum number of records requested per page.
-
-		Returns:
-		    int: Validated page size value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'page_size', page_size )
-			self.page_size = page_size
-			
-			value = self.page_size
-			if value < 1 or value > 1000:
-				raise ValueError( 'page_size must be between 1 and 1000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'GovData'
-			exception.method = "validate_page_size( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_sort_field( self, sort_field: str ) -> str:
-		"""Validate sort field.
-
-		Purpose:
-		    Validates and normalizes sort field before it is used in Data.gov package and collection
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    sort_field: Provider field used to order search results.
-
-		Returns:
-		    str: Validated sort field value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'sort_field', sort_field )
-			self.sort_field = sort_field
-			value = (self.sort_field or 'score').strip( )
-			allowed = { 'score', 'lastModified' }
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported sort field. Use 'score' or 'lastModified'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'GovData'
-			exception.method = "validate_sort_field( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_sort_order( self, sort_order: str ) -> str:
-		"""Validate sort order.
-
-		Purpose:
-		    Validates and normalizes sort order before it is used in Data.gov package and collection
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    sort_order: Sort direction applied to the provider search.
-
-		Returns:
-		    str: Validated sort order value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'sort_order', sort_order )
-			self.sort_order = sort_order
-			value = (self.sort_order or 'DESC').strip( ).upper( )
-			allowed = { 'ASC', 'DESC' }
-			
-			if value not in allowed:
-				raise ValueError( "Unsupported sort order. Use 'ASC' or 'DESC'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'GovData'
-			exception.method = "validate_sort_order( self, *args, **kwargs ) -> str"
-			raise exception
 	
 	def fetch_search( self, query: str, page_size: int=10, offset_mark: str='*',
 			sort_field: str='score', sort_order: str='DESC', time: int=20 ) -> Dict[
@@ -7606,11 +7343,10 @@ class GovData( Fetcher ):
 			self.query = query
 			
 			self.mode = 'search'
-			self.query = self.query.strip( )
-			self.page_size = self.validate_page_size( page_size )
-			self.offset_mark = (offset_mark or '*').strip( )
-			self.sort_field = self.validate_sort_field( sort_field )
-			self.sort_order = self.validate_sort_order( sort_order )
+			self.page_size = page_size
+			self.offset_mark = offset_mark
+			self.sort_field = sort_field
+			self.sort_order = sort_order
 			self.timeout = time
 			self.url = f'{self.base_url}/search'
 			self.params = { 'api_key': self.api_key }
@@ -7659,7 +7395,6 @@ class GovData( Fetcher ):
 			self.package_id = package_id
 			
 			self.mode = 'package_summary'
-			self.package_id = self.package_id.strip( )
 			self.timeout = time
 			self.url = f'{self.base_url}/packages/{self.package_id}/summary'
 			self.params = { 'api_key': self.api_key }
@@ -7722,10 +7457,8 @@ class GovData( Fetcher ):
 			self.start_date = start_date
 			
 			self.mode = 'collection'
-			self.collection = self.collection.strip( )
-			self.start_date = self.start_date.strip( )
-			self.page_size = self.validate_page_size( page_size )
-			self.offset_mark = (offset_mark or '*').strip( )
+			self.page_size = page_size
+			self.offset_mark = offset_mark
 			self.timeout = time
 			self.url = f'{self.base_url}/collections/{self.collection}/{self.start_date}'
 			self.params = {
@@ -7796,7 +7529,7 @@ class GovData( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = (mode or 'search').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'search':
 				return self.fetch_search(
@@ -8069,7 +7802,7 @@ class StarChart( Fetcher ):
 		try:
 			throw_if( 'name', name )
 			self.name = name
-			self.query = self.name.strip( )
+			self.query = self.name
 			self.url = self.search_url
 			self.params = { 'star': self.query }
 			
@@ -8158,11 +7891,11 @@ class StarChart( Fetcher ):
 			throw_if( 'name', name )
 			self.name = name
 			self.mode = 'object_chart'
-			self.query = self.name.strip( )
+			self.query = self.name
 			self.zoom = zoom
-			self.box_color = (box_color or 'yellow').strip( )
+			self.box_color = box_color
 			self.show_box = show_box
-			self.image_source = (image_source or '').strip( )
+			self.image_source = image_source
 			
 			self.url = self.link_url
 			self.params = {
@@ -8236,12 +7969,12 @@ class StarChart( Fetcher ):
 			self.ra = ra
 			self.dec = dec
 			self.zoom = zoom
-			self.box_color = (box_color or 'yellow').strip( )
+			self.box_color = box_color
 			self.show_box = show_box
 			self.show_grid = show_grid
 			self.show_lines = show_lines
 			self.show_boundaries = show_boundaries
-			self.image_source = (image_source or '').strip( )
+			self.image_source = image_source
 			
 			self.url = self.link_url
 			self.params = {
@@ -8314,7 +8047,7 @@ class StarChart( Fetcher ):
 			self.ra = ra
 			self.dec = dec
 			self.zoom = zoom
-			self.image_source = (image_source or 'DSS2').strip( )
+			self.image_source = image_source
 			self.show_grid = show_grid
 			self.show_lines = show_lines
 			self.show_boundaries = show_boundaries
@@ -8644,11 +8377,6 @@ class Congress( Fetcher ):
 				'response',
 				'headers',
 				'agents',
-				'validate_limit',
-				'validate_offset',
-				'normalize_bill_type',
-				'normalize_law_type',
-				'normalize_report_type',
 				'build_params',
 				'request',
 				'fetch_congresses',
@@ -8662,211 +8390,9 @@ class Congress( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
 
-		Purpose:
-		    Validates and normalizes limit before it is used in Congress.gov legislative data retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    limit: Maximum number of records or items to return.
 
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 250:
-				raise ValueError( 'limit must be between 1 and 250.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in Congress.gov legislative data retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0:
-				raise ValueError( 'offset must be greater than or equal to 0.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def normalize_bill_type( self, bill_type: str ) -> str:
-		"""Normalize bill type.
-
-		Purpose:
-		    Converts bill type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    bill_type: Provider type selector for bill.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bill_type', bill_type )
-			self.bill_type = bill_type
-			value = (self.bill_type or '').strip( ).lower( )
-			throw_if( 'bill_type', value )
-			
-			allowed = {
-					'hr',
-					's',
-					'hjres',
-					'sjres',
-					'hconres',
-					'sconres',
-					'hres',
-					'sres'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported bill_type. Use 'hr', 's', 'hjres', 'sjres', "
-					"'hconres', 'sconres', 'hres', or 'sres'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_bill_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_law_type( self, law_type: str ) -> str:
-		"""Normalize law type.
-
-		Purpose:
-		    Converts law type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    law_type: Provider type selector for law.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'law_type', law_type )
-			self.law_type = law_type
-			value = (self.law_type or '').strip( ).lower( )
-			throw_if( 'law_type', value )
-			
-			allowed = { 'pub', 'priv' }
-			
-			if value not in allowed:
-				raise ValueError( "Unsupported law_type. Use 'pub' or 'priv'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_law_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_report_type( self, report_type: str ) -> str:
-		"""Normalize report type.
-
-		Purpose:
-		    Converts report type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    report_type: Provider type selector for report.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'report_type', report_type )
-			self.report_type = report_type
-			value = (self.report_type or '').strip( ).lower( )
-			throw_if( 'report_type', value )
-			
-			allowed = { 'hrpt', 'srpt', 'erpt' }
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported report_type. Use 'hrpt', 'srpt', or 'erpt'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_report_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def build_params( self, limit: int=20, offset: int=0,
 			sort: str='updateDate+desc' ) -> Dict[ str, Any ]:
 		"""Build params.
@@ -8889,9 +8415,9 @@ class Congress( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.limit = self.validate_limit( limit )
-			self.offset = self.validate_offset( offset )
-			self.sort = (sort or 'updateDate+desc').strip( )
+			self.limit = limit
+			self.offset = offset
+			self.sort = sort
 			
 			return {
 					'api_key': self.api_key,
@@ -8941,8 +8467,6 @@ class Congress( Fetcher ):
 			self.url = url
 			throw_if( 'params', params )
 			
-			self.mode = self.mode.strip( )
-			self.url = self.url.strip( )
 			self.timeout = time
 			self.params = params
 			
@@ -9053,12 +8577,13 @@ class Congress( Fetcher ):
 			throw_if( 'congress', congress )
 			
 			self.congress_number = congress
-			self.bill_type = (bill_type or '').strip( ).lower( )
-			self.from_date_time = (from_date_time or '').strip( )
-			self.to_date_time = (to_date_time or '').strip( )
+			self.bill_type = bill_type
+			self.from_date_time = from_date_time
+			self.to_date_time = to_date_time
 			
 			if self.bill_type:
-				self.bill_type = self.normalize_bill_type( self.bill_type )
+				if self.bill_type not in { 'hr', 's', 'hjres', 'sjres', 'hconres', 'sconres', 'hres', 'sres' }:
+					raise ValueError( 'Unsupported bill_type.' )
 				self.url = f'{self.base_url}/bill/{self.congress_number}/{self.bill_type}'
 			else:
 				self.url = f'{self.base_url}/bill/{self.congress_number}'
@@ -9122,7 +8647,8 @@ class Congress( Fetcher ):
 			throw_if( 'bill_number', bill_number )
 			
 			self.congress_number = congress
-			self.bill_type = self.normalize_bill_type( self.bill_type )
+			if self.bill_type not in { 'hr', 's', 'hjres', 'sjres', 'hconres', 'sconres', 'hres', 'sres' }:
+				raise ValueError( 'Unsupported bill_type.' )
 			self.bill_number = bill_number
 			self.url = (
 					f'{self.base_url}/bill/{self.congress_number}/'
@@ -9179,10 +8705,11 @@ class Congress( Fetcher ):
 			throw_if( 'congress', congress )
 			
 			self.congress_number = congress
-			self.law_type = (law_type or '').strip( ).lower( )
+			self.law_type = law_type
 			
 			if self.law_type:
-				self.law_type = self.normalize_law_type( self.law_type )
+				if self.law_type not in { 'pub', 'priv' }:
+					raise ValueError( 'Unsupported law_type.' )
 				self.url = f'{self.base_url}/law/{self.congress_number}/{self.law_type}'
 			else:
 				self.url = f'{self.base_url}/law/{self.congress_number}'
@@ -9240,7 +8767,8 @@ class Congress( Fetcher ):
 			throw_if( 'law_number', law_number )
 			
 			self.congress_number = congress
-			self.law_type = self.normalize_law_type( self.law_type )
+			if self.law_type not in { 'pub', 'priv' }:
+				raise ValueError( 'Unsupported law_type.' )
 			self.law_number = law_number
 			self.url = (
 					f'{self.base_url}/law/{self.congress_number}/'
@@ -9298,11 +8826,12 @@ class Congress( Fetcher ):
 			throw_if( 'congress', congress )
 			
 			self.congress_number = congress
-			self.report_type = (report_type or '').strip( ).lower( )
+			self.report_type = report_type
 			self.conference = conference
 			
 			if self.report_type:
-				self.report_type = self.normalize_report_type( self.report_type )
+				if self.report_type not in { 'hrpt', 'srpt', 'erpt' }:
+					raise ValueError( 'Unsupported report_type.' )
 				self.url = (
 						f'{self.base_url}/committee-report/'
 						f'{self.congress_number}/{self.report_type}'
@@ -9364,7 +8893,8 @@ class Congress( Fetcher ):
 			throw_if( 'report_number', report_number )
 			
 			self.congress_number = congress
-			self.report_type = self.normalize_report_type( self.report_type )
+			if self.report_type not in { 'hrpt', 'srpt', 'erpt' }:
+				raise ValueError( 'Unsupported report_type.' )
 			self.report_number = report_number
 			self.url = (
 					f'{self.base_url}/committee-report/{self.congress_number}/'
@@ -9435,7 +8965,7 @@ class Congress( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = (mode or 'congresses').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'congresses':
 				return self.fetch_congresses(
@@ -9674,76 +9204,6 @@ class InternetArchive( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_rows( self, rows: int ) -> int:
-		"""Validate rows.
-
-		Purpose:
-		    Validates and normalizes rows before it is used in Internet Archive search and metadata
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    rows: Maximum number of rows to request.
-
-		Returns:
-		    int: Validated rows value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'rows', rows )
-			self.rows = rows
-			value = self.rows
-			if value < 1 or value > 100:
-				raise ValueError( 'rows must be between 1 and 100.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'InternetArchive'
-			exception.method = "validate_rows( self, rows: int ) -> int"
-			raise exception
-	
-	def validate_page( self, page: int ) -> int:
-		"""Validate page.
-
-		Purpose:
-		    Validates and normalizes page before it is used in Internet Archive search and metadata
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    page: One-based result page to request.
-
-		Returns:
-		    int: Validated page value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'page', page )
-			self.page = page
-			value = self.page
-			if value < 1:
-				raise ValueError( 'page must be greater than or equal to 1.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'InternetArchive'
-			exception.method = "validate_page( self, page: int ) -> int"
-			raise exception
-	
 	def build_query( self, keywords: str, media_type: str='',
 			collection: str='' ) -> str:
 		"""Build query.
@@ -9823,15 +9283,13 @@ class InternetArchive( Fetcher ):
 		try:
 			throw_if( 'keywords', keywords )
 			self.keywords = keywords
-			self.keywords = self.keywords.strip( )
-			throw_if( 'keywords', self.keywords )
 			
 			self.timeout = time
-			self.rows = self.validate_rows( rows )
-			self.page = self.validate_page( page )
-			self.sort = (sort or 'downloads desc').strip( )
-			self.media_type = (media_type or '').strip( )
-			self.collection = (collection or '').strip( )
+			self.rows = rows
+			self.page = page
+			self.sort = sort
+			self.media_type = media_type
+			self.collection = collection
 			
 			active_fields = fields if fields else self.fields
 			if not isinstance( active_fields, list ) or not active_fields:
@@ -10133,7 +9591,6 @@ class OpenWeather( Fetcher ):
 		try:
 			throw_if( 'location', location )
 			self.location = location
-			self.location = self.location.strip( )
 			self.geocode_params = {
 					'name': self.location,
 					'count': count
@@ -10205,7 +9662,7 @@ class OpenWeather( Fetcher ):
 			self.mode = 'current'
 			self.latitude = lat
 			self.longitude = long
-			self.timezone = (zone or 'auto').strip( )
+			self.timezone = zone
 			
 			self.params = {
 					'latitude': self.latitude,
@@ -10282,7 +9739,7 @@ class OpenWeather( Fetcher ):
 			self.mode = 'hourly'
 			self.latitude = lat
 			self.longitude = long
-			self.timezone = (zone or 'auto').strip( )
+			self.timezone = zone
 			
 			self.params = {
 					'latitude': self.latitude,
@@ -10360,7 +9817,7 @@ class OpenWeather( Fetcher ):
 			self.mode = 'daily'
 			self.latitude = lat
 			self.longitude = long
-			self.timezone = (zone or 'auto').strip( )
+			self.timezone = zone
 			
 			self.params = {
 					'latitude': self.latitude,
@@ -10729,7 +10186,6 @@ class HistoricalWeather( Fetcher ):
 		try:
 			throw_if( 'location', location )
 			self.location = location
-			self.location = self.location.strip( )
 			self.geocode_params = {
 					'name': self.location,
 					'count': count
@@ -11091,7 +10547,6 @@ class Grokipedia( Fetcher ):
 			throw_if( 'query', query )
 			self.query = query
 			
-			self.query = self.query.strip( )
 			self.limit = limit
 			self.offset = offset
 			self.client = GrokipediaClient( )
@@ -11151,7 +10606,6 @@ class Grokipedia( Fetcher ):
 			throw_if( 'page', page )
 			self.page = page
 			
-			self.page = self.page.strip( )
 			self.include_content = include_content
 			self.client = GrokipediaClient( )
 			self.url = 'grokipedia.get_page'
@@ -11503,9 +10957,8 @@ class GoogleGeocoding( Fetcher ):
 			self.query = query
 			
 			self.mode = 'forward'
-			self.query = self.query.strip( )
-			self.language = (language or 'en').strip( )
-			self.region = (region or '').strip( )
+			self.language = language
+			self.region = region
 			self.timeout = time
 			self.params = {
 					'address': self.query,
@@ -11564,9 +11017,9 @@ class GoogleGeocoding( Fetcher ):
 			self.mode = 'reverse'
 			self.latitude = latitude
 			self.longitude = longitude
-			self.language = (language or 'en').strip( )
-			self.result_type = (result_type or '').strip( )
-			self.location_type = (location_type or '').strip( )
+			self.language = language
+			self.result_type = result_type
+			self.location_type = location_type
 			self.timeout = time
 			self.params = {
 					'latlng': f'{self.latitude},{self.longitude}',
@@ -11623,9 +11076,8 @@ class GoogleGeocoding( Fetcher ):
 			self.place_id = place_id
 			
 			self.mode = 'place'
-			self.place_id = self.place_id.strip( )
-			self.language = (language or 'en').strip( )
-			self.region = (region or '').strip( )
+			self.language = language
+			self.region = region
 			self.timeout = time
 			self.params = {
 					'place_id': self.place_id,
@@ -11685,7 +11137,7 @@ class GoogleGeocoding( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = mode.strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'forward':
 				return self.fetch_forward(
@@ -12074,7 +11526,6 @@ class CensusData( Fetcher ):
 			throw_if( 'dataset', dataset )
 			self.dataset = dataset
 			self.mode = 'variables'
-			self.year = self.year.strip( )
 			self.dataset = self.dataset.strip( ).strip( '/' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.year}/{self.dataset}/variables.json'
@@ -12146,10 +11597,9 @@ class CensusData( Fetcher ):
 			throw_if( 'CENSUS_API_KEY', self.api_key )
 			
 			self.mode = 'data'
-			self.year = self.year.strip( )
 			self.dataset = self.dataset.strip( ).strip( '/' )
-			self.geography_for = (geography_for or '').strip( )
-			self.geography_in = (geography_in or '').strip( )
+			self.geography_for = geography_for
+			self.geography_in = geography_in
 			self.predicates = self.parse_predicates( predicates )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.year}/{self.dataset}'
@@ -12229,7 +11679,7 @@ class CensusData( Fetcher ):
 		"""
 		try:
 			
-			self.mode = mode.strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'variables':
 				return self.fetch_variables(
@@ -12432,166 +11882,16 @@ class Socrata( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'normalize_domain',
-				'normalize_dataset_id',
-				'validate_limit',
-				'validate_offset',
+				
+				
 				'fetch_metadata',
 				'fetch_rows',
 				'fetch',
 				'create_schema'
 		]
 	
-	def normalize_domain( self, domain: str ) -> str:
-		"""Normalize domain.
 
-		Purpose:
-		    Converts domain into the canonical format expected by the Socrata request workflow. The method
-		    standardizes caller input before it is used in endpoint paths, query parameters, filters, or
-		    response processing.
 
-		Args:
-		    domain: Provider domain or host containing the requested dataset.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'domain', domain )
-			self.domain = domain
-			
-			value = self.domain.strip( )
-			value = value.replace( 'https://', '' ).replace( 'http://', '' ).strip( '/' )
-			
-			if not value or '.' not in value:
-				raise ValueError( 'domain must be a valid Socrata portal domain.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "normalize_domain( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_dataset_id( self, dataset_id: str ) -> str:
-		"""Normalize dataset id.
-
-		Purpose:
-		    Converts dataset id into the canonical format expected by the Socrata request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    dataset_id: Provider dataset identifier.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'dataset_id', dataset_id )
-			self.dataset_id = dataset_id
-			
-			value = self.dataset_id.strip( )
-			value = value.replace( '.json', '' ).strip( '/' )
-			
-			if not value:
-				raise ValueError( 'dataset_id cannot be empty.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "normalize_dataset_id( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in Socrata dataset metadata and row
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 50000:
-				raise ValueError( 'limit must be between 1 and 50000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in Socrata dataset metadata and row
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0:
-				raise ValueError( 'offset must be greater than or equal to 0.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
-			raise exception
-	
 	def fetch_metadata( self, domain: str, dataset_id: str,
 			time: int=20 ) -> Dict[ str, Any ] | None:
 		"""Retrieve metadata data.
@@ -12623,8 +11923,10 @@ class Socrata( Fetcher ):
 			self.dataset_id = dataset_id
 			
 			self.mode = 'metadata'
-			self.domain = self.normalize_domain( self.domain )
-			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
+			if not isinstance( self.domain, str ) or not re.fullmatch( r'[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+', self.domain ):
+				raise ValueError( 'domain must be a portal hostname without a scheme or path.' )
+			if not isinstance( self.dataset_id, str ) or not re.fullmatch( r'[a-z0-9]{4}-[a-z0-9]{4}', self.dataset_id ):
+				raise ValueError( 'dataset_id must be a canonical Socrata four-by-four identifier.' )
 			self.timeout = time
 			self.url = self.metadata_url.format(
 				domain=self.domain,
@@ -12704,14 +12006,18 @@ class Socrata( Fetcher ):
 			self.dataset_id = dataset_id
 			
 			self.mode = 'rows'
-			self.domain = self.normalize_domain( self.domain )
-			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
-			self.select_clause = (select or '').strip( )
-			self.where_clause = (where or '').strip( )
-			self.order_clause = (order or '').strip( )
-			self.group_clause = (group or '').strip( )
-			self.limit_value = self.validate_limit( limit )
-			self.offset_value = self.validate_offset( offset )
+			if not isinstance( self.domain, str ) or not re.fullmatch( r'[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+', self.domain ):
+				raise ValueError( 'domain must be a portal hostname without a scheme or path.' )
+			if not isinstance( self.dataset_id, str ) or not re.fullmatch( r'[a-z0-9]{4}-[a-z0-9]{4}', self.dataset_id ):
+				raise ValueError( 'dataset_id must be a canonical Socrata four-by-four identifier.' )
+			self.select_clause = select
+			self.where_clause = where
+			self.order_clause = order
+			self.group_clause = group
+			self.limit_value = limit
+			self.limit = limit
+			self.offset_value = offset
+			self.offset = offset
 			self.timeout = time
 			
 			if self.timeout < 1:
@@ -12805,7 +12111,7 @@ class Socrata( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'rows').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'metadata':
 				return self.fetch_metadata(
@@ -13014,8 +12320,6 @@ class HealthData( Fetcher ):
 				'headers',
 				'normalize_domain',
 				'normalize_dataset_id',
-				'validate_limit',
-				'validate_offset',
 				'fetch_metadata',
 				'fetch_rows',
 				'fetch',
@@ -13096,80 +12400,6 @@ class HealthData( Fetcher ):
 			exception.module = 'fetchers'
 			exception.cause = 'HealthData'
 			exception.method = "normalize_dataset_id( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in HealthData.gov Socrata metadata and rows.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 50000:
-				raise ValueError( 'limit must be between 1 and 50000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'HealthData'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in HealthData.gov Socrata metadata and rows.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0:
-				raise ValueError( 'offset must be greater than or equal to 0.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'HealthData'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
 			raise exception
 	
 	def fetch_metadata( self, domain: str, dataset_id: str,
@@ -13286,12 +12516,14 @@ class HealthData( Fetcher ):
 			self.mode = 'rows'
 			self.domain = self.normalize_domain( self.domain )
 			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
-			self.select_clause = (select or '').strip( )
-			self.where_clause = (where or '').strip( )
-			self.order_clause = (order or '').strip( )
-			self.group_clause = (group or '').strip( )
-			self.limit_value = self.validate_limit( limit )
-			self.offset_value = self.validate_offset( offset )
+			self.select_clause = select
+			self.where_clause = where
+			self.order_clause = order
+			self.group_clause = group
+			self.limit_value = limit
+			self.limit = limit
+			self.offset_value = offset
+			self.offset = offset
 			self.timeout = time
 			
 			if self.timeout < 1:
@@ -13385,7 +12617,7 @@ class HealthData( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'rows').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'metadata':
 				return self.fetch_metadata(
@@ -13718,7 +12950,7 @@ class GlobalHealthData( Fetcher ):
 			
 			self.mode = 'athena'
 			self.query_path = self.normalize_query_path( self.query_path )
-			self.fmt = (fmt or 'json').strip( )
+			self.fmt = fmt
 			self.timeout = time
 			self.url = f'{self.athena_base_url}/{self.query_path}'
 			self.params = { }
@@ -13795,7 +13027,7 @@ class GlobalHealthData( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'indicator_registry').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'indicator_registry':
 				return self.fetch_indicator_registry(
@@ -14177,7 +13409,7 @@ class UnitedNations( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'datasets').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'datasets':
 				return self.fetch_datasets(
@@ -14353,8 +13585,6 @@ class WorldPopulation( Fetcher ):
 				'agents',
 				'headers',
 				'normalize_asset_path',
-				'validate_page',
-				'validate_page_size',
 				'fetch_catalog',
 				'search_catalog',
 				'fetch_raster_metadata',
@@ -14403,78 +13633,6 @@ class WorldPopulation( Fetcher ):
 			exception.module = 'fetchers'
 			exception.cause = 'WorldPopulation'
 			exception.method = "normalize_asset_path( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_page( self, page: int ) -> int:
-		"""Validate page.
-
-		Purpose:
-		    Validates and normalizes page before it is used in WorldPop catalog and raster metadata
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    page: One-based result page to request.
-
-		Returns:
-		    int: Validated page value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'page', page )
-			self.page = page
-			
-			value = self.page
-			if value < 1:
-				raise ValueError( 'page must be greater than or equal to 1.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'WorldPopulation'
-			exception.method = "validate_page( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_page_size( self, page_size: int ) -> int:
-		"""Validate page size.
-
-		Purpose:
-		    Validates and normalizes page size before it is used in WorldPop catalog and raster metadata
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    page_size: Maximum number of records requested per page.
-
-		Returns:
-		    int: Validated page size value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'page_size', page_size )
-			self.page_size = page_size
-			
-			value = self.page_size
-			if value < 1 or value > 500:
-				raise ValueError( 'page_size must be between 1 and 500.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'WorldPopulation'
-			exception.method = "validate_page_size( self, *args, **kwargs ) -> int"
 			raise exception
 	
 	def fetch_catalog( self, time: int=20 ) -> Dict[ str, Any ] | None:
@@ -14568,9 +13726,9 @@ class WorldPopulation( Fetcher ):
 		try:
 			
 			self.mode = 'search'
-			self.query_text = (query or '').strip( )
-			self.page = self.validate_page( page )
-			self.page_size = self.validate_page_size( page_size )
+			self.query_text = query
+			self.page = page
+			self.page_size = page_size
 			self.timeout = time
 			self.url = f'{self.base_url}/search'
 			self.params = {
@@ -14720,7 +13878,7 @@ class WorldPopulation( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'catalog').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'catalog':
 				return self.fetch_catalog(
@@ -15078,7 +14236,6 @@ class Wonder( Fetcher ):
 			
 			self.mode = 'query_xml'
 			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
-			self.request_xml = self.request_xml.strip( )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.dataset_id}'
 			self.params = {
@@ -15149,7 +14306,7 @@ class Wonder( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'metadata_template').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'metadata_template':
 				return self.fetch_template(
@@ -15361,14 +14518,7 @@ class USGSEarthquakes( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'validate_feed',
-				'validate_limit',
-				'validate_magnitude',
-				'validate_order_by',
-				'validate_latitude',
-				'validate_longitude',
-				'validate_radius',
-				'to_iso_date',
+				
 				'epoch_millis_to_iso',
 				'shape_feature_rows',
 				'summarize_features',
@@ -15379,326 +14529,7 @@ class USGSEarthquakes( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_feed( self, feed: str ) -> str:
-		"""Validate feed.
 
-		Purpose:
-		    Validates and normalizes feed before it is used in USGS earthquake feed and query retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    feed: Predefined USGS earthquake feed name used when feed mode is selected.
-
-		Returns:
-		    str: Validated feed value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'feed', feed )
-			self.feed = feed
-			
-			value = self.feed.strip( )
-			allowed = {
-					'all_hour.geojson',
-					'all_day.geojson',
-					'all_week.geojson',
-					'all_month.geojson',
-					'significant_hour.geojson',
-					'significant_day.geojson',
-					'significant_week.geojson',
-					'significant_month.geojson',
-					'4.5_hour.geojson',
-					'4.5_day.geojson',
-					'4.5_week.geojson',
-					'4.5_month.geojson',
-					'2.5_hour.geojson',
-					'2.5_day.geojson',
-					'2.5_week.geojson',
-					'2.5_month.geojson',
-					'1.0_hour.geojson',
-					'1.0_day.geojson',
-					'1.0_week.geojson',
-					'1.0_month.geojson'
-			}
-			
-			if value not in allowed:
-				raise ValueError( f'Unsupported USGS earthquake feed: {value}' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_feed( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in USGS earthquake feed and query retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 20000:
-				raise ValueError( 'limit must be between 1 and 20000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_magnitude( self, name: str, value: float ) -> float:
-		"""Validate magnitude.
-
-		Purpose:
-		    Validates and normalizes magnitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated magnitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( self.name, self.value )
-			
-			number = self.value
-			if number < 0.0 or number > 10.0:
-				raise ValueError( f'{name} must be between 0.0 and 10.0.' )
-			
-			return number
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_magnitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_order_by( self, order_by: str ) -> str:
-		"""Validate order by.
-
-		Purpose:
-		    Validates and normalizes order by before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    order_by: Provider-supported field used to order results.
-
-		Returns:
-		    str: Validated order by value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'order_by', order_by )
-			self.order_by = order_by
-			
-			value = self.order_by.strip( ).lower( )
-			allowed = {
-					'time',
-					'time-asc',
-					'magnitude',
-					'magnitude-asc'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					"order_by must be 'time', 'time-asc', 'magnitude', or "
-					"'magnitude-asc'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_order_by( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_latitude( self, latitude: float ) -> float:
-		"""Validate latitude.
-
-		Purpose:
-		    Validates and normalizes latitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    latitude: Latitude in decimal degrees.
-
-		Returns:
-		    float: Validated latitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'latitude', latitude )
-			self.latitude = latitude
-			
-			value = self.latitude
-			if value < -90.0 or value > 90.0:
-				raise ValueError( 'latitude must be between -90 and 90.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_latitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_longitude( self, longitude: float ) -> float:
-		"""Validate longitude.
-
-		Purpose:
-		    Validates and normalizes longitude before it is used in USGS earthquake feed and query
-		    retrieval. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    longitude: Longitude in decimal degrees.
-
-		Returns:
-		    float: Validated longitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'longitude', longitude )
-			self.longitude = longitude
-			
-			value = self.longitude
-			if value < -180.0 or value > 180.0:
-				raise ValueError( 'longitude must be between -180 and 180.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_longitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_radius( self, radius: float ) -> float:
-		"""Validate radius.
-
-		Purpose:
-		    Validates and normalizes radius before it is used in USGS earthquake feed and query retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    radius: Search radius in the units specified by the operation.
-
-		Returns:
-		    float: Validated radius value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'radius', radius )
-			self.radius = radius
-			throw_if( 'max_radius_km', self.radius )
-			
-			value = self.radius
-			if value < 0.0 or value > 20001.6:
-				raise ValueError( 'max_radius_km must be between 0.0 and 20001.6.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_radius( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def to_iso_date( self, value: str ) -> str:
-		"""Convert to iso date.
-
-		Purpose:
-		    Normalizes a date or timestamp value into the ISO date representation expected by USGS
-		    earthquake queries.
-
-		Args:
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    str: Text produced by the operation.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( 'date', self.value )
-			return self.value.strip( )
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "to_iso_date( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def epoch_millis_to_iso( self, value: Any ) -> str:
 		"""Epoch millis to iso.
 
@@ -15915,7 +14746,32 @@ class USGSEarthquakes( Fetcher ):
 		try:
 			
 			self.mode = 'feed'
-			self.feed = self.validate_feed( feed )
+			throw_if( 'feed', feed )
+			self.feed = feed
+			allowed = {
+					'all_hour.geojson',
+					'all_day.geojson',
+					'all_week.geojson',
+					'all_month.geojson',
+					'significant_hour.geojson',
+					'significant_day.geojson',
+					'significant_week.geojson',
+					'significant_month.geojson',
+					'4.5_hour.geojson',
+					'4.5_day.geojson',
+					'4.5_week.geojson',
+					'4.5_month.geojson',
+					'2.5_hour.geojson',
+					'2.5_day.geojson',
+					'2.5_week.geojson',
+					'2.5_month.geojson',
+					'1.0_hour.geojson',
+					'1.0_day.geojson',
+					'1.0_week.geojson',
+					'1.0_month.geojson'
+			}
+			if not isinstance( self.feed, str ) or self.feed not in allowed:
+				raise ValueError( 'Unsupported feed.' )
 			self.timeout = time
 			self.params = { }
 			self.url = f'{self.feed_url}/{self.feed}'
@@ -15988,13 +14844,11 @@ class USGSEarthquakes( Fetcher ):
 			
 			self.mode = 'search'
 			self.feed = ''
-			self.start_date = self.to_iso_date( self.start_date )
-			self.end_date = self.to_iso_date( self.end_date )
-			self.min_magnitude = self.validate_magnitude( 'min_magnitude', min_magnitude )
-			self.max_magnitude = self.validate_magnitude( 'max_magnitude', max_magnitude )
-			self.limit = self.validate_limit( limit )
-			self.order_by = self.validate_order_by( order_by )
-			self.event_type = event_type.strip( )
+			self.min_magnitude = min_magnitude
+			self.max_magnitude = max_magnitude
+			self.limit = limit
+			self.order_by = order_by
+			self.event_type = event_type
 			self.timeout = time
 			self.url = self.search_url
 			
@@ -16021,8 +14875,8 @@ class USGSEarthquakes( Fetcher ):
 				)
 			
 			if latitude is not None and longitude is not None:
-				self.latitude = self.validate_latitude( latitude )
-				self.longitude = self.validate_longitude( longitude )
+				self.latitude = latitude
+				self.longitude = longitude
 				self.params[ 'latitude' ] = self.latitude
 				self.params[ 'longitude' ] = self.longitude
 			
@@ -16032,7 +14886,7 @@ class USGSEarthquakes( Fetcher ):
 						'max_radius_km requires both latitude and longitude.'
 					)
 				
-				self.max_radius_km = self.validate_radius( max_radius_km )
+				self.max_radius_km = max_radius_km
 				self.params[ 'maxradiuskm' ] = self.max_radius_km
 			
 			self.response = requests.get(
@@ -16097,7 +14951,7 @@ class USGSEarthquakes( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'feed').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'feed':
 				return self.fetch_feed(
@@ -16303,9 +15157,7 @@ class USGSWaterData( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'validate_collection',
-				'validate_limit',
-				'validate_parameter_code',
+				
 				'coalesce_records',
 				'shape_monitoring_locations',
 				'shape_time_series_metadata',
@@ -16321,125 +15173,7 @@ class USGSWaterData( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_collection( self, collection: str ) -> str:
-		"""Validate collection.
 
-		Purpose:
-		    Validates and normalizes collection before it is used in USGS water services records. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    collection: Provider collection identifier used to restrict results.
-
-		Returns:
-		    str: Validated collection value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'collection', collection )
-			self.collection = collection
-			
-			value = self.collection.strip( )
-			allowed = {
-					'monitoring-locations',
-					'time-series-metadata',
-					'latest-continuous',
-					'latest-daily'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					'Unsupported USGS Water Data collection. Use '
-					'monitoring-locations, time-series-metadata, latest-continuous, '
-					'or latest-daily.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSWaterData'
-			exception.method = "validate_collection( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in USGS water services records. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 10000:
-				raise ValueError( 'limit must be between 1 and 10000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSWaterData'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_parameter_code( self, parameter_code: str ) -> str:
-		"""Validate parameter code.
-
-		Purpose:
-		    Validates and normalizes parameter code before it is used in USGS water services records. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    parameter_code: USGS parameter code identifying the measured property.
-
-		Returns:
-		    str: Validated parameter code value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'parameter_code', parameter_code )
-			self.parameter_code = parameter_code
-			value = (self.parameter_code or '').strip( )
-			
-			if value and not re.fullmatch( r'\d{5}', value ):
-				raise ValueError( 'parameter_code must be a 5-digit USGS parameter code.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSWaterData'
-			exception.method = "validate_parameter_code( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -16876,22 +15610,22 @@ class USGSWaterData( Fetcher ):
 			throw_if( 'params', params )
 			self.params = params
 			
-			self.collection = self.validate_collection( self.collection )
+			allowed = {
+					'monitoring-locations',
+					'time-series-metadata',
+					'latest-continuous',
+					'latest-daily'
+			}
+			if not isinstance( self.collection, str ) or self.collection not in allowed:
+				raise ValueError( 'Unsupported collection.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.collection}/items'
-			self.params = { }
+			self.params = { key: value for key, value in self.params.items( )
+				if value is not None and (not isinstance( value, str ) or value.strip( )) }
 			
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
 			
-			for key, value in self.params.items( ):
-				if value is None:
-					continue
-				
-				if isinstance( value, str ) and not value.strip( ):
-					continue
-				
-				self.params[ key ] = value
 			
 			if self.api_key:
 				self.headers[ 'X-API-Key' ] = self.api_key
@@ -16951,11 +15685,11 @@ class USGSWaterData( Fetcher ):
 		try:
 			
 			self.mode = 'monitoring-locations'
-			self.monitoring_location_id = (monitoring_location_id or '').strip( )
-			self.state_code = (state_code or '').strip( )
-			self.county_code = (county_code or '').strip( )
-			self.site_type = (site_type or '').strip( )
-			self.limit = self.validate_limit( limit )
+			self.monitoring_location_id = monitoring_location_id
+			self.state_code = state_code
+			self.county_code = county_code
+			self.site_type = site_type
+			self.limit = limit
 			self.timeout = time
 			
 			self.request(
@@ -17013,9 +15747,9 @@ class USGSWaterData( Fetcher ):
 		try:
 			
 			self.mode = 'time-series-metadata'
-			self.monitoring_location_id = monitoring_location_id.strip( )
-			self.parameter_code = self.validate_parameter_code( parameter_code )
-			self.limit = self.validate_limit( limit )
+			self.monitoring_location_id = monitoring_location_id
+			self.parameter_code = parameter_code
+			self.limit = limit
 			self.timeout = time
 			
 			self.request(
@@ -17071,9 +15805,9 @@ class USGSWaterData( Fetcher ):
 		try:
 			
 			self.mode = 'latest-continuous'
-			self.monitoring_location_id = monitoring_location_id.strip( )
-			self.parameter_code = self.validate_parameter_code( parameter_code )
-			self.limit = self.validate_limit( limit )
+			self.monitoring_location_id = monitoring_location_id
+			self.parameter_code = parameter_code
+			self.limit = limit
 			self.timeout = time
 			
 			self.request(
@@ -17129,9 +15863,9 @@ class USGSWaterData( Fetcher ):
 		try:
 			
 			self.mode = 'latest-daily'
-			self.monitoring_location_id = monitoring_location_id.strip( )
-			self.parameter_code = self.validate_parameter_code( parameter_code )
-			self.limit = self.validate_limit( limit )
+			self.monitoring_location_id = monitoring_location_id
+			self.parameter_code = parameter_code
+			self.limit = limit
 			self.timeout = time
 			
 			self.request( collection='latest-daily',
@@ -17191,7 +15925,7 @@ class USGSWaterData( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'monitoring-locations').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'monitoring-locations':
 				return self.fetch_monitoring_locations(
@@ -17392,180 +16126,14 @@ class USGSTheNationalMap( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'dataset', 'query_text', 'bbox', 'prod_formats',
 				'max_items', 'offset', 'params', 'payload', 'result', 'response', 'url', 'timeout',
-				'agents', 'headers', 'validate_endpoint', 'validate_max_items', 'validate_offset',
-				'validate_bbox', 'coalesce_records', 'shape_dataset_rows', 'shape_product_rows',
+				'agents', 'headers', 
+				'coalesce_records', 'shape_dataset_rows', 'shape_product_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_datasets',
 				 'fetch_products',
 				'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in USGS National Map datasets and
-		    products. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
 
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).lower( )
-			allowed = {
-					'datasets',
-					'products'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "endpoint must be 'datasets' or 'products'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_max_items( self, max_items: int ) -> int:
-		"""Validate max items.
-
-		Purpose:
-		    Validates and normalizes max items before it is used in USGS National Map datasets and
-		    products. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    max_items: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated max items value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'max_items', max_items )
-			self.max_items = max_items
-			
-			value = self.max_items
-			if value < 1 or value > 500:
-				raise ValueError( 'max_items must be between 1 and 500.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_max_items( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in USGS National Map datasets and products.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0 or value > 10000:
-				raise ValueError( 'offset must be between 0 and 10000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_bbox( self, bbox: str ) -> str:
-		"""Validate bbox.
-
-		Purpose:
-		    Validates and normalizes bbox before it is used in USGS National Map datasets and products.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    bbox: Bounding box defining the geographic extent of the request.
-
-		Returns:
-		    str: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bbox', bbox )
-			self.bbox = bbox
-			value = (self.bbox or '').strip( )
-			
-			if not value:
-				return ''
-			
-			parts = [
-					part.strip( )
-					for part in value.split( ',' )
-			]
-			
-			if len( parts ) != 4:
-				raise ValueError( 'bbox must use minx,miny,maxx,maxy format.' )
-			
-			numbers = [ float( part ) for part in parts ]
-			minx, miny, maxx, maxy = numbers
-			
-			if minx >= maxx:
-				raise ValueError( 'bbox minx must be less than maxx.' )
-			
-			if miny >= maxy:
-				raise ValueError( 'bbox miny must be less than maxy.' )
-			
-			return ','.join( [ str( number ) for number in numbers ] )
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_bbox( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -17883,24 +16451,21 @@ class USGSTheNationalMap( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			throw_if( 'params', params )
 			self.params = params
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			allowed = {
+					'datasets',
+					'products'
+			}
+			if not isinstance( self.endpoint, str ) or self.endpoint not in allowed:
+				raise ValueError( 'Unsupported endpoint.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
-			self.params = { }
+			self.params = { key: value for key, value in self.params.items( )
+				if value is not None and (not isinstance( value, str ) or value.strip( )) }
 			
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
 			
-			for key, value in self.params.items( ):
-				if value is None:
-					continue
-				
-				if isinstance( value, str ) and not value.strip( ):
-					continue
-				
-				self.params[ key ] = value
 			self.response = requests.get( url=self.url, params=self.params, headers=self.headers,
 				timeout=self.timeout )
 			self.response.raise_for_status( )
@@ -17990,12 +16555,21 @@ class USGSTheNationalMap( Fetcher ):
 		try:
 			
 			self.mode = 'products'
-			self.dataset = (dataset or '').strip( )
-			self.query_text = (q or '').strip( )
-			self.bbox = self.validate_bbox( bbox )
-			self.prod_formats = (prod_formats or '').strip( )
-			self.max_items = self.validate_max_items( max_items )
-			self.offset = self.validate_offset( offset )
+			self.dataset = dataset
+			self.query_text = q
+			self.bbox = bbox
+			if not isinstance( self.bbox, str ):
+				raise ValueError( 'bbox must be a string.' )
+			if self.bbox != '':
+				parts = self.bbox.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'bbox must contain four comma-separated numeric coordinates.' )
+				min_lon, min_lat, max_lon, max_lat = [ float( part ) for part in parts ]
+				if not -180 <= min_lon < max_lon <= 180 or not -90 <= min_lat < max_lat <= 90:
+					raise ValueError( 'bbox coordinates are outside the valid range or order.' )
+			self.prod_formats = prod_formats
+			self.max_items = max_items
+			self.offset = offset
 			self.timeout = time
 			self.request( endpoint='products',
 				params={ 'datasets': self.dataset, 'q': self.query_text, 'bbox': self.bbox,
@@ -18050,7 +16624,7 @@ class USGSTheNationalMap( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'products').strip( ).lower( )
+			self.mode = mode
 			if self.mode == 'datasets':
 				return self.fetch_datasets( time=time )
 			if self.mode == 'products':
@@ -18209,131 +16783,12 @@ class USGSScienceBase( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'item_id', 'query_text', 'max_items', 'offset',
 				'fields', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_endpoint', 'validate_max_items', 'validate_offset',
+				'headers', 
 				'coalesce_records', 'shape_item_rows', 'shape_single_item', 'summarize_rows',
 				'package_response', 'request', 'fetch_items', 'fetch_item', 'fetch',
 				'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in USGS ScienceBase items and catalog
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).strip( '/' )
-			
-			if not value:
-				raise ValueError( 'endpoint cannot be empty.' )
-			
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			if value != 'items' and not value.startswith( 'item/' ):
-				raise ValueError( "endpoint must be 'items' or 'item/{id}'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSScienceBase'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_max_items( self, max_items: int ) -> int:
-		"""Validate max items.
-
-		Purpose:
-		    Validates and normalizes max items before it is used in USGS ScienceBase items and catalog
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    max_items: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated max items value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'max_items', max_items )
-			self.max_items = max_items
-			
-			value = self.max_items
-			if value < 1 or value > 1000:
-				raise ValueError( 'max_items must be between 1 and 1000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSScienceBase'
-			exception.method = "validate_max_items( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in USGS ScienceBase items and catalog
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0 or value > 150000:
-				raise ValueError( 'offset must be between 0 and 150000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSScienceBase'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -18594,7 +17049,8 @@ class USGSScienceBase( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if not isinstance( self.endpoint, str ) or (self.endpoint != 'items' and not re.fullmatch( r'item/[A-Za-z0-9_-]+', self.endpoint )):
+				raise ValueError( "endpoint must be 'items' or 'item/{id}'." )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { 'format': 'json' }
@@ -18662,10 +17118,10 @@ class USGSScienceBase( Fetcher ):
 		"""
 		try:
 			self.mode = 'items'
-			self.query_text = (q or '').strip( )
-			self.max_items = self.validate_max_items( max_items )
-			self.offset = self.validate_offset( offset )
-			self.fields = (fields or '').strip( )
+			self.query_text = q
+			self.max_items = max_items
+			self.offset = offset
+			self.fields = fields
 			self.timeout = time
 			
 			self.request( endpoint='items',
@@ -18712,7 +17168,6 @@ class USGSScienceBase( Fetcher ):
 			throw_if( 'item_id', item_id )
 			self.item_id = item_id
 			self.mode = 'item'
-			self.item_id = self.item_id.strip( )
 			self.timeout = time
 			self.request( endpoint=f'item/{self.item_id}', params={ }, time=self.timeout )
 			detail = self.shape_single_item( self.payload or { } )
@@ -18754,7 +17209,7 @@ class USGSScienceBase( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = (mode or 'items').strip( ).lower( )
+			self.mode = mode
 			if self.mode == 'items':
 				return self.fetch_items( q=q, max_items=max_items, offset=offset, fields=fields,
 					time=time )
@@ -18970,7 +17425,6 @@ class AirNow( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			
-			self.endpoint = self.endpoint.strip( )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { }
@@ -19194,7 +17648,6 @@ class AirNow( Fetcher ):
 			self.zip_code = zip_code
 			
 			self.mode = 'current-zip'
-			self.zip_code = self.zip_code.strip( )
 			self.distance = distance
 			self.timeout = time
 			
@@ -19306,8 +17759,6 @@ class AirNow( Fetcher ):
 			self.date = date
 			
 			self.mode = 'forecast-zip'
-			self.zip_code = self.zip_code.strip( )
-			self.date = self.date.strip( )
 			self.distance = distance
 			self.timeout = time
 			
@@ -19367,7 +17818,6 @@ class AirNow( Fetcher ):
 			self.mode = 'forecast-latlon'
 			self.latitude = latitude
 			self.longitude = longitude
-			self.date = self.date.strip( )
 			self.distance = distance
 			self.timeout = time
 			
@@ -19426,7 +17876,7 @@ class AirNow( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = mode.strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'current-zip':
 				return self.fetch_current_zip( zip_code, distance, time )
@@ -19621,8 +18071,6 @@ class ClimateData( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'validate_limit',
-				'validate_offset',
 				'validate_date_range',
 				'coalesce_records',
 				'shape_dataset_rows',
@@ -19635,80 +18083,6 @@ class ClimateData( Fetcher ):
 				'fetch',
 				'create_schema'
 		]
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in NOAA climate dataset and data records. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 500:
-				raise ValueError( 'limit must be between 1 and 500.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'ClimateData'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_offset( self, offset: int ) -> int:
-		"""Validate offset.
-
-		Purpose:
-		    Validates and normalizes offset before it is used in NOAA climate dataset and data records.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    offset: Zero-based result offset used for pagination.
-
-		Returns:
-		    int: Validated offset value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'offset', offset )
-			self.offset = offset
-			if self.offset is None:
-				raise ValueError( 'offset cannot be None.' )
-			
-			value = self.offset
-			if value < 0 or value > 10000:
-				raise ValueError( 'offset must be between 0 and 10000.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'ClimateData'
-			exception.method = "validate_offset( self, *args, **kwargs ) -> int"
-			raise exception
 	
 	def validate_date_range( self, start_date: str, end_date: str ) -> Tuple[ str, str ]:
 		"""Validate date range.
@@ -20016,7 +18390,6 @@ class ClimateData( Fetcher ):
 			throw_if( 'params', params )
 			self.params = params
 			
-			self.url = self.url.strip( )
 			self.timeout = time
 			self.params = { }
 			
@@ -20086,11 +18459,11 @@ class ClimateData( Fetcher ):
 		try:
 			
 			self.mode = 'datasets'
-			self.keyword = (keyword or '').strip( )
-			self.start_date = (start_date or '').strip( )
-			self.end_date = (end_date or '').strip( )
-			self.limit = self.validate_limit( limit )
-			self.offset = self.validate_offset( offset )
+			self.keyword = keyword
+			self.start_date = start_date
+			self.end_date = end_date
+			self.limit = limit
+			self.offset = offset
 			self.timeout = time
 			if self.start_date and self.end_date:
 				self.start_date, self.end_date = self.validate_date_range( self.start_date,
@@ -20150,11 +18523,10 @@ class ClimateData( Fetcher ):
 			throw_if( 'end_date', end_date )
 			self.end_date = end_date
 			self.mode = 'data'
-			self.dataset = self.dataset.strip( )
 			self.start_date, self.end_date = self.validate_date_range( self.start_date, self.end_date )
-			self.stations = (stations or '').strip( )
-			self.data_types = (data_types or '').strip( )
-			self.limit = self.validate_limit( limit )
+			self.stations = stations
+			self.data_types = data_types
+			self.limit = limit
 			self.timeout = time
 			
 			self.request( url=self.data_url,
@@ -20211,7 +18583,7 @@ class ClimateData( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'datasets').strip( ).lower( )
+			self.mode = mode
 			if self.mode == 'datasets':
 				return self.fetch_datasets( keyword=keyword, start_date=start_date,
 					end_date=end_date, limit=limit, offset=offset, time=time )
@@ -20383,267 +18755,14 @@ class EoNet( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'source', 'category', 'status', 'limit', 'days',
 				'start_date', 'end_date', 'bbox', 'params', 'payload', 'result', 'response', 'url',
-				'timeout', 'agents', 'headers', 'validate_endpoint', 'validate_status',
-				'validate_limit', 'validate_days', 'validate_bbox', 'validate_date_pair',
+				'timeout', 'agents', 'headers', 
+				
 				'shape_event_rows', 'shape_category_rows', 'summarize_rows', 'package_response',
 				'request', 'fetch_events', 'fetch_categories', 'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in NASA EONET environmental event data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
 
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).lower( )
-			allowed = {
-					'events',
-					'categories'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "endpoint must be 'events' or 'categories'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_status( self, status: str ) -> str:
-		"""Validate status.
-
-		Purpose:
-		    Validates and normalizes status before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    status: Provider status filter applied to returned records.
-
-		Returns:
-		    str: Validated status value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'status', status )
-			self.status = status
-			value = self.status.strip( ).lower( )
-			allowed = { 'open', 'closed', 'all' }
-			
-			if value not in allowed:
-				raise ValueError( "status must be 'open', 'closed', or 'all'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_status( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 500:
-				raise ValueError( 'limit must be between 1 and 500.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_days( self, days: int ) -> int:
-		"""Validate days.
-
-		Purpose:
-		    Validates and normalizes days before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    days: Number of calendar days included in the requested interval.
-
-		Returns:
-		    int: Validated days value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'days', days )
-			self.days = days
-			
-			value = self.days
-			if value < 1 or value > 3650:
-				raise ValueError( 'days must be between 1 and 3650.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_days( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_bbox( self, bbox: str ) -> str:
-		"""Validate bbox.
-
-		Purpose:
-		    Validates and normalizes bbox before it is used in NASA EONET environmental event data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    bbox: Bounding box defining the geographic extent of the request.
-
-		Returns:
-		    str: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bbox', bbox )
-			self.bbox = bbox
-			value = (self.bbox or '').strip( )
-			
-			if not value:
-				return ''
-			
-			parts = [
-					part.strip( )
-					for part in value.split( ',' )
-			]
-			
-			if len( parts ) != 4:
-				raise ValueError( 'bbox must use min_lon,max_lat,max_lon,min_lat format.' )
-			
-			numbers = [ float( part ) for part in parts ]
-			min_lon, max_lat, max_lon, min_lat = numbers
-			
-			if min_lon < -180.0 or min_lon > 180.0:
-				raise ValueError( 'bbox min_lon must be between -180 and 180.' )
-			
-			if max_lon < -180.0 or max_lon > 180.0:
-				raise ValueError( 'bbox max_lon must be between -180 and 180.' )
-			
-			if min_lat < -90.0 or min_lat > 90.0:
-				raise ValueError( 'bbox min_lat must be between -90 and 90.' )
-			
-			if max_lat < -90.0 or max_lat > 90.0:
-				raise ValueError( 'bbox max_lat must be between -90 and 90.' )
-			
-			if min_lon >= max_lon:
-				raise ValueError( 'bbox min_lon must be less than max_lon.' )
-			
-			if min_lat >= max_lat:
-				raise ValueError( 'bbox min_lat must be less than max_lat.' )
-			
-			return ','.join( [ str( number ) for number in numbers ] )
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = "validate_bbox( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_date_pair( self, start_date: str='', end_date: str='' ) -> Tuple[ str, str ]:
-		"""Validate date pair.
-
-		Purpose:
-		    Validates and normalizes date pair before it is used in NASA EONET environmental event data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    start_date: Inclusive start date for the requested time range, in the provider-supported format.
-		    end_date: Inclusive end date for the requested time range, in the provider-supported format.
-
-		Returns:
-		    Tuple[str, str]: Validated date pair value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			start_value = (start_date or '').strip( )
-			end_value = (end_date or '').strip( )
-			
-			if bool( start_value ) != bool( end_value ):
-				raise ValueError( 'start_date and end_date must both be supplied or both blank.' )
-			
-			if start_value and end_value and start_value > end_value:
-				raise ValueError( 'start_date must be on or before end_date.' )
-			
-			return start_value, end_value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EoNet'
-			exception.method = (
-					'validate_date_pair( self, *args, **kwargs ) -> Tuple[ str, str ]'
-			)
-			raise exception
-	
 	def shape_event_rows( self,
 			records: List[ Dict[ str, Any ] ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape event rows.
@@ -20866,7 +18985,8 @@ class EoNet( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if self.endpoint not in { 'events', 'categories' }:
+				raise ValueError( 'Unsupported EONET endpoint.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { }
@@ -20929,14 +19049,32 @@ class EoNet( Fetcher ):
 		"""
 		try:
 			self.mode = 'events'
-			self.source = (source or '').strip( )
-			self.category = (category or '').strip( )
-			self.status = self.validate_status( status )
-			self.limit = self.validate_limit( limit )
-			self.days = self.validate_days( days )
-			self.start_date, self.end_date = self.validate_date_pair( start_date=start_date,
-				end_date=end_date )
-			self.bbox = self.validate_bbox( bbox )
+			self.source = source
+			self.category = category
+			self.status = status
+			self.limit = limit
+			self.days = days
+			self.start_date = start_date
+			self.end_date = end_date
+			if not isinstance( self.start_date, str ) or not isinstance( self.end_date, str ):
+				raise ValueError( 'Dates must be strings.' )
+			if bool( self.start_date ) != bool( self.end_date ):
+				raise ValueError( 'start_date and end_date must both be supplied or both blank.' )
+			if self.start_date:
+				if not re.fullmatch( r'[0-9]{4}-[0-9]{2}-[0-9]{2}', self.start_date ) or not re.fullmatch( r'[0-9]{4}-[0-9]{2}-[0-9]{2}', self.end_date ):
+					raise ValueError( 'Dates must use YYYY-MM-DD format.' )
+				if dt.date.fromisoformat( self.start_date ) > dt.date.fromisoformat( self.end_date ):
+					raise ValueError( 'start_date must be on or before end_date.' )
+			self.bbox = bbox
+			if not isinstance( self.bbox, str ):
+				raise ValueError( 'bbox must be a string.' )
+			if self.bbox != '':
+				parts = self.bbox.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'bbox must contain four comma-separated numeric coordinates.' )
+				min_lon, max_lat, max_lon, min_lat = [ float( part ) for part in parts ]
+				if not -180 <= min_lon < max_lon <= 180 or not -90 <= min_lat < max_lat <= 90:
+					raise ValueError( 'bbox coordinates are outside the valid range or order.' )
 			self.timeout = time
 			self.request( endpoint='events',
 				params={ 'source': self.source, 'category': self.category, 'status': self.status,
@@ -21031,7 +19169,7 @@ class EoNet( Fetcher ):
 		"""
 		try:
 			
-			self.mode = (mode or 'events').strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'events':
 				return self.fetch_events( source=source, category=category, status=status,
@@ -21194,129 +19332,13 @@ class EnviroFacts( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'table_name', 'state_code', 'facility_name', 'limit', 'path',
 				'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents', 'headers',
-				'validate_table_name', 'validate_state_code', 'validate_limit',
+				
 				'resolve_table_path', 'shape_rows', 'summarize_rows', 'package_response',
 				 'request',
 				'fetch_table', 'fetch', 'create_schema' ]
 	
-	def validate_table_name( self, table_name: str ) -> str:
-		"""Validate table name.
 
-		Purpose:
-		    Validates and normalizes table name before it is used in EPA Envirofacts table and facility
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
 
-		Args:
-		    table_name: Envirofacts table or resource name to query.
-
-		Returns:
-		    str: Validated table name value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'table_name', table_name )
-			self.table_name = table_name
-			
-			value = self.table_name.strip( ).upper( )
-			allowed = {
-					'TRI_FACILITY',
-					'TRI_RELEASE',
-					'EF_W_EMISSIONS_SOURCE_GHG'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					'Unsupported Envirofacts table. Use TRI_FACILITY, TRI_RELEASE, '
-					'or EF_W_EMISSIONS_SOURCE_GHG.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EnviroFacts'
-			exception.method = "validate_table_name( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_state_code( self, state_code: str='' ) -> str:
-		"""Validate state code.
-
-		Purpose:
-		    Validates and normalizes state code before it is used in EPA Envirofacts table and facility
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    state_code: State code used to restrict provider records.
-
-		Returns:
-		    str: Validated state code value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = (state_code or '').strip( ).upper( )
-			
-			if not value:
-				return ''
-			
-			if not re.fullmatch( r'[A-Z]{2}', value ):
-				raise ValueError( 'state_code must be blank or a two-letter code.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EnviroFacts'
-			exception.method = "validate_state_code( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_limit( self, limit: int ) -> int:
-		"""Validate limit.
-
-		Purpose:
-		    Validates and normalizes limit before it is used in EPA Envirofacts table and facility
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    limit: Maximum number of records or items to return.
-
-		Returns:
-		    int: Validated limit value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'limit', limit )
-			self.limit = limit
-			
-			value = self.limit
-			if value < 1 or value > 500:
-				raise ValueError( 'limit must be between 1 and 500.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EnviroFacts'
-			exception.method = "validate_limit( self, *args, **kwargs ) -> int"
-			raise exception
-	
 	def resolve_table_path( self, table_name: str, state_code: str='',
 			facility_name: str='', limit: int=25 ) -> str:
 		"""Resolve table path.
@@ -21340,10 +19362,13 @@ class EnviroFacts( Fetcher ):
 		try:
 			throw_if( 'table_name', table_name )
 			self.table_name = table_name
-			self.table_name = self.validate_table_name( self.table_name )
-			self.state_code = self.validate_state_code( state_code )
-			self.facility_name = (facility_name or '').strip( )
-			self.limit = self.validate_limit( limit )
+			if not isinstance( self.table_name, str ) or self.table_name not in { 'TRI_FACILITY', 'TRI_RELEASE', 'EF_W_EMISSIONS_SOURCE_GHG' }:
+				raise ValueError( 'Unsupported Envirofacts table.' )
+			self.state_code = state_code
+			if not isinstance( self.state_code, str ) or (self.state_code != '' and not re.fullmatch( r'[A-Z]{2}', self.state_code )):
+				raise ValueError( 'state_code must be blank or a two-letter uppercase code.' )
+			self.facility_name = facility_name
+			self.limit = limit
 			
 			segments: List[ str ] = [ self.table_name ]
 			
@@ -21524,7 +19549,6 @@ class EnviroFacts( Fetcher ):
 			throw_if( 'url', url )
 			self.url = url
 			
-			self.url = self.url.strip( )
 			self.timeout = time
 			
 			if self.timeout < 1:
@@ -21789,315 +19813,14 @@ class TidesAndCurrents( Fetcher ):
 		"""
 		return [ 'data_url', 'metadata_url', 'mode', 'station_id', 'begin_date', 'end_date',
 				'datum', 'units', 'time_zone', 'interval', 'params', 'payload', 'result',
-				'response', 'url', 'timeout', 'agents', 'headers', 'validate_mode',
-				'validate_station_id', 'validate_date_range', 'validate_datum', 'validate_units',
-				'validate_time_zone', 'validate_interval', 'shape_station_rows', 'shape_data_rows',
+				'response', 'url', 'timeout', 'agents', 'headers', 
+				
+				'shape_station_rows', 'shape_data_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_station',
 				'fetch_water_level', 'fetch_tide_predictions', 'fetch', 'create_schema' ]
 	
-	def validate_mode( self, mode: str ) -> str:
-		"""Validate mode.
 
-		Purpose:
-		    Validates and normalizes mode before it is used in NOAA tides, currents, and station data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    mode: Operation mode used to select the provider or processing workflow.
-
-		Returns:
-		    str: Validated mode value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'mode', mode )
-			self.mode = mode
-			value = self.mode.strip( ).lower( )
-			allowed = { 'station', 'water-level', 'tide-predictions' }
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported NOAA Tides & Currents mode. Use 'station', "
-					"'water-level', or 'tide-predictions'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_mode( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_station_id( self, station_id: str ) -> str:
-		"""Validate station id.
-
-		Purpose:
-		    Validates and normalizes station id before it is used in NOAA tides, currents, and station
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    station_id: Provider identifier for the selected station.
-
-		Returns:
-		    str: Validated station id value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'station_id', station_id )
-			self.station_id = station_id
-			
-			value = self.station_id.strip( )
-			
-			if not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', value ):
-				raise ValueError(
-					'station_id must contain 3 to 20 letters, digits, underscores, '
-					'or hyphens.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_station_id( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_date_range( self, begin_date: str, end_date: str ) -> Tuple[ str, str ]:
-		"""Validate date range.
-
-		Purpose:
-		    Validates and normalizes date range before it is used in NOAA tides, currents, and station
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    begin_date: Beginning date for the requested interval, in the provider-supported format.
-		    end_date: Inclusive end date for the requested time range, in the provider-supported format.
-
-		Returns:
-		    Tuple[str, str]: Validated date range value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'begin_date', begin_date )
-			self.begin_date = begin_date
-			throw_if( 'end_date', end_date )
-			self.end_date = end_date
-			
-			begin_value = self.begin_date.strip( )
-			end_value = self.end_date.strip( )
-			
-			if not re.fullmatch( r'\d{8}', begin_value ):
-				raise ValueError( 'begin_date must use YYYYMMDD format.' )
-			
-			if not re.fullmatch( r'\d{8}', end_value ):
-				raise ValueError( 'end_date must use YYYYMMDD format.' )
-			
-			if begin_value > end_value:
-				raise ValueError( 'begin_date must be on or before end_date.' )
-			
-			return begin_value, end_value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = (
-					'validate_date_range( self, *args, **kwargs ) -> Tuple[ str, str ]'
-			)
-			raise exception
-	
-	def validate_datum( self, datum: str ) -> str:
-		"""Validate datum.
-
-		Purpose:
-		    Validates and normalizes datum before it is used in NOAA tides, currents, and station data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    datum: Vertical datum used for tide or water-level measurements.
-
-		Returns:
-		    str: Validated datum value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'datum', datum )
-			self.datum = datum
-			value = self.datum.strip( ).upper( )
-			allowed = { 'MLLW', 'MHHW', 'MHW', 'MTL', 'MSL', 'MLW', 'NAVD', 'STND' }
-			
-			if value not in allowed:
-				raise ValueError(
-					'datum must be one of MLLW, MHHW, MHW, MTL, MSL, MLW, NAVD, '
-					'or STND.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_datum( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_units( self, units: str ) -> str:
-		"""Validate units.
-
-		Purpose:
-		    Validates and normalizes units before it is used in NOAA tides, currents, and station data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    units: Unit system used for returned measurements.
-
-		Returns:
-		    str: Validated units value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'units', units )
-			self.units = units
-			
-			value = self.units.strip( ).lower( )
-			allowed = {
-					'metric',
-					'english'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "units must be 'metric' or 'english'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_units( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_time_zone( self, time_zone: str ) -> str:
-		"""Validate time zone.
-
-		Purpose:
-		    Validates and normalizes time zone before it is used in NOAA tides, currents, and station
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    time_zone: Timezone used for returned tide or current timestamps.
-
-		Returns:
-		    str: Validated time zone value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'time_zone', time_zone )
-			self.time_zone = time_zone
-			
-			value = self.time_zone.strip( ).lower( )
-			allowed = {
-					'gmt',
-					'lst',
-					'lst_ldt'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "time_zone must be 'gmt', 'lst', or 'lst_ldt'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_time_zone( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_interval( self, interval: str ) -> str:
-		"""Validate interval.
-
-		Purpose:
-		    Validates and normalizes interval before it is used in NOAA tides, currents, and station data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    interval: Provider sampling or reporting interval.
-
-		Returns:
-		    str: Validated interval value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'interval', interval )
-			self.interval = interval
-			
-			value = self.interval.strip( ).lower( )
-			allowed = {
-					'hilo',
-					'h',
-					'1',
-					'5',
-					'6',
-					'10',
-					'15',
-					'30',
-					'60'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					"interval must be one of 'hilo', 'h', '1', '5', '6', '10', "
-					"'15', '30', or '60'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_interval( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def shape_station_rows( self, payload: Dict[ str, Any ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape station rows.
 
@@ -22324,7 +20047,6 @@ class TidesAndCurrents( Fetcher ):
 			throw_if( 'url', url )
 			self.url = url
 			
-			self.url = self.url.strip( )
 			self.timeout = time
 			self.params = { }
 			
@@ -22387,7 +20109,8 @@ class TidesAndCurrents( Fetcher ):
 			self.station_id = station_id
 			
 			self.mode = 'station'
-			self.station_id = self.validate_station_id( self.station_id )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
 			self.timeout = time
 			self.request( url=f'{self.metadata_url}/stations/{self.station_id}.json', params={ },
 				time=self.timeout )
@@ -22441,12 +20164,15 @@ class TidesAndCurrents( Fetcher ):
 			throw_if( 'end_date', end_date )
 			self.end_date = end_date
 			self.mode = 'water-level'
-			self.station_id = self.validate_station_id( self.station_id )
-			self.begin_date, self.end_date = self.validate_date_range( self.begin_date,
-				self.end_date )
-			self.datum = self.validate_datum( datum )
-			self.units = self.validate_units( units )
-			self.time_zone = self.validate_time_zone( time_zone )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
+			if not isinstance( self.begin_date, str ) or not isinstance( self.end_date, str ) or not re.fullmatch( r'[0-9]{8}', self.begin_date ) or not re.fullmatch( r'[0-9]{8}', self.end_date ):
+				raise ValueError( 'Dates must use YYYYMMDD format.' )
+			if dt.datetime.strptime( self.begin_date, '%Y%m%d' ) > dt.datetime.strptime( self.end_date, '%Y%m%d' ):
+				raise ValueError( 'begin_date must be on or before end_date.' )
+			self.datum = datum
+			self.units = units
+			self.time_zone = time_zone
 			self.timeout = time
 			self.request( url=self.data_url,
 				params={ 'product': 'water_level', 'application': 'Foo', 'station':
@@ -22506,13 +20232,16 @@ class TidesAndCurrents( Fetcher ):
 			throw_if( 'end_date', end_date )
 			self.end_date = end_date
 			self.mode = 'tide-predictions'
-			self.station_id = self.validate_station_id( self.station_id )
-			self.begin_date, self.end_date = self.validate_date_range( self.begin_date,
-				self.end_date )
-			self.datum = self.validate_datum( datum )
-			self.units = self.validate_units( units )
-			self.time_zone = self.validate_time_zone( time_zone )
-			self.interval = self.validate_interval( interval )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
+			if not isinstance( self.begin_date, str ) or not isinstance( self.end_date, str ) or not re.fullmatch( r'[0-9]{8}', self.begin_date ) or not re.fullmatch( r'[0-9]{8}', self.end_date ):
+				raise ValueError( 'Dates must use YYYYMMDD format.' )
+			if dt.datetime.strptime( self.begin_date, '%Y%m%d' ) > dt.datetime.strptime( self.end_date, '%Y%m%d' ):
+				raise ValueError( 'begin_date must be on or before end_date.' )
+			self.datum = datum
+			self.units = units
+			self.time_zone = time_zone
+			self.interval = interval
 			self.timeout = time
 			self.request( url=self.data_url,
 				params={ 'product': 'predictions', 'application': 'Foo', 'station':
@@ -22567,7 +20296,7 @@ class TidesAndCurrents( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = self.validate_mode( mode )
+			self.mode = mode
 			if self.mode == 'station':
 				return self.fetch_station( station_id=station_id, time=time )
 			if self.mode == 'water-level':
@@ -22730,172 +20459,15 @@ class UvIndex( Fetcher ):
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
 		return [ 'base_url', 'mode', 'zip_code', 'city', 'state', 'endpoint', 'params', 'payload',
-				'result', 'response', 'url', 'timeout', 'agents', 'headers', 'validate_mode',
-				'validate_zip_code', 'validate_city', 'validate_state', 'shape_rows',
+				'result', 'response', 'url', 'timeout', 'agents', 'headers', 
+				'shape_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_daily_zip',
 				'fetch_daily_city_state', 'fetch_hourly_zip', 'fetch_hourly_city_state', 'fetch',
 				'create_schema' ]
 	
-	def validate_mode( self, mode: str ) -> str:
-		"""Validate mode.
 
-		Purpose:
-		    Validates and normalizes mode before it is used in EPA UV Index current and forecast data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    mode: Operation mode used to select the provider or processing workflow.
 
-		Returns:
-		    str: Validated mode value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'mode', mode )
-			self.mode = mode
-			
-			value = self.mode.strip( ).lower( )
-			allowed = {
-					'daily-zip',
-					'daily-city-state',
-					'hourly-zip',
-					'hourly-city-state'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported EPA UV Index mode. Use 'daily-zip', "
-					"'daily-city-state', 'hourly-zip', or 'hourly-city-state'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_mode( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_zip_code( self, zip_code: str ) -> str:
-		"""Validate zip code.
-
-		Purpose:
-		    Validates and normalizes zip code before it is used in EPA UV Index current and forecast data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    zip_code: Provider code identifying or filtering zip.
-
-		Returns:
-		    str: Validated zip code value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'zip_code', zip_code )
-			self.zip_code = zip_code
-			
-			value = self.zip_code.strip( )
-			
-			if not re.fullmatch( r'\d{5}(?:-\d{4})?', value ):
-				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_zip_code( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_city( self, city: str ) -> str:
-		"""Validate city.
-
-		Purpose:
-		    Validates and normalizes city before it is used in EPA UV Index current and forecast data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    city: City name used to locate or filter provider records.
-
-		Returns:
-		    str: Validated city value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'city', city )
-			self.city = city
-			
-			value = self.city.strip( )
-			
-			if not value:
-				raise ValueError( 'city cannot be empty.' )
-			
-			if '/' in value or '\\' in value:
-				raise ValueError( 'city cannot contain path separators.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_city( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_state( self, state: str ) -> str:
-		"""Validate state.
-
-		Purpose:
-		    Validates and normalizes state before it is used in EPA UV Index current and forecast data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    state: State name or abbreviation used to locate or filter provider records.
-
-		Returns:
-		    str: Validated state value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'state', state )
-			self.state = state
-			
-			value = self.state.strip( ).upper( )
-			
-			if not re.fullmatch( r'[A-Z]{2}', value ):
-				raise ValueError( 'state must be a two-letter abbreviation.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_state( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def shape_rows( self, records: List[ Dict[ str, Any ] ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape rows.
 
@@ -23082,7 +20654,6 @@ class UvIndex( Fetcher ):
 			self.url = url
 			throw_if( 'params', params )
 			
-			self.url = self.url.strip( )
 			self.params = params
 			self.timeout = time
 			
@@ -23140,7 +20711,8 @@ class UvIndex( Fetcher ):
 			self.zip_code = zip_code
 			
 			self.mode = 'daily-zip'
-			self.zip_code = self.validate_zip_code( self.zip_code )
+			if not isinstance( self.zip_code, str ) or not re.fullmatch( r'[0-9]{5}(?:-[0-9]{4})?', self.zip_code ):
+				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
 			self.endpoint = 'getEnvirofactsUVDAILY'
 			self.timeout = time
 			self.params = {
@@ -23201,8 +20773,10 @@ class UvIndex( Fetcher ):
 			self.state = state
 			
 			self.mode = 'daily-city-state'
-			self.city = self.validate_city( self.city )
-			self.state = self.validate_state( self.state )
+			if not isinstance( self.city, str ) or self.city != self.city.strip( ) or self.city in { '.', '..' } or '/' in self.city or '\\' in self.city:
+				raise ValueError( 'city must be a nonblank name without surrounding whitespace or path separators.' )
+			if not isinstance( self.state, str ) or not re.fullmatch( r'[A-Z]{2}', self.state ):
+				raise ValueError( 'state must be a two-letter uppercase abbreviation.' )
 			self.endpoint = 'getEnvirofactsUVDAILY'
 			self.timeout = time
 			self.params = {
@@ -23263,7 +20837,8 @@ class UvIndex( Fetcher ):
 			self.zip_code = zip_code
 			
 			self.mode = 'hourly-zip'
-			self.zip_code = self.validate_zip_code( self.zip_code )
+			if not isinstance( self.zip_code, str ) or not re.fullmatch( r'[0-9]{5}(?:-[0-9]{4})?', self.zip_code ):
+				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
 			self.endpoint = 'getEnvirofactsUVHOURLY'
 			self.timeout = time
 			self.params = {
@@ -23324,8 +20899,10 @@ class UvIndex( Fetcher ):
 			self.state = state
 			
 			self.mode = 'hourly-city-state'
-			self.city = self.validate_city( self.city )
-			self.state = self.validate_state( self.state )
+			if not isinstance( self.city, str ) or self.city != self.city.strip( ) or self.city in { '.', '..' } or '/' in self.city or '\\' in self.city:
+				raise ValueError( 'city must be a nonblank name without surrounding whitespace or path separators.' )
+			if not isinstance( self.state, str ) or not re.fullmatch( r'[A-Z]{2}', self.state ):
+				raise ValueError( 'state must be a two-letter uppercase abbreviation.' )
 			self.endpoint = 'getEnvirofactsUVHOURLY'
 			self.timeout = time
 			self.params = {
@@ -23387,7 +20964,7 @@ class UvIndex( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = self.validate_mode( mode )
+			self.mode = mode
 			
 			if self.mode == 'daily-zip':
 				return self.fetch_daily_zip(
@@ -24089,7 +21666,7 @@ class PurpleAir( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = mode.strip( ).lower( )
+			self.mode = mode
 			
 			if self.mode == 'sensors':
 				return self.fetch_sensors(
@@ -24287,293 +21864,13 @@ class OpenAQ( Fetcher ):
 		return [ 'base_url', 'api_key', 'mode', 'endpoint', 'location_id', 'parameter_id',
 				'country_id', 'coordinates', 'radius', 'providers_id', 'parameters_id', 'limit',
 				'page', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_mode', 'validate_endpoint', 'validate_positive_integer',
-				'validate_non_negative_integer', 'validate_coordinates', 'validate_radius',
+				'headers', 
 				'coalesce_results', 'shape_resource_rows', 'shape_location_rows',
 				'shape_latest_rows', 'summarize_rows', 'package_response', 'request',
 				'fetch_countries', 'fetch_providers', 'fetch_parameters', 'fetch_parameter_latest',
 				'fetch_locations', 'fetch_latest', 'fetch', 'create_schema' ]
 	
-	def validate_mode( self, mode: str ) -> str:
-		"""Validate mode.
 
-		Purpose:
-		    Validates and normalizes mode before it is used in OpenAQ location, measurement, and air-
-		    quality records. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    mode: Operation mode used to select the provider or processing workflow.
-
-		Returns:
-		    str: Validated mode value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'mode', mode )
-			self.mode = mode
-			
-			value = self.mode.strip( ).lower( )
-			allowed = {
-					'countries',
-					'providers',
-					'parameters',
-					'parameter_latest',
-					'locations',
-					'latest'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					'Unsupported OpenAQ mode. Use countries, providers, parameters, '
-					'parameter_latest, locations, or latest.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = "validate_mode( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
-
-		Purpose:
-		    Validates and normalizes endpoint before it is used in OpenAQ location, measurement, and air-
-		    quality records. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).strip( '/' )
-			
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			if not re.fullmatch(
-					r'(countries|providers|parameters|locations|'
-					r'parameters/\d+/latest|locations/\d+/latest)',
-					value
-			):
-				raise ValueError(
-					'Unsupported OpenAQ endpoint path.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_positive_integer( self, name: str, value: Any,
-			maximum: int | None = None ) -> int:
-		"""Validate positive integer.
-
-		Purpose:
-		    Validates and normalizes positive integer before it is used in OpenAQ location, measurement,
-		    and air-quality records. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-		    maximum: Largest integer value accepted by the validation rule.
-
-		Returns:
-		    int: Validated positive integer value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( self.name, self.value )
-			
-			number = int( self.value )
-			
-			if number < 1:
-				raise ValueError( f'{name} must be greater than or equal to 1.' )
-			
-			if maximum is not None and number > int( maximum ):
-				raise ValueError( f'{name} must be less than or equal to {maximum}.' )
-			
-			return number
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = (
-					'validate_positive_integer( self, *args, **kwargs ) -> int'
-			)
-			raise exception
-	
-	def validate_non_negative_integer( self, name: str, value: Any ) -> int:
-		"""Validate non negative integer.
-
-		Purpose:
-		    Validates and normalizes non negative integer before it is used in OpenAQ location,
-		    measurement, and air-quality records. The method converts incoming values to the expected
-		    representation, enforces visible range or format constraints, and returns the checked value
-		    for request construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    int: Validated non negative integer value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			
-			if self.value is None:
-				raise ValueError( f'{name} cannot be None.' )
-			
-			number = int( self.value )
-			
-			if number < 0:
-				raise ValueError( f'{name} must be greater than or equal to 0.' )
-			
-			return number
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = (
-					'validate_non_negative_integer( self, *args, **kwargs ) -> int'
-			)
-			raise exception
-	
-	def validate_coordinates( self, coordinates: str='' ) -> str:
-		"""Validate coordinates.
-
-		Purpose:
-		    Validates and normalizes coordinates before it is used in OpenAQ location, measurement, and
-		    air-quality records. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    coordinates: Latitude/longitude coordinate string used by the provider.
-
-		Returns:
-		    str: Validated coordinates value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = (coordinates or '').strip( )
-			
-			if not value:
-				return ''
-			
-			parts = [
-					part.strip( )
-					for part in value.split( ',' )
-			]
-			
-			if len( parts ) != 2:
-				raise ValueError( 'coordinates must use latitude,longitude format.' )
-			
-			latitude = float( parts[ 0 ] )
-			longitude = float( parts[ 1 ] )
-			
-			if latitude < -90.0 or latitude > 90.0:
-				raise ValueError( 'coordinates latitude must be between -90 and 90.' )
-			
-			if longitude < -180.0 or longitude > 180.0:
-				raise ValueError( 'coordinates longitude must be between -180 and 180.' )
-			
-			return f'{latitude},{longitude}'
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = "validate_coordinates( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_radius( self, radius: int ) -> int:
-		"""Validate radius.
-
-		Purpose:
-		    Validates and normalizes radius before it is used in OpenAQ location, measurement, and air-
-		    quality records. The method converts incoming values to the expected representation, enforces
-		    visible range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    radius: Search radius in the units specified by the operation.
-
-		Returns:
-		    int: Validated radius value.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'radius', radius )
-			self.radius = radius
-			value = self.validate_positive_integer(
-				name='radius',
-				value=self.radius,
-				maximum=100000
-			)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenAQ'
-			exception.method = "validate_radius( self, *args, **kwargs ) -> int"
-			raise exception
-	
 	def coalesce_results( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce results.
 
@@ -24957,7 +22254,8 @@ class OpenAQ( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if not isinstance( self.endpoint, str ) or not re.fullmatch( r'(countries|providers|parameters|locations|parameters/\d+/latest|locations/\d+/latest)', self.endpoint ):
+				raise ValueError( 'Unsupported OpenAQ endpoint path.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { }
@@ -25016,10 +22314,10 @@ class OpenAQ( Fetcher ):
 		"""
 		try:
 			self.mode = 'countries'
-			self.providers_id = (providers_id or '').strip( )
-			self.parameters_id = (parameters_id or '').strip( )
-			self.limit = self.validate_positive_integer( 'limit', limit, maximum=1000 )
-			self.page = self.validate_positive_integer( 'page', page )
+			self.providers_id = providers_id
+			self.parameters_id = parameters_id
+			self.limit = limit
+			self.page = page
 			self.timeout = time
 			
 			self.request( endpoint='countries', params={ 'providers_id': self.providers_id,
@@ -25062,8 +22360,8 @@ class OpenAQ( Fetcher ):
 		"""
 		try:
 			self.mode = 'providers'
-			self.limit = self.validate_positive_integer( 'limit', limit, maximum=1000 )
-			self.page = self.validate_positive_integer( 'page', page )
+			self.limit = limit
+			self.page = page
 			self.timeout = time
 			
 			self.request( endpoint='providers', params={ 'limit': self.limit,
@@ -25105,8 +22403,8 @@ class OpenAQ( Fetcher ):
 		"""
 		try:
 			self.mode = 'parameters'
-			self.limit = self.validate_positive_integer( 'limit', limit, maximum=1000 )
-			self.page = self.validate_positive_integer( 'page', page )
+			self.limit = limit
+			self.page = page
 			self.timeout = time
 			
 			self.request( endpoint='parameters', params={ 'limit': self.limit,
@@ -25151,10 +22449,8 @@ class OpenAQ( Fetcher ):
 			throw_if( 'parameter_id', parameter_id )
 			self.parameter_id = parameter_id
 			self.mode = 'parameter_latest'
-			self.parameter_id = self.validate_positive_integer( name='parameter_id',
-				value=self.parameter_id )
-			self.limit = self.validate_positive_integer( 'limit', limit, maximum=1000 )
-			self.page = self.validate_positive_integer( 'page', page )
+			self.limit = limit
+			self.page = page
 			self.timeout = time
 			
 			self.request( endpoint=f'parameters/{self.parameter_id}/latest', params={
@@ -25205,14 +22501,13 @@ class OpenAQ( Fetcher ):
 		"""
 		try:
 			self.mode = 'locations'
-			self.country_id = ( None if country_id is None
-					else self.validate_positive_integer( 'country_id', country_id ) )
-			self.coordinates = self.validate_coordinates( coordinates )
-			self.radius = self.validate_radius( radius )
-			self.providers_id = (providers_id or '').strip( )
-			self.parameters_id = (parameters_id or '').strip( )
-			self.limit = self.validate_positive_integer( 'limit', limit, maximum=1000 )
-			self.page = self.validate_positive_integer( 'page', page )
+			self.country_id = country_id
+			self.coordinates = coordinates
+			self.radius = radius
+			self.providers_id = providers_id
+			self.parameters_id = parameters_id
+			self.limit = limit
+			self.page = page
 			self.timeout = time
 			
 			self.request( endpoint='locations', params={ 'country_id': self.country_id,
@@ -25258,8 +22553,6 @@ class OpenAQ( Fetcher ):
 			throw_if( 'location_id', location_id )
 			self.location_id = location_id
 			self.mode = 'latest'
-			self.location_id = self.validate_positive_integer( name='location_id',
-				value=self.location_id )
 			self.timeout = time
 			self.request( endpoint=f'locations/{self.location_id}/latest', params={ },
 				time=self.timeout )
@@ -25311,7 +22604,7 @@ class OpenAQ( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = self.validate_mode( mode )
+			self.mode = mode
 			if self.mode == 'countries':
 				return self.fetch_countries( providers_id=providers_id,
 					parameters_id=parameters_id, limit=limit, page=page, time=time )
@@ -25476,243 +22769,14 @@ class Firms( Fetcher ):
 		"""
 		return [ 'base_url', 'map_key', 'mode', 'source', 'area_coordinates', 'day_range', 'date',
 				'sensor', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_mode', 'validate_source',
-				'validate_sensor', 'validate_day_range', 'validate_date',
-				'validate_area_coordinates', 'csv_to_rows', 'summarize_rows', 'package_response',
+				'headers', 
+				
+				'csv_to_rows', 'summarize_rows', 'package_response',
 				'request_csv', 'fetch_area', 'fetch_data_availability', 'fetch', 'create_schema' ]
 	
-	def validate_mode( self, mode: str ) -> str:
-		"""Validate mode.
 
-		Purpose:
-		    Validates and normalizes mode before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
 
-		Args:
-		    mode: Operation mode used to select the provider or processing workflow.
 
-		Returns:
-		    str: Validated mode value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'mode', mode )
-			self.mode = mode
-			value = self.mode.strip( ).lower( )
-			allowed = { 'area', 'data-availability' }
-			if value not in allowed:
-				raise ValueError( "Unsupported FIRMS mode. Use 'area' or 'data-availability'." )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_mode( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_source( self, source: str ) -> str:
-		"""Validate source.
-
-		Purpose:
-		    Validates and normalizes source before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
-
-		Args:
-		    source: Provider source identifier used to restrict or classify results.
-
-		Returns:
-		    str: Validated source value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'source', source )
-			self.source = source
-			
-			value = self.source.strip( ).upper( )
-			allowed = { 'LANDSAT_NRT', 'MODIS_NRT', 'MODIS_SP', 'VIIRS_NOAA20_NRT',
-					'VIIRS_NOAA20_SP', 'VIIRS_NOAA21_NRT', 'VIIRS_SNPP_NRT', 'VIIRS_SNPP_SP' }
-			
-			if value not in allowed:
-				raise ValueError( 'Unsupported FIRMS source. Use one of the app-supported '
-				                  'LANDSAT, MODIS, or VIIRS source identifiers.' )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_source( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_sensor( self, sensor: str ) -> str:
-		"""Validate sensor.
-
-		Purpose:
-		    Validates and normalizes sensor before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
-
-		Args:
-		    sensor: Sensor or instrument filter applied to provider results.
-
-		Returns:
-		    str: Validated sensor value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'sensor', sensor )
-			self.sensor = sensor
-			value = self.sensor.strip( ).upper( )
-			allowed = { 'ALL', 'LANDSAT', 'MODIS', 'VIIRS_SNPP', 'VIIRS_NOAA20', 'VIIRS_NOAA21' }
-			if value not in allowed:
-				raise ValueError( 'Unsupported FIRMS sensor. Use ALL, LANDSAT, MODIS, '
-				                  'VIIRS_SNPP, VIIRS_NOAA20, or VIIRS_NOAA21.' )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_sensor( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_day_range( self, day_range: int ) -> int:
-		"""Validate day range.
-
-		Purpose:
-		    Validates and normalizes day range before it is used in NASA FIRMS active fire data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    day_range: Number of days included in the FIRMS active-fire request.
-
-		Returns:
-		    int: Validated day range value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'day_range', day_range )
-			self.day_range = day_range
-			value = self.day_range
-			if value < 1 or value > 5:
-				raise ValueError( 'day_range must be between 1 and 5.' )
-			
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_day_range( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_date( self, date: str='' ) -> str:
-		"""Validate date.
-
-		Purpose:
-		    Validates and normalizes date before it is used in NASA FIRMS active fire data. The method
-		    converts incoming values to the expected representation, enforces visible range or format
-		    constraints, and returns the checked value for request construction.
-
-		Args:
-		    date: Date used by the provider or processing operation.
-
-		Returns:
-		    str: Validated date value.
-
-		Raises:
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = (date or '').strip( )
-			if not value:
-				return ''
-			
-			dt.datetime.strptime( value, '%Y-%m-%d' )
-			return value
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_date( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_area_coordinates( self, area_coordinates: str='world' ) -> str:
-		"""Validate area coordinates.
-
-		Purpose:
-		    Validates and normalizes area coordinates before it is used in NASA FIRMS active fire data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    area_coordinates: FIRMS area-of-interest coordinates or ``world`` selector.
-
-		Returns:
-		    str: Validated area coordinates value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = area_coordinates.strip( )
-			if value.lower( ) == 'world':
-				return 'world'
-			
-			parts = [ part.strip( ) for part in value.split( ',' ) ]
-			if len( parts ) != 4:
-				raise ValueError( 'area_coordinates must be world or west,south,east,north.' )
-			
-			west, south, east, north = [ float( part ) for part in parts ]
-			if west < -180.0 or west > 180.0:
-				raise ValueError( 'west longitude must be between -180 and 180.' )
-			
-			if east < -180.0 or east > 180.0:
-				raise ValueError( 'east longitude must be between -180 and 180.' )
-			
-			if south < -90.0 or south > 90.0:
-				raise ValueError( 'south latitude must be between -90 and 90.' )
-			
-			if north < -90.0 or north > 90.0:
-				raise ValueError( 'north latitude must be between -90 and 90.' )
-			
-			if west >= east:
-				raise ValueError( 'west longitude must be less than east longitude.' )
-			
-			if south >= north:
-				raise ValueError( 'south latitude must be less than north latitude.' )
-			
-			return f'{west:g},{south:g},{east:g},{north:g}'
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Firms'
-			exception.method = "validate_area_coordinates( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def csv_to_rows( self, csv_text: str ) -> List[ Dict[ str, Any ] ]:
 		"""CSV to rows.
 
@@ -25852,7 +22916,6 @@ class Firms( Fetcher ):
 		try:
 			throw_if( 'url', url )
 			self.url = url
-			self.url = self.url.strip( )
 			self.timeout = time
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
@@ -25901,10 +22964,21 @@ class Firms( Fetcher ):
 			throw_if( 'source', source )
 			self.source = source
 			self.mode = 'area'
-			self.source = self.validate_source( self.source )
-			self.area_coordinates = self.validate_area_coordinates( area_coordinates )
-			self.day_range = self.validate_day_range( day_range )
-			self.date = self.validate_date( date )
+			if self.source not in { 'LANDSAT_NRT', 'MODIS_NRT', 'MODIS_SP', 'VIIRS_NOAA20_NRT',
+					'VIIRS_NOAA20_SP', 'VIIRS_NOAA21_NRT', 'VIIRS_SNPP_NRT', 'VIIRS_SNPP_SP' }:
+				raise ValueError( 'Unsupported FIRMS source.' )
+			self.area_coordinates = area_coordinates
+			if not isinstance( self.area_coordinates, str ):
+				raise ValueError( 'area_coordinates must be a string.' )
+			if self.area_coordinates != 'world':
+				parts = self.area_coordinates.split( ',' )
+				if len( parts ) != 4 or any( not re.fullmatch( r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', part ) for part in parts ):
+					raise ValueError( 'area_coordinates must be world or west,south,east,north.' )
+				west, south, east, north = [ float( part ) for part in parts ]
+				if not -180 <= west < east <= 180 or not -90 <= south < north <= 90:
+					raise ValueError( 'area_coordinates are outside the valid range or order.' )
+			self.day_range = day_range
+			self.date = date
 			self.timeout = time
 			self.params = { 'source': self.source, 'area_coordinates': self.area_coordinates,
 					'day_range': self.day_range, 'date': self.date }
@@ -25948,7 +23022,10 @@ class Firms( Fetcher ):
 		"""
 		try:
 			self.mode = 'data-availability'
-			self.sensor = self.validate_sensor( sensor )
+			throw_if( 'sensor', sensor )
+			self.sensor = sensor
+			if self.sensor not in { 'ALL', 'LANDSAT', 'MODIS', 'VIIRS_SNPP', 'VIIRS_NOAA20', 'VIIRS_NOAA21' }:
+				raise ValueError( 'Unsupported FIRMS sensor.' )
 			self.timeout = time
 			self.params = { 'sensor': self.sensor }
 			self.url = (f'{self.base_url}/data_availability/csv/'
@@ -25997,7 +23074,7 @@ class Firms( Fetcher ):
 		        project error type.
 		"""
 		try:
-			self.mode = self.validate_mode( mode )
+			self.mode = mode
 			if self.mode == 'area':
 				return self.fetch_area( source=source, area_coordinates=area_coordinates,
 					day_range=day_range, date=date, time=time )
@@ -26172,394 +23249,22 @@ class OpenSky( Fetcher ):
 		return [ 'timeout', 'headers', 'response', 'url', 'result', 'query', 'token_url',
 				'base_url', 'client_id', 'client_secret', 'access_token', 'mode', 'endpoint',
 				'icao24', 'airport', 'begin', 'end', 'time_value', 'lamin', 'lomin', 'lamax',
-				'lomax', 'extended', 'params', 'payload', 'agents', 'validate_mode',
-				'validate_endpoint', 'validate_icao24', 'validate_airport', 'validate_epoch',
-				'validate_time_range', 'validate_latitude', 'validate_longitude', 'validate_bbox',
+				'lomax', 'extended', 'params', 'payload', 'agents', 
+				
+				
 				'authenticate', 'request', 'normalize_states',
 				'normalize_flights', 'normalize_track', 'fetch_states', 'fetch_flights_aircraft',
 				'fetch_arrivals_airport', 'fetch_departures_airport', 'fetch_track_aircraft',
 				'fetch', 'create_schema' ]
 	
-	def validate_mode( self, mode: str ) -> str:
-		"""Validate mode.
 
-		Purpose:
-		    Validates and normalizes mode before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
 
-		Args:
-		    mode: Operation mode used to select the provider or processing workflow.
 
-		Returns:
-		    str: Validated mode value.
 
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'mode', mode )
-			self.mode = mode
-			value = self.mode.strip( ).lower( )
-			allowed = { 'states_bbox', 'flights_aircraft', 'arrivals_airport',
-			            'departures_airport',
-					'track_aircraft' }
-			
-			if value not in allowed:
-				raise ValueError( "Unsupported OpenSky mode. Use 'states_bbox', "
-				                  "'flights_aircraft', 'arrivals_airport', "
-				                  "'departures_airport', or 'track_aircraft'." )
-			
-			return value
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_mode( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
 
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
 
-		Returns:
-		    str: Validated endpoint value.
 
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			value = self.endpoint.strip( )
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			allowed = { '/states/all', '/flights/aircraft', '/flights/arrival',
-					'/flights/departure', '/tracks/all' }
-			
-			if value not in allowed:
-				raise ValueError( 'Unsupported OpenSky endpoint path.' )
-			
-			return value
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_icao24( self, icao24: str ) -> str:
-		"""Validate icao24.
-
-		Purpose:
-		    Validates and normalizes icao24 before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    icao24: 24-bit ICAO aircraft transponder address.
-
-		Returns:
-		    str: Validated icao24 value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'icao24', icao24 )
-			self.icao24 = icao24
-			value = self.icao24.strip( ).lower( )
-			if not re.fullmatch( r'[0-9a-f]{6}', value ):
-				raise ValueError( 'icao24 must be a six-character hexadecimal address.' )
-			
-			return value
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_icao24( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_airport( self, airport: str ) -> str:
-		"""Validate airport.
-
-		Purpose:
-		    Validates and normalizes airport before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    airport: ICAO airport identifier used to query arrivals or departures.
-
-		Returns:
-		    str: Validated airport value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'airport', airport )
-			self.airport = airport
-			value = self.airport.strip( ).upper( )
-			if not re.fullmatch( r'[A-Z0-9]{4}', value ):
-				raise ValueError( 'airport must be a four-character ICAO airport code.' )
-			
-			return value
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_airport( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_epoch( self, name: str, value: Any ) -> int:
-		"""Validate epoch.
-
-		Purpose:
-		    Validates and normalizes epoch before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    int: Validated epoch value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( self.name, self.value )
-			
-			number = int( self.value )
-			
-			if number < 0:
-				raise ValueError( f'{name} must be greater than or equal to 0.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_epoch( self, *args, **kwargs ) -> int"
-			raise exception
-	
-	def validate_time_range( self, begin: int, end: int ) -> Tuple[ int, int ]:
-		"""Validate time range.
-
-		Purpose:
-		    Validates and normalizes time range before it is used in OpenSky Network aircraft, airport,
-		    and state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    begin: Beginning Unix timestamp for the requested aviation interval.
-		    end: Ending Unix timestamp for the requested aviation interval.
-
-		Returns:
-		    Tuple[int, int]: Validated time range value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'begin', begin )
-			self.begin = begin
-			throw_if( 'end', end )
-			self.end = end
-			start = self.validate_epoch( 'begin', self.begin )
-			stop = self.validate_epoch( 'end', self.end )
-			
-			if start > stop:
-				raise ValueError( 'begin must be less than or equal to end.' )
-			
-			return start, stop
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = ( 'validate_time_range( self, *args, **kwargs ) -> Tuple[ int, int ]' )
-			raise exception
-	
-	def validate_latitude( self, name: str, value: Any ) -> float:
-		"""Validate latitude.
-
-		Purpose:
-		    Validates and normalizes latitude before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated latitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( self.name, self.value )
-			
-			number = float( self.value )
-			
-			if number < -90.0 or number > 90.0:
-				raise ValueError( f'{name} must be between -90 and 90.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_latitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_longitude( self, name: str, value: Any ) -> float:
-		"""Validate longitude.
-
-		Purpose:
-		    Validates and normalizes longitude before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    name: Argument name included in validation error messages.
-		    value: Candidate argument value to validate.
-
-		Returns:
-		    float: Validated longitude value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'name', name )
-			self.name = name
-			throw_if( 'value', value )
-			self.value = value
-			throw_if( self.name, self.value )
-			
-			number = float( self.value )
-			
-			if number < -180.0 or number > 180.0:
-				raise ValueError( f'{name} must be between -180 and 180.' )
-			
-			return number
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = "validate_longitude( self, *args, **kwargs ) -> float"
-			raise exception
-	
-	def validate_bbox( self, lamin: float, lomin: float,
-			lamax: float, lomax: float ) -> Tuple[ float, float, float, float ]:
-		"""Validate bbox.
-
-		Purpose:
-		    Validates and normalizes bbox before it is used in OpenSky Network aircraft, airport, and
-		    state-vector data. The method converts incoming values to the expected representation,
-		    enforces visible range or format constraints, and returns the checked value for request
-		    construction.
-
-		Args:
-		    lamin: Bounding-box minimum latitude in decimal degrees.
-		    lomin: Bounding-box minimum longitude in decimal degrees.
-		    lamax: Bounding-box maximum latitude in decimal degrees.
-		    lomax: Bounding-box maximum longitude in decimal degrees.
-
-		Returns:
-		    Tuple[float, float, float, float]: Validated bbox value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'lamin', lamin )
-			self.lamin = lamin
-			throw_if( 'lomin', lomin )
-			self.lomin = lomin
-			throw_if( 'lamax', lamax )
-			self.lamax = lamax
-			throw_if( 'lomax', lomax )
-			self.lomax = lomax
-			min_lat = self.validate_latitude( 'lamin', self.lamin )
-			min_lon = self.validate_longitude( 'lomin', self.lomin )
-			max_lat = self.validate_latitude( 'lamax', self.lamax )
-			max_lon = self.validate_longitude( 'lomax', self.lomax )
-			
-			if min_lat >= max_lat:
-				raise ValueError( 'lamin must be less than lamax.' )
-			
-			if min_lon >= max_lon:
-				raise ValueError( 'lomin must be less than lomax.' )
-			
-			return min_lat, min_lon, max_lat, max_lon
-		
-		except Exception as exc:
-			exception = Error( exc )
-			exception.module = 'fetchers'
-			exception.cause = 'OpenSky'
-			exception.method = (
-					'validate_bbox( self, *args, **kwargs ) '
-					'-> Tuple[ float, float, float, float ]'
-			)
-			raise exception
-	
 	def authenticate( self ) -> str | None:
 		"""Authenticate.
 
@@ -26634,7 +23339,9 @@ class OpenSky( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if self.endpoint not in { '/states/all', '/flights/aircraft', '/flights/arrival',
+					'/flights/departure', '/tracks/all' }:
+				raise ValueError( 'Unsupported OpenSky endpoint path.' )
 			self.authenticate( )
 			
 			self.url = f'{self.base_url}{self.endpoint}'
@@ -26885,10 +23592,13 @@ class OpenSky( Fetcher ):
 		"""
 		try:
 			self.mode = 'states_bbox'
-			self.icao24 = self.validate_icao24( icao24 ) if (icao24 or '').strip( ) else ''
-			self.time_value = (
-					self.validate_epoch( 'time_value', time_value ) if time_value is not None else
-					None)
+			self.icao24 = icao24
+			if self.icao24 != '':
+				if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+					raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
+			self.time_value = time_value
+			if self.time_value is not None and (type( self.time_value ) is not int or self.time_value < 0):
+				raise ValueError( 'time_value must be a nonnegative integer timestamp.' )
 			self.extended = extended
 			
 			self.params = { }
@@ -26907,8 +23617,11 @@ class OpenSky( Fetcher ):
 				raise ValueError( 'lamin, lomin, lamax, and lomax must all be supplied together.' )
 			
 			if has_bbox:
-				self.lamin, self.lomin, self.lamax, self.lomax = self.validate_bbox( lamin=lamin,
-					lomin=lomin, lamax=lamax, lomax=lomax )
+				self.lamin, self.lomin, self.lamax, self.lomax = lamin, lomin, lamax, lomax
+				if any( type( value ) not in (int, float) for value in (self.lamin, self.lomin, self.lamax, self.lomax) ):
+					raise ValueError( 'Bounding box coordinates must be numeric.' )
+				if not -90 <= self.lamin < self.lamax <= 90 or not -180 <= self.lomin < self.lomax <= 180:
+					raise ValueError( 'Bounding box coordinates are outside the valid range or order.' )
 				self.params[ 'lamin' ] = self.lamin
 				self.params[ 'lomin' ] = self.lomin
 				self.params[ 'lamax' ] = self.lamax
@@ -26960,8 +23673,10 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'flights_aircraft'
-			self.icao24 = self.validate_icao24( self.icao24 )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'icao24': self.icao24, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/aircraft', params=self.params )
@@ -27008,8 +23723,10 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'arrivals_airport'
-			self.airport = self.validate_airport( self.airport )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
+				raise ValueError( 'airport must be a four-character ICAO airport code.' )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/arrival', params=self.params )
@@ -27056,8 +23773,10 @@ class OpenSky( Fetcher ):
 			throw_if( 'end', end )
 			self.end = end
 			self.mode = 'departures_airport'
-			self.airport = self.validate_airport( self.airport )
-			self.begin, self.end = self.validate_time_range( self.begin, self.end )
+			if not isinstance( self.airport, str ) or not re.fullmatch( r'[A-Z0-9]{4}', self.airport ):
+				raise ValueError( 'airport must be a four-character ICAO airport code.' )
+			if type( self.begin ) is not int or type( self.end ) is not int or not 0 <= self.begin <= self.end:
+				raise ValueError( 'begin and end must be nonnegative integer timestamps in chronological order.' )
 			self.params = { 'airport': self.airport, 'begin': self.begin, 'end': self.end, }
 			
 			self.payload = self.request( '/flights/departure', params=self.params )
@@ -27098,9 +23817,11 @@ class OpenSky( Fetcher ):
 			throw_if( 'icao24', icao24 )
 			self.icao24 = icao24
 			self.mode = 'track_aircraft'
-			self.icao24 = self.validate_icao24( self.icao24 )
-			self.time_value = (
-				self.validate_epoch( 'time_value', time_value ) if time_value is not None else 0)
+			if not isinstance( self.icao24, str ) or not re.fullmatch( r'[0-9a-f]{6}', self.icao24 ):
+				raise ValueError( 'icao24 must be a six-character lowercase hexadecimal address.' )
+			self.time_value = time_value if time_value is not None else 0
+			if type( self.time_value ) is not int or self.time_value < 0:
+				raise ValueError( 'time_value must be a nonnegative integer timestamp.' )
 			self.params = { 'icao24': self.icao24, 'time': self.time_value, }
 			
 			self.payload = self.request( '/tracks/all', params=self.params )
@@ -27157,7 +23878,7 @@ class OpenSky( Fetcher ):
 		"""
 		try:
 			self.timeout = time
-			self.mode = self.validate_mode( mode )
+			self.mode = mode
 			
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
