@@ -11882,90 +11882,16 @@ class Socrata( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'normalize_domain',
-				'normalize_dataset_id',
+				
+				
 				'fetch_metadata',
 				'fetch_rows',
 				'fetch',
 				'create_schema'
 		]
 	
-	def normalize_domain( self, domain: str ) -> str:
-		"""Normalize domain.
 
-		Purpose:
-		    Converts domain into the canonical format expected by the Socrata request workflow. The method
-		    standardizes caller input before it is used in endpoint paths, query parameters, filters, or
-		    response processing.
 
-		Args:
-		    domain: Provider domain or host containing the requested dataset.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'domain', domain )
-			self.domain = domain
-			
-			value = self.domain.strip( )
-			value = value.replace( 'https://', '' ).replace( 'http://', '' ).strip( '/' )
-			
-			if not value or '.' not in value:
-				raise ValueError( 'domain must be a valid Socrata portal domain.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "normalize_domain( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_dataset_id( self, dataset_id: str ) -> str:
-		"""Normalize dataset id.
-
-		Purpose:
-		    Converts dataset id into the canonical format expected by the Socrata request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    dataset_id: Provider dataset identifier.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'dataset_id', dataset_id )
-			self.dataset_id = dataset_id
-			
-			value = self.dataset_id.strip( )
-			value = value.replace( '.json', '' ).strip( '/' )
-			
-			if not value:
-				raise ValueError( 'dataset_id cannot be empty.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Socrata'
-			exception.method = "normalize_dataset_id( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def fetch_metadata( self, domain: str, dataset_id: str,
 			time: int=20 ) -> Dict[ str, Any ] | None:
 		"""Retrieve metadata data.
@@ -11997,8 +11923,10 @@ class Socrata( Fetcher ):
 			self.dataset_id = dataset_id
 			
 			self.mode = 'metadata'
-			self.domain = self.normalize_domain( self.domain )
-			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
+			if not isinstance( self.domain, str ) or not re.fullmatch( r'[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+', self.domain ):
+				raise ValueError( 'domain must be a portal hostname without a scheme or path.' )
+			if not isinstance( self.dataset_id, str ) or not re.fullmatch( r'[a-z0-9]{4}-[a-z0-9]{4}', self.dataset_id ):
+				raise ValueError( 'dataset_id must be a canonical Socrata four-by-four identifier.' )
 			self.timeout = time
 			self.url = self.metadata_url.format(
 				domain=self.domain,
@@ -12078,8 +12006,10 @@ class Socrata( Fetcher ):
 			self.dataset_id = dataset_id
 			
 			self.mode = 'rows'
-			self.domain = self.normalize_domain( self.domain )
-			self.dataset_id = self.normalize_dataset_id( self.dataset_id )
+			if not isinstance( self.domain, str ) or not re.fullmatch( r'[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+', self.domain ):
+				raise ValueError( 'domain must be a portal hostname without a scheme or path.' )
+			if not isinstance( self.dataset_id, str ) or not re.fullmatch( r'[a-z0-9]{4}-[a-z0-9]{4}', self.dataset_id ):
+				raise ValueError( 'dataset_id must be a canonical Socrata four-by-four identifier.' )
 			self.select_clause = select
 			self.where_clause = where
 			self.order_clause = order
@@ -19402,93 +19332,13 @@ class EnviroFacts( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'table_name', 'state_code', 'facility_name', 'limit', 'path',
 				'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents', 'headers',
-				'validate_table_name', 'validate_state_code',
+				
 				'resolve_table_path', 'shape_rows', 'summarize_rows', 'package_response',
 				 'request',
 				'fetch_table', 'fetch', 'create_schema' ]
 	
-	def validate_table_name( self, table_name: str ) -> str:
-		"""Validate table name.
 
-		Purpose:
-		    Validates and normalizes table name before it is used in EPA Envirofacts table and facility
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
 
-		Args:
-		    table_name: Envirofacts table or resource name to query.
-
-		Returns:
-		    str: Validated table name value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'table_name', table_name )
-			self.table_name = table_name
-			
-			value = self.table_name.strip( ).upper( )
-			allowed = {
-					'TRI_FACILITY',
-					'TRI_RELEASE',
-					'EF_W_EMISSIONS_SOURCE_GHG'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					'Unsupported Envirofacts table. Use TRI_FACILITY, TRI_RELEASE, '
-					'or EF_W_EMISSIONS_SOURCE_GHG.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EnviroFacts'
-			exception.method = "validate_table_name( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_state_code( self, state_code: str='' ) -> str:
-		"""Validate state code.
-
-		Purpose:
-		    Validates and normalizes state code before it is used in EPA Envirofacts table and facility
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    state_code: State code used to restrict provider records.
-
-		Returns:
-		    str: Validated state code value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			value = (state_code or '').strip( ).upper( )
-			
-			if not value:
-				return ''
-			
-			if not re.fullmatch( r'[A-Z]{2}', value ):
-				raise ValueError( 'state_code must be blank or a two-letter code.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'EnviroFacts'
-			exception.method = "validate_state_code( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def resolve_table_path( self, table_name: str, state_code: str='',
 			facility_name: str='', limit: int=25 ) -> str:
 		"""Resolve table path.
@@ -19512,8 +19362,11 @@ class EnviroFacts( Fetcher ):
 		try:
 			throw_if( 'table_name', table_name )
 			self.table_name = table_name
-			self.table_name = self.validate_table_name( self.table_name )
-			self.state_code = self.validate_state_code( state_code )
+			if not isinstance( self.table_name, str ) or self.table_name not in { 'TRI_FACILITY', 'TRI_RELEASE', 'EF_W_EMISSIONS_SOURCE_GHG' }:
+				raise ValueError( 'Unsupported Envirofacts table.' )
+			self.state_code = state_code
+			if not isinstance( self.state_code, str ) or (self.state_code != '' and not re.fullmatch( r'[A-Z]{2}', self.state_code )):
+				raise ValueError( 'state_code must be blank or a two-letter uppercase code.' )
 			self.facility_name = facility_name
 			self.limit = limit
 			
@@ -19961,100 +19814,13 @@ class TidesAndCurrents( Fetcher ):
 		return [ 'data_url', 'metadata_url', 'mode', 'station_id', 'begin_date', 'end_date',
 				'datum', 'units', 'time_zone', 'interval', 'params', 'payload', 'result',
 				'response', 'url', 'timeout', 'agents', 'headers', 
-				'validate_station_id', 'validate_date_range', 
+				
 				'shape_station_rows', 'shape_data_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_station',
 				'fetch_water_level', 'fetch_tide_predictions', 'fetch', 'create_schema' ]
 	
-	def validate_station_id( self, station_id: str ) -> str:
-		"""Validate station id.
 
-		Purpose:
-		    Validates and normalizes station id before it is used in NOAA tides, currents, and station
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
 
-		Args:
-		    station_id: Provider identifier for the selected station.
-
-		Returns:
-		    str: Validated station id value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'station_id', station_id )
-			self.station_id = station_id
-			
-			value = self.station_id.strip( )
-			
-			if not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', value ):
-				raise ValueError(
-					'station_id must contain 3 to 20 letters, digits, underscores, '
-					'or hyphens.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = "validate_station_id( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_date_range( self, begin_date: str, end_date: str ) -> Tuple[ str, str ]:
-		"""Validate date range.
-
-		Purpose:
-		    Validates and normalizes date range before it is used in NOAA tides, currents, and station
-		    data. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    begin_date: Beginning date for the requested interval, in the provider-supported format.
-		    end_date: Inclusive end date for the requested time range, in the provider-supported format.
-
-		Returns:
-		    Tuple[str, str]: Validated date range value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'begin_date', begin_date )
-			self.begin_date = begin_date
-			throw_if( 'end_date', end_date )
-			self.end_date = end_date
-			
-			begin_value = self.begin_date.strip( )
-			end_value = self.end_date.strip( )
-			
-			if not re.fullmatch( r'\d{8}', begin_value ):
-				raise ValueError( 'begin_date must use YYYYMMDD format.' )
-			
-			if not re.fullmatch( r'\d{8}', end_value ):
-				raise ValueError( 'end_date must use YYYYMMDD format.' )
-			
-			if begin_value > end_value:
-				raise ValueError( 'begin_date must be on or before end_date.' )
-			
-			return begin_value, end_value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'TidesAndCurrents'
-			exception.method = (
-					'validate_date_range( self, *args, **kwargs ) -> Tuple[ str, str ]'
-			)
-			raise exception
-	
 	def shape_station_rows( self, payload: Dict[ str, Any ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape station rows.
 
@@ -20343,7 +20109,8 @@ class TidesAndCurrents( Fetcher ):
 			self.station_id = station_id
 			
 			self.mode = 'station'
-			self.station_id = self.validate_station_id( self.station_id )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
 			self.timeout = time
 			self.request( url=f'{self.metadata_url}/stations/{self.station_id}.json', params={ },
 				time=self.timeout )
@@ -20397,9 +20164,12 @@ class TidesAndCurrents( Fetcher ):
 			throw_if( 'end_date', end_date )
 			self.end_date = end_date
 			self.mode = 'water-level'
-			self.station_id = self.validate_station_id( self.station_id )
-			self.begin_date, self.end_date = self.validate_date_range( self.begin_date,
-				self.end_date )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
+			if not isinstance( self.begin_date, str ) or not isinstance( self.end_date, str ) or not re.fullmatch( r'[0-9]{8}', self.begin_date ) or not re.fullmatch( r'[0-9]{8}', self.end_date ):
+				raise ValueError( 'Dates must use YYYYMMDD format.' )
+			if dt.datetime.strptime( self.begin_date, '%Y%m%d' ) > dt.datetime.strptime( self.end_date, '%Y%m%d' ):
+				raise ValueError( 'begin_date must be on or before end_date.' )
 			self.datum = datum
 			self.units = units
 			self.time_zone = time_zone
@@ -20462,9 +20232,12 @@ class TidesAndCurrents( Fetcher ):
 			throw_if( 'end_date', end_date )
 			self.end_date = end_date
 			self.mode = 'tide-predictions'
-			self.station_id = self.validate_station_id( self.station_id )
-			self.begin_date, self.end_date = self.validate_date_range( self.begin_date,
-				self.end_date )
+			if not isinstance( self.station_id, str ) or not re.fullmatch( r'[A-Za-z0-9_-]{3,20}', self.station_id ):
+				raise ValueError( 'station_id must contain 3 to 20 letters, digits, underscores, or hyphens.' )
+			if not isinstance( self.begin_date, str ) or not isinstance( self.end_date, str ) or not re.fullmatch( r'[0-9]{8}', self.begin_date ) or not re.fullmatch( r'[0-9]{8}', self.end_date ):
+				raise ValueError( 'Dates must use YYYYMMDD format.' )
+			if dt.datetime.strptime( self.begin_date, '%Y%m%d' ) > dt.datetime.strptime( self.end_date, '%Y%m%d' ):
+				raise ValueError( 'begin_date must be on or before end_date.' )
 			self.datum = datum
 			self.units = units
 			self.time_zone = time_zone
@@ -20687,125 +20460,14 @@ class UvIndex( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'zip_code', 'city', 'state', 'endpoint', 'params', 'payload',
 				'result', 'response', 'url', 'timeout', 'agents', 'headers', 
-				'validate_zip_code', 'validate_city', 'validate_state', 'shape_rows',
+				'shape_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_daily_zip',
 				'fetch_daily_city_state', 'fetch_hourly_zip', 'fetch_hourly_city_state', 'fetch',
 				'create_schema' ]
 	
-	def validate_zip_code( self, zip_code: str ) -> str:
-		"""Validate zip code.
 
-		Purpose:
-		    Validates and normalizes zip code before it is used in EPA UV Index current and forecast data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
 
-		Args:
-		    zip_code: Provider code identifying or filtering zip.
 
-		Returns:
-		    str: Validated zip code value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'zip_code', zip_code )
-			self.zip_code = zip_code
-			
-			value = self.zip_code.strip( )
-			
-			if not re.fullmatch( r'\d{5}(?:-\d{4})?', value ):
-				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_zip_code( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_city( self, city: str ) -> str:
-		"""Validate city.
-
-		Purpose:
-		    Validates and normalizes city before it is used in EPA UV Index current and forecast data. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    city: City name used to locate or filter provider records.
-
-		Returns:
-		    str: Validated city value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'city', city )
-			self.city = city
-			
-			value = self.city.strip( )
-			
-			if not value:
-				raise ValueError( 'city cannot be empty.' )
-			
-			if '/' in value or '\\' in value:
-				raise ValueError( 'city cannot contain path separators.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_city( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def validate_state( self, state: str ) -> str:
-		"""Validate state.
-
-		Purpose:
-		    Validates and normalizes state before it is used in EPA UV Index current and forecast data.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    state: State name or abbreviation used to locate or filter provider records.
-
-		Returns:
-		    str: Validated state value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'state', state )
-			self.state = state
-			
-			value = self.state.strip( ).upper( )
-			
-			if not re.fullmatch( r'[A-Z]{2}', value ):
-				raise ValueError( 'state must be a two-letter abbreviation.' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'UvIndex'
-			exception.method = "validate_state( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def shape_rows( self, records: List[ Dict[ str, Any ] ] ) -> List[ Dict[ str, Any ] ]:
 		"""Shape rows.
 
@@ -21049,7 +20711,8 @@ class UvIndex( Fetcher ):
 			self.zip_code = zip_code
 			
 			self.mode = 'daily-zip'
-			self.zip_code = self.validate_zip_code( self.zip_code )
+			if not isinstance( self.zip_code, str ) or not re.fullmatch( r'[0-9]{5}(?:-[0-9]{4})?', self.zip_code ):
+				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
 			self.endpoint = 'getEnvirofactsUVDAILY'
 			self.timeout = time
 			self.params = {
@@ -21110,8 +20773,10 @@ class UvIndex( Fetcher ):
 			self.state = state
 			
 			self.mode = 'daily-city-state'
-			self.city = self.validate_city( self.city )
-			self.state = self.validate_state( self.state )
+			if not isinstance( self.city, str ) or self.city != self.city.strip( ) or self.city in { '.', '..' } or '/' in self.city or '\\' in self.city:
+				raise ValueError( 'city must be a nonblank name without surrounding whitespace or path separators.' )
+			if not isinstance( self.state, str ) or not re.fullmatch( r'[A-Z]{2}', self.state ):
+				raise ValueError( 'state must be a two-letter uppercase abbreviation.' )
 			self.endpoint = 'getEnvirofactsUVDAILY'
 			self.timeout = time
 			self.params = {
@@ -21172,7 +20837,8 @@ class UvIndex( Fetcher ):
 			self.zip_code = zip_code
 			
 			self.mode = 'hourly-zip'
-			self.zip_code = self.validate_zip_code( self.zip_code )
+			if not isinstance( self.zip_code, str ) or not re.fullmatch( r'[0-9]{5}(?:-[0-9]{4})?', self.zip_code ):
+				raise ValueError( 'zip_code must be a valid 5-digit ZIP or ZIP+4 value.' )
 			self.endpoint = 'getEnvirofactsUVHOURLY'
 			self.timeout = time
 			self.params = {
@@ -21233,8 +20899,10 @@ class UvIndex( Fetcher ):
 			self.state = state
 			
 			self.mode = 'hourly-city-state'
-			self.city = self.validate_city( self.city )
-			self.state = self.validate_state( self.state )
+			if not isinstance( self.city, str ) or self.city != self.city.strip( ) or self.city in { '.', '..' } or '/' in self.city or '\\' in self.city:
+				raise ValueError( 'city must be a nonblank name without surrounding whitespace or path separators.' )
+			if not isinstance( self.state, str ) or not re.fullmatch( r'[A-Z]{2}', self.state ):
+				raise ValueError( 'state must be a two-letter uppercase abbreviation.' )
 			self.endpoint = 'getEnvirofactsUVHOURLY'
 			self.timeout = time
 			self.params = {
