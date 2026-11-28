@@ -91,8 +91,11 @@ def get_bool( name: str, default: bool = False ) -> bool:
 	Raises:
 		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
-	throw_if( 'name', name if isinstance( name, str ) else None )
-	throw_if( 'default', True if type( default ) is bool else None )
+	throw_if( 'name', name )
+	if not (isinstance( name, str )):
+		raise ValueError( 'Invalid argument "name".' )
+	if not (type( default ) is bool):
+		raise ValueError( 'Invalid argument "default".' )
 	try:
 		value = os.getenv( name )
 		return default if value is None else value.strip( ).lower( ) in (
@@ -123,8 +126,11 @@ def get_int( name: str, default: int ) -> int:
 	Raises:
 		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
-	throw_if( 'name', name if isinstance( name, str ) else None )
-	throw_if( 'default', True if type( default ) is int else None )
+	throw_if( 'name', name )
+	if not (isinstance( name, str )):
+		raise ValueError( 'Invalid argument "name".' )
+	if not (type( default ) is int):
+		raise ValueError( 'Invalid argument "default".' )
 	try:
 		value = os.getenv( name )
 		return default if value in (None, '') else int( value )
@@ -149,8 +155,11 @@ def get_float( name: str, default: float ) -> float:
 	Raises:
 		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
-	throw_if( 'name', name if isinstance( name, str ) else None )
-	throw_if( 'default', True if isinstance( default, (int, float) ) and not isinstance( default, bool ) else None )
+	throw_if( 'name', name )
+	if not (isinstance( name, str )):
+		raise ValueError( 'Invalid argument "name".' )
+	if not (isinstance( default, (int, float) ) and not isinstance( default, bool )):
+		raise ValueError( 'Invalid argument "default".' )
 	try:
 		value = os.getenv( name )
 		return default if value in (None, '') else float( value )
@@ -175,8 +184,11 @@ def get_path( name: str, default: Path ) -> Path:
 	Raises:
 		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
-	throw_if( 'name', name if isinstance( name, str ) else None )
-	throw_if( 'default', True if isinstance( default, Path ) else None )
+	throw_if( 'name', name )
+	if not (isinstance( name, str )):
+		raise ValueError( 'Invalid argument "name".' )
+	if not (isinstance( default, Path )):
+		raise ValueError( 'Invalid argument "default".' )
 	try:
 		value = os.getenv( name )
 		return Path( value ).resolve( ) if value else default.resolve( )
@@ -201,8 +213,11 @@ def get_text( name: str, default: str ) -> str:
 	Raises:
 		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
-	throw_if( 'name', name if isinstance( name, str ) else None )
-	throw_if( 'default', True if isinstance( default, str ) else None )
+	throw_if( 'name', name )
+	if not (isinstance( name, str )):
+		raise ValueError( 'Invalid argument "name".' )
+	if not (isinstance( default, str )):
+		raise ValueError( 'Invalid argument "default".' )
 	try:
 		value = os.getenv( name )
 		return default if value in (None, '') else value
