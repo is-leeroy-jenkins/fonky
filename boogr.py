@@ -53,6 +53,7 @@ import os
 import re
 import sqlite3
 import traceback
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from typing import Any, List
@@ -99,7 +100,7 @@ def redact_credentials( text: str, recognize_fields: bool=True ) -> str:
 		text = re.sub( pattern, '[REDACTED]', text )
 	if not recognize_fields:
 		return text
-	text = re.sub( r"(?i)(\b(?:api[_-]?key|map[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|token|x-app-token|x-api-key)['\"]?\s*[:=]\s*['\"]?)([^&\s'\"<>,;}]+)",
+	text = re.sub( r"(?i)(\b(?:api[_-]?key|api[_-]?token|map[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|token|x-app-token|x-api-key)['\"]?\s*[:=]\s*['\"]?)([^&\s'\"<>,;}]+)",
 		r'\1[REDACTED]', text )
 	text = re.sub( r'(?i)([?&]key=)[^&\s\'"#]+', r'\1[REDACTED]', text )
 	text = re.sub( r'(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]+',
@@ -132,8 +133,18 @@ class Error( Exception ):
 		logged (bool): Whether this error has already been persisted successfully.
 	"""
 	
-	def __init__( self, error: Exception, heading: str=None, cause: str=None,
-			method: str=None, module: str=None ):
+	exception: Exception
+	heading: str | None
+	cause: str | None
+	method: str | None
+	module: str | None
+	type: type[ Exception ]
+	message: str
+	trace: str
+	info: str
+	logged: bool
+
+	def __init__( self, error: Exception, heading: str | None=None, cause: str | None=None, method: str | None=None, module: str | None=None ) -> None:
 		"""Initialize the error wrapper.
 
 		Purpose:
@@ -203,6 +214,11 @@ class Logger( ):
 		values (tuple[Any, ...] | None): Values prepared for the active logging operation.
 	"""
 	
+	path: Path
+	table: str
+	query: str | None
+	values: tuple[ Any, ... ] | None
+
 	def __init__( self ) -> None:
 		"""Initialize the logger.
 
@@ -212,7 +228,7 @@ class Logger( ):
 			connection; connections are created only for bounded setup and write operations.
 		"""
 		self.path = Path( cfg.LOG_PATH ).resolve( )
-		self.table = str( cfg.LOG_FILE or 'Exceptions' )
+		self.table = cfg.LOG_FILE or 'Exceptions'
 		self.query = None
 		self.values = None
 	
@@ -239,7 +255,7 @@ class Logger( ):
 		try:
 			self.path.parent.mkdir( parents=True, exist_ok=True )
 			self.query = f'''
-				CREATE TABLE IF NOT EXISTS {self.table} (
+				CREATE TABLE IF NOT EXISTS "{self.table.replace( chr( 34 ), chr( 34 ) * 2 )}" (
 					id INTEGER PRIMARY KEY AUTOINCREMENT,
 					created TEXT,
 					cause TEXT,
@@ -250,7 +266,7 @@ class Logger( ):
 					trace TEXT
 				)
 			'''
-			with sqlite3.connect( self.path ) as connection:
+			with closing( sqlite3.connect( self.path ) ) as connection:
 				connection.execute( self.query )
 				connection.commit( )
 		except Exception:
@@ -273,7 +289,7 @@ class Logger( ):
 				return None
 			self.create_table( )
 			self.query = f'''
-				INSERT INTO {self.table} (
+				INSERT INTO "{self.table.replace( chr( 34 ), chr( 34 ) * 2 )}" (
 					created,
 					cause,
 					module,
@@ -293,7 +309,7 @@ class Logger( ):
 					error.info,
 					error.trace,
 			)
-			with sqlite3.connect( self.path ) as connection:
+			with closing( sqlite3.connect( self.path ) ) as connection:
 				connection.execute( self.query, self.values )
 				connection.commit( )
 			error.logged = True

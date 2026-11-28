@@ -59,7 +59,7 @@ def throw_if( name: str, value: object ) -> None:
 
 	Purpose:
 		Provides a small, consistent guard for required arguments and configuration values. The
-		function treats falsy values as invalid and raises a ``ValueError`` containing the
+		function treats missing values and blank text as invalid and raises a ``ValueError`` containing the
 		caller-supplied argument or setting name.
 
 	Args:
@@ -67,9 +67,9 @@ def throw_if( name: str, value: object ) -> None:
 		value (object): Value to validate.
 
 	Raises:
-		ValueError: Raised when ``value`` is falsy.
+		ValueError: Raised when ``value`` is None or blank text.
 	"""
-	if not value:
+	if value is None or (isinstance( value, str ) and not value.strip( )):
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
 
 def get_bool( name: str, default: bool = False ) -> bool:
@@ -87,9 +87,13 @@ def get_bool( name: str, default: bool = False ) -> bool:
 
 	Returns:
 		Parsed Boolean value, or the original default value when parsing fails.
+
+	Raises:
+		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
+	throw_if( 'name', name if isinstance( name, str ) else None )
+	throw_if( 'default', True if type( default ) is bool else None )
 	try:
-		throw_if( 'name', name )
 		value = os.getenv( name )
 		return default if value is None else value.strip( ).lower( ) in (
 				'1',
@@ -115,11 +119,15 @@ def get_int( name: str, default: int ) -> int:
 
 	Returns:
 		Parsed integer value or the supplied default value.
+
+	Raises:
+		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
+	throw_if( 'name', name if isinstance( name, str ) else None )
+	throw_if( 'default', True if type( default ) is int else None )
 	try:
-		throw_if( 'name', name )
 		value = os.getenv( name )
-		return default if value in (None, '') else int( str( value ).strip( ) )
+		return default if value in (None, '') else int( value )
 	except Exception:
 		return default
 
@@ -137,11 +145,15 @@ def get_float( name: str, default: float ) -> float:
 
 	Returns:
 		Parsed floating-point value or the supplied default value.
+
+	Raises:
+		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
+	throw_if( 'name', name if isinstance( name, str ) else None )
+	throw_if( 'default', True if isinstance( default, (int, float) ) and not isinstance( default, bool ) else None )
 	try:
-		throw_if( 'name', name )
 		value = os.getenv( name )
-		return default if value in (None, '') else float( str( value ).strip( ) )
+		return default if value in (None, '') else float( value )
 	except Exception:
 		return default
 
@@ -159,10 +171,13 @@ def get_path( name: str, default: Path ) -> Path:
 
 	Returns:
 		Resolved path value or the resolved default path.
+
+	Raises:
+		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
+	throw_if( 'name', name if isinstance( name, str ) else None )
+	throw_if( 'default', True if isinstance( default, Path ) else None )
 	try:
-		throw_if( 'name', name )
-		throw_if( 'default', default )
 		value = os.getenv( name )
 		return Path( value ).resolve( ) if value else default.resolve( )
 	except Exception:
@@ -182,11 +197,15 @@ def get_text( name: str, default: str ) -> str:
 
 	Returns:
 		Environment value or supplied default.
+
+	Raises:
+		ValueError: If the environment variable name or default has an invalid type or value.
 	"""
+	throw_if( 'name', name if isinstance( name, str ) else None )
+	throw_if( 'default', True if isinstance( default, str ) else None )
 	try:
-		throw_if( 'name', name )
 		value = os.getenv( name )
-		return default if value in (None, '') else str( value )
+		return default if value in (None, '') else value
 	except Exception:
 		return default
 
