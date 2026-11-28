@@ -8403,9 +8403,6 @@ class Congress( Fetcher ):
 				'response',
 				'headers',
 				'agents',
-				'normalize_bill_type',
-				'normalize_law_type',
-				'normalize_report_type',
 				'build_params',
 				'request',
 				'fetch_congresses',
@@ -8419,137 +8416,9 @@ class Congress( Fetcher ):
 				'create_schema'
 		]
 	
-	def normalize_bill_type( self, bill_type: str ) -> str:
-		"""Normalize bill type.
 
-		Purpose:
-		    Converts bill type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
 
-		Args:
-		    bill_type: Provider type selector for bill.
 
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'bill_type', bill_type )
-			self.bill_type = bill_type
-			value = (self.bill_type or '').strip( ).lower( )
-			throw_if( 'bill_type', value )
-			
-			allowed = {
-					'hr',
-					's',
-					'hjres',
-					'sjres',
-					'hconres',
-					'sconres',
-					'hres',
-					'sres'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported bill_type. Use 'hr', 's', 'hjres', 'sjres', "
-					"'hconres', 'sconres', 'hres', or 'sres'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_bill_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_law_type( self, law_type: str ) -> str:
-		"""Normalize law type.
-
-		Purpose:
-		    Converts law type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    law_type: Provider type selector for law.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'law_type', law_type )
-			self.law_type = law_type
-			value = (self.law_type or '').strip( ).lower( )
-			throw_if( 'law_type', value )
-			
-			allowed = { 'pub', 'priv' }
-			
-			if value not in allowed:
-				raise ValueError( "Unsupported law_type. Use 'pub' or 'priv'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_law_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
-	def normalize_report_type( self, report_type: str ) -> str:
-		"""Normalize report type.
-
-		Purpose:
-		    Converts report type into the canonical format expected by the Congress request workflow. The
-		    method standardizes caller input before it is used in endpoint paths, query parameters,
-		    filters, or response processing.
-
-		Args:
-		    report_type: Provider type selector for report.
-
-		Returns:
-		    str: Canonical value prepared for request construction or response processing.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'report_type', report_type )
-			self.report_type = report_type
-			value = (self.report_type or '').strip( ).lower( )
-			throw_if( 'report_type', value )
-			
-			allowed = { 'hrpt', 'srpt', 'erpt' }
-			
-			if value not in allowed:
-				raise ValueError(
-					"Unsupported report_type. Use 'hrpt', 'srpt', or 'erpt'."
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'Congress'
-			exception.method = "normalize_report_type( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def build_params( self, limit: int=20, offset: int=0,
 			sort: str='updateDate+desc' ) -> Dict[ str, Any ]:
 		"""Build params.
@@ -8739,7 +8608,8 @@ class Congress( Fetcher ):
 			self.to_date_time = to_date_time
 			
 			if self.bill_type:
-				self.bill_type = self.normalize_bill_type( self.bill_type )
+				if self.bill_type not in { 'hr', 's', 'hjres', 'sjres', 'hconres', 'sconres', 'hres', 'sres' }:
+					raise ValueError( 'Unsupported bill_type.' )
 				self.url = f'{self.base_url}/bill/{self.congress_number}/{self.bill_type}'
 			else:
 				self.url = f'{self.base_url}/bill/{self.congress_number}'
@@ -8803,7 +8673,8 @@ class Congress( Fetcher ):
 			throw_if( 'bill_number', bill_number )
 			
 			self.congress_number = congress
-			self.bill_type = self.normalize_bill_type( self.bill_type )
+			if self.bill_type not in { 'hr', 's', 'hjres', 'sjres', 'hconres', 'sconres', 'hres', 'sres' }:
+				raise ValueError( 'Unsupported bill_type.' )
 			self.bill_number = bill_number
 			self.url = (
 					f'{self.base_url}/bill/{self.congress_number}/'
@@ -8863,7 +8734,8 @@ class Congress( Fetcher ):
 			self.law_type = law_type
 			
 			if self.law_type:
-				self.law_type = self.normalize_law_type( self.law_type )
+				if self.law_type not in { 'pub', 'priv' }:
+					raise ValueError( 'Unsupported law_type.' )
 				self.url = f'{self.base_url}/law/{self.congress_number}/{self.law_type}'
 			else:
 				self.url = f'{self.base_url}/law/{self.congress_number}'
@@ -8921,7 +8793,8 @@ class Congress( Fetcher ):
 			throw_if( 'law_number', law_number )
 			
 			self.congress_number = congress
-			self.law_type = self.normalize_law_type( self.law_type )
+			if self.law_type not in { 'pub', 'priv' }:
+				raise ValueError( 'Unsupported law_type.' )
 			self.law_number = law_number
 			self.url = (
 					f'{self.base_url}/law/{self.congress_number}/'
@@ -8983,7 +8856,8 @@ class Congress( Fetcher ):
 			self.conference = conference
 			
 			if self.report_type:
-				self.report_type = self.normalize_report_type( self.report_type )
+				if self.report_type not in { 'hrpt', 'srpt', 'erpt' }:
+					raise ValueError( 'Unsupported report_type.' )
 				self.url = (
 						f'{self.base_url}/committee-report/'
 						f'{self.congress_number}/{self.report_type}'
@@ -9045,7 +8919,8 @@ class Congress( Fetcher ):
 			throw_if( 'report_number', report_number )
 			
 			self.congress_number = congress
-			self.report_type = self.normalize_report_type( self.report_type )
+			if self.report_type not in { 'hrpt', 'srpt', 'erpt' }:
+				raise ValueError( 'Unsupported report_type.' )
 			self.report_number = report_number
 			self.url = (
 					f'{self.base_url}/committee-report/{self.congress_number}/'
