@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import inspect
 import types
-from .boogr import Error, redact_credentials
+from .boogr import Error, Logger, redact_credentials
 from typing import Any, Dict, List, Optional, Union, get_args, get_origin, get_type_hints, Callable
 
 from pydantic import BaseModel, ConfigDict
@@ -67,8 +67,8 @@ def throw_if( name: str, value: Any ) -> None:
 	    generation or tool execution.
 
 	Args:
-	    name: Argument name included in the validation error message.
-	    value: Candidate value checked for ``None``, blank text, or an empty container.
+	    name (str): Argument name included in the validation error message.
+	    value (Any): Candidate value checked for ``None`` or blank text.
 
 	Returns:
 	    None: Validation succeeds silently; invalid values raise ``ValueError``.
@@ -202,10 +202,7 @@ def build_parameter_schema( function: Callable[ ..., Any ] ) -> Dict[ str, Any ]
 	    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
 	"""
 	try:
-		throw_if( 'function', function )
-		
-		if not callable( function ):
-			raise TypeError( 'Argument "function" must be callable.' )
+		throw_if( 'function', function if callable( function ) else None )
 		
 		signature = inspect.signature( function )
 		
@@ -614,10 +611,8 @@ class ToolDef( Function ):
 		    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
 		"""
 		try:
-			throw_if( 'function', function )
-			
-			if not callable( function ):
-				raise TypeError( 'Argument "function" must be callable.' )
+			throw_if( 'function', function if callable( function ) else None )
+			throw_if( 'strict', True if type( strict ) is bool else None )
 			
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
@@ -667,11 +662,8 @@ class ToolDef( Function ):
 		"""
 		try:
 			throw_if( 'target', target )
-			throw_if( 'method', method )
-			
-			if not hasattr( target, method ):
-				target_name = type( target ).__name__
-				raise AttributeError( f'Target "{target_name}" has no method "{method}".' )
+			throw_if( 'method', method if isinstance( method, str ) else None )
+			throw_if( 'strict', True if type( strict ) is bool else None )
 			
 			handler = getattr( target, method )
 			
@@ -733,10 +725,6 @@ class ToolDef( Function ):
 			
 			throw_if( 'method', self.method )
 			
-			if not hasattr( self.target, self.method ):
-				target_name = type( self.target ).__name__
-				raise AttributeError( f'Target "{target_name}" has no method "{self.method}".' )
-			
 			handler = getattr( self.target, self.method )
 			
 			if not callable( handler ):
@@ -770,8 +758,9 @@ class ToolDef( Function ):
 		        project error type.
 		"""
 		try:
+			throw_if( 'arguments', True if arguments is None or isinstance( arguments, dict ) else None )
 			handler = self.resolve_callable( )
-			payload = arguments or { }
+			payload = { } if arguments is None else arguments
 			result = handler( **payload )
 			
 			return {
@@ -792,6 +781,7 @@ class ToolDef( Function ):
 			exception.module = 'models'
 			exception.cause = 'ToolDef'
 			exception.method = 'call( self, arguments: Optional[ Dict[ str, Any ] ]=None ) -> Dict[ str, Any ]'
+			Logger( ).write( exception )
 			
 			return {
 					'ok': False,
@@ -996,6 +986,20 @@ class Result( ):
 		         'to_dict',
 		         'to_tool_dict' ]
 	
+	@property
+	def has_html( self ) -> bool:
+		"""Indicate whether response text is available.
+
+		Purpose:
+			Reports whether the stored response text is represented as a string. This property
+			provides a small compatibility flag for callers that need to decide whether text
+			extraction or HTML-oriented processing can proceed.
+
+		Returns:
+			``True`` when ``text`` is a string; otherwise ``False``.
+		"""
+		return isinstance( self.text, str )
+	
 	def to_dict( self ) -> Dict[ str, Any ]:
 		"""Convert the result to a dictionary.
 
@@ -1038,17 +1042,3 @@ class Result( ):
 				'set-cookie', 'x-api-key', 'x-app-token', 'www-authenticate',
 				'proxy-authenticate', 'authentication-info' ) }
 		return result
-
-	@property
-	def has_html( self ) -> bool:
-		"""Indicate whether response text is available.
-
-		Purpose:
-			Reports whether the stored response text is represented as a string. This property
-			provides a small compatibility flag for callers that need to decide whether text
-			extraction or HTML-oriented processing can proceed.
-
-		Returns:
-			``True`` when ``text`` is a string; otherwise ``False``.
-		"""
-		return isinstance( self.text, str )
