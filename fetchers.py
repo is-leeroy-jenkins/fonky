@@ -1426,7 +1426,7 @@ class WebCrawler( WebFetcher ):
 		"""
 		try:
 			if not self.allow_browser:
-				raise ValueError( 'Browser retrieval requires explicit deployment authorization and isolated network egress.' )
+				raise ValueError( 'Browser retrieval requires deployment authorization and isolated network egress.' )
 			self.validate_destination( url )
 			throw_if( 'timeout', timeout if type( timeout ) is int and timeout > 0 else None )
 			self.url = url
@@ -1555,7 +1555,7 @@ class WebCrawler( WebFetcher ):
 		    same_domain_only: Whether crawl traversal should remain on the seed URL domain.
 		    request_timeout: Request timeout in seconds.
 		    delay_seconds: Delay in seconds inserted between crawl requests.
-		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation.
 
 		Returns:
 		    Dict[str, Any]: Structured mapping produced by the operation.
@@ -1735,7 +1735,7 @@ class ArXiv( Fetcher ):
 
 		Returns:
 		    List[Document] | None: Normalized provider response, result payload, or document collection
-		    returned by the operation.
+		        returned by the operation.
 
 		Raises:
 		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
@@ -1767,7 +1767,7 @@ class ArXiv( Fetcher ):
 			exception = Error( e )
 			exception.module = 'fetchers'
 			exception.cause = 'ArXiv'
-			exception.method = 'fetch( self, question: str, max_documents: int | None=None, full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
+			exception.method = 'fetch( self, **args ) -> List[ Document ] | None'
 			Logger( ).write( exception )
 			raise exception from None
 
