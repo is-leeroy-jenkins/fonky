@@ -24,7 +24,7 @@ def load_providers( ) -> Dict[ str, Any ]:
 	"""Load actual provider definitions without unrelated optional dependencies."""
 	path = Path( __file__ ).resolve( ).parents[ 1 ] / 'fetchers.py'
 	module = ast.parse( path.read_text( encoding='utf-8' ) )
-	names = ( 'Fetcher', 'GovData', 'Congress', 'AirNow', 'Firms', 'TheNews', 'GoogleSearch', 'GoogleGeocoding', 'SpaceWeather', 'OpenSky' )
+	names = ( 'Fetcher', 'Wikipedia', 'StarMap', 'GovData', 'Congress', 'AirNow', 'Firms', 'TheNews', 'GoogleSearch', 'GoogleGeocoding', 'SpaceWeather', 'OpenSky' )
 	nodes = [ node for node in module.body if
 		(isinstance( node, ast.FunctionDef ) and node.name == 'throw_if') or
 		(isinstance( node, ast.ClassDef ) and node.name in names) ]
@@ -32,6 +32,7 @@ def load_providers( ) -> Dict[ str, Any ]:
 		names=[ ast.alias( name='annotations' ) ], level=0 ), *nodes ], type_ignores=[ ] )
 	ast.fix_missing_locations( unit )
 	namespace = globals( ).copy( )
+	namespace[ 'WikipediaRetriever' ] = Mock( )
 	exec( compile( unit, str( path ), 'exec' ), namespace )
 	return namespace
 
@@ -185,6 +186,58 @@ class ConstructorCredentialTests( unittest.TestCase ):
 		self.assertEqual( post.call_args.kwargs[ 'data' ][ 'client_id' ], 'configured-client' )
 		self.assertEqual( post.call_args.kwargs[ 'data' ][ 'client_secret' ], 'configured-secret' )
 		self.assertEqual( get.call_args.kwargs[ 'headers' ][ 'Authorization' ], 'Bearer test-access-token' )
+
+	def test_wikipedia_sdk_options_and_defaults( self ) -> None:
+		"""Verify SDK result count, empty results and nonpersistent overrides."""
+		client = providers[ 'Wikipedia' ]( )
+		retriever = providers[ 'WikipediaRetriever' ]
+		retriever.reset_mock( )
+		retriever.return_value.invoke.return_value = [ ]
+		self.assertEqual( client.fetch( 'budget', language='fr', max_documents=12, include_metadata=True ), [ ] )
+		retriever.assert_called_once_with( lang='fr', top_k_results=12, load_all_available_meta=True )
+		retriever.return_value.invoke.assert_called_once_with( input='budget' )
+		retriever.reset_mock( )
+		client.fetch( 'budget' )
+		retriever.assert_called_once_with( lang='en', top_k_results=5, load_all_available_meta=False )
+
+	def test_wikipedia_invalid_options( self ) -> None:
+		"""Reject invalid retrieval settings before constructing the SDK client."""
+		client = providers[ 'Wikipedia' ]( )
+		retriever = providers[ 'WikipediaRetriever' ]
+		retriever.reset_mock( )
+		with patch.object( Logger, 'write' ):
+			for options in ( { 'max_documents': 0 }, { 'max_documents': 301 },
+				{ 'max_documents': True }, { 'language': '' }, { 'include_metadata': 1 } ):
+				with self.subTest( options=options ), self.assertRaises( Error ):
+					client.fetch( 'budget', **options )
+		retriever.assert_not_called( )
+
+	def test_news_invalid_pagination_and_headlines( self ) -> None:
+		"""Reject invalid numeric and Boolean arguments before making a request."""
+		with patch.object( cfg, 'THENEWS_API_KEY', 'configured-news-key' ):
+			client = providers[ 'TheNews' ]( )
+		with patch.object( requests, 'get' ) as get, patch.object( Logger, 'write' ):
+			for options in ( { 'limit': 0 }, { 'limit': True }, { 'page': 0 },
+				{ 'page': 1.5 }, { 'time': False }, { 'endpoint': '' },
+				{ 'endpoint': 'headlines', 'headlines_per_category': 11 },
+				{ 'endpoint': 'headlines', 'include_similar': 'false' } ):
+				with self.subTest( options=options ), self.assertRaises( Error ):
+					client.fetch( **options )
+			get.assert_not_called( )
+
+	def test_starmap_invalid_zoom( self ) -> None:
+		"""Reject out-of-range zoom across all three public retrieval methods."""
+		client = providers[ 'StarMap' ]( )
+		with patch.object( requests, 'get' ) as get:
+			for zoom in ( 0, 19, True, 1.5 ):
+				with self.subTest( zoom=zoom ):
+					with self.assertRaises( Error ):
+						client.fetch_object_link( 'Sirius', zoom=zoom )
+					with self.assertRaises( Error ):
+						client.fetch_coordinate_link( 1.0, 2.0, zoom=zoom )
+					with self.assertRaises( Error ):
+						client.fetch_snapshot( 1.0, 2.0, zoom=zoom )
+			get.assert_not_called( )
 
 
 if __name__ == '__main__':
