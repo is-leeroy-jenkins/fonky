@@ -215,7 +215,7 @@ class Fetcher:
 		raise NotImplementedError( 'Must be implemented by a subclass.' )
 
 class WebFetcher( Fetcher ):
-	"""Web Fetcher fetcher.
+	"""Retrieve HTTP pages and extract structured HTML content.
 
 	Purpose:
 	    Coordinates HTTP web page retrieval and HTML extraction within Fonky. The class stores provider
@@ -223,36 +223,91 @@ class WebFetcher( Fetcher ):
 	    can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    soup: soup state retained by the instance.
-	    agents: agents state retained by the instance.
-	    url: URL state retained by the instance.
-	    html: HTML state retained by the instance.
-	    text: text state retained by the instance.
-	    source_url: source URL state retained by the instance.
-	    source_html: source HTML state retained by the instance.
-	    selected_methods: selected methods state retained by the instance.
-	    re_tag: re tag state retained by the instance.
-	    re_ws: re ws state retained by the instance.
-	    response: response state retained by the instance.
-	    result: result state retained by the instance.
-	    headers: headers state retained by the instance.
-	    timeout: timeout state retained by the instance.
+	    soup (BeautifulSoup | None): Parsed HTML document.
+	    agents (str): Configured HTTP user agent.
+	    url (str | None): Requested URL.
+	    html (str | None): Retrieved HTML.
+	    text (str | None): Extracted or supplied plain text.
+	    source_url (str | None): Base URL used for link resolution.
+	    source_html (str | None): HTML supplied for extraction.
+	    selected_methods (List[ str ] | None): Selected extraction method names.
+	    re_tag (Pattern): Compiled markup removal expression.
+	    re_ws (Pattern): Compiled whitespace expression.
+	    response (Response | None): Most recent HTTP response.
+	    result (Result | None): Most recent successful HTTP result.
+	    headers (Dict[ str, Any ]): HTTP request headers.
+	    timeout (int): Request timeout in seconds.
+	    value (Any): Current item being converted.
+	    limit (int): Maximum source characters for truncation.
+	    base_url (str): Base URL for link extraction.
+	    href (str): Link target under resolution.
+	    absolute_url (str): Resolved absolute URL.
+	    parsed_url (urllib.parse.ParseResult): Parsed absolute URL.
+	    normalized_path (str): Path used for the normalized URL.
+	    normalized_url (urllib.parse.ParseResult): URL with fragment removed.
+	    left_url (str): First URL in hostname comparison.
+	    right_url (str): Second URL in hostname comparison.
+	    left_host (str | None): First parsed hostname.
+	    right_host (str | None): Second parsed hostname.
+	    results (List[ str ] | Dict[ str, List[ str ] ]): Current extracted link list or structured data.
+	    seen (set[ str ]): Values encountered during deduplication.
+	    candidate (str): Current normalized link candidate.
+	    registry (Dict[ str, Tuple[ str, Any ] ]): Extraction labels and callables.
+	    method_name (str): Current extraction method name.
+	    label (str): Current output category label.
+	    extractor (Any): Current extraction callable.
+	    values (List[ str ]): Values returned by current extractor.
+	    deduped (List[ str ]): Unique values in extraction order.
+	    uri (str): URL supplied to a scrape method.
+	    function (str): Function name in the tool schema.
+	    tool (str): Service name in the tool schema.
+	    description (str): Tool description.
+	    parameters (dict): JSON Schema property mapping.
+	    required (list[ str ]): Required property names.
 	"""
-	soup: Optional[ BeautifulSoup ]
-	agents: Optional[ str ]
-	url: Optional[ str ]
-	html: Optional[ str ]
-	text: Optional[ str ]
-	source_url: Optional[ str ]
-	source_html: Optional[ str ]
-	selected_methods: Optional[ List[ str ] ]
-	re_tag: Optional[ Pattern ]
-	re_ws: Optional[ Pattern ]
-	response: Optional[ Response ]
-	result: Optional[ Result ]
-	headers: Optional[ Dict[ str, Any ] ]
-	timeout: Optional[ int ]
+	soup: BeautifulSoup | None
+	agents: str
+	url: str | None
+	html: str | None
+	text: str | None
+	source_url: str | None
+	source_html: str | None
+	selected_methods: List[ str ] | None
+	re_tag: Pattern
+	re_ws: Pattern
+	response: Response | None
+	result: Result | None
+	headers: Dict[ str, Any ]
+	timeout: int
+	value: Any
+	limit: int
+	base_url: str
+	href: str
+	absolute_url: str
+	parsed_url: urllib.parse.ParseResult
+	normalized_path: str
+	normalized_url: urllib.parse.ParseResult
+	left_url: str
+	right_url: str
+	left_host: str | None
+	right_host: str | None
+	results: List[ str ] | Dict[ str, List[ str ] ]
+	seen: set[ str ]
+	candidate: str
+	registry: Dict[ str, Tuple[ str, Any ] ]
+	method_name: str
+	label: str
+	extractor: Any
+	values: List[ str ]
+	deduped: List[ str ]
+	uri: str
+	function: str
+	tool: str
+	description: str
+	parameters: dict
+	required: list[ str ]
 	
+
 	def __init__( self ) -> None:
 		"""Initialize Web Fetcher.
 
@@ -312,8 +367,8 @@ class WebFetcher( Fetcher ):
 		    and returns a normalized payload for downstream analysis or tool execution.
 
 		Args:
-		    url: URL or URI value used as the request or parsing source.
-		    time: Request timeout in seconds.
+		    url (str): Absolute HTTP or HTTPS URL without embedded credentials or whitespace.
+		    time (int): Positive request timeout in seconds (default 10).
 
 		Returns:
 		    Result | None: Normalized provider response, result payload, or document collection returned
@@ -324,10 +379,20 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			parsed = urllib.parse.urlsplit( url )
+			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
+				and not any( character.isspace( ) or ord( character ) < 32 for character in url )
+				and parsed.username is None and parsed.password is None else None )
+			parsed.port
+			throw_if( 'time', time if type( time ) is int and time > 0 else None )
 			self.url = url
-			self.url = self.url.strip( )
 			self.timeout = time
+			self.response = None
+			self.result = None
+			self.html = None
+			self.soup = None
+			self.text = None
 			self.response = requests.get( url=self.url, headers=self.headers,
 				timeout=self.timeout )
 			self.response.raise_for_status( )
@@ -341,7 +406,7 @@ class WebFetcher( Fetcher ):
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "fetch( self, *args, **kwargs ) -> Result | None"
+			exception.method = "fetch( self, url: str, time: int=10 ) -> Result | None"
 			Logger( ).write( exception )
 			raise exception from None
 	
@@ -354,7 +419,7 @@ class WebFetcher( Fetcher ):
 		    downstream text processing.
 
 		Args:
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    str: Plain-text representation of the supplied HTML content.
@@ -364,7 +429,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', html )
+			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.text = re.sub( r'<script[\s\S]*?</script>', ' ', self.source_html,
 				flags=re.IGNORECASE )
@@ -375,12 +440,15 @@ class WebFetcher( Fetcher ):
 			self.text = re.sub( self.re_tag, ' ', self.text )
 			self.text = re.sub( self.re_ws, ' ', self.text ).strip( )
 			return self.text
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "html_to_text( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "html_to_text( self, html: str ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def coerce_items( self, value: Any ) -> List[ str ]:
 		"""Coerce items.
@@ -391,12 +459,11 @@ class WebFetcher( Fetcher ):
 		    provider response cannot be represented more specifically.
 
 		Args:
-		    value: Candidate argument value to validate.
+		    value (Any): Scalar or list to convert; None and empty lists yield an empty list.
 
 		Returns:
 		    List[str]: Text or identifier values produced by the operation.
 		"""
-		throw_if( 'value', value )
 		self.value = value
 		if self.value is None:
 			return [ ]
@@ -415,7 +482,7 @@ class WebFetcher( Fetcher ):
 		    required by callers.
 
 		Args:
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    str: Extracted and normalized content values.
@@ -425,7 +492,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'html', html )
+			throw_if( 'html', True if isinstance( html, str ) else None )
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			if self.soup.title and self.soup.title.string:
@@ -439,12 +506,15 @@ class WebFetcher( Fetcher ):
 			
 			return re.sub( r'\s+', ' ', match.group( 1 ) ).strip( )
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_title( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "extract_title( self, html: str ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def truncate_text( self, text: str, limit: int=12000 ) -> str:
 		"""Truncate text.
@@ -455,8 +525,8 @@ class WebFetcher( Fetcher ):
 		    displays.
 
 		Args:
-		    text: Text content to process.
-		    limit: Maximum number of records or items to return.
+		    text (str): Text content, including an empty string.
+		    limit (int): Maximum source characters before the truncation marker; nonnegative.
 
 		Returns:
 		    str: Text produced by the operation.
@@ -466,19 +536,23 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'text', text )
+			throw_if( 'text', True if isinstance( text, str ) else None )
+			throw_if( 'limit', limit if type( limit ) is int and limit >= 0 else None )
 			self.text = text
 			self.limit = limit
 			if len( self.text ) <= self.limit:
 				return self.text
 			
 			return self.text[ : self.limit ] + '\n\n... [truncated]'
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "truncate_text( self, *args, **kwargs ) -> str"
-			raise exception
+			exception.method = "truncate_text( self, text: str, limit: int=12000 ) -> str"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def normalize_url( self, base_url: str, href: str ) -> str:
 		"""Normalize url.
@@ -496,13 +570,13 @@ class WebFetcher( Fetcher ):
 		    str: Canonical value prepared for request construction or response processing.
 		"""
 		try:
-			throw_if( 'base_url', base_url )
+			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
 			self.base_url = base_url
-			throw_if( 'href', href )
+			throw_if( 'href', href if isinstance( href, str ) else None )
 			self.href = href
-			self.source_url = self.base_url.strip( )
+			self.source_url = self.base_url
 			self.href = self.href.strip( )
-			if self.href.startswith( ('mailto:', 'tel:', 'javascript:', '#') ):
+			if self.href.lower( ).startswith( ('mailto:', 'tel:', 'javascript:', '#') ):
 				return ''
 			
 			self.absolute_url = urllib.parse.urljoin( self.source_url, self.href )
@@ -510,9 +584,10 @@ class WebFetcher( Fetcher ):
 			if self.parsed_url.scheme not in ('http', 'https'):
 				return ''
 			
-			if not self.parsed_url.netloc:
+			if not self.parsed_url.hostname or self.parsed_url.username is not None or self.parsed_url.password is not None:
 				return ''
 			
+			self.parsed_url.port
 			self.normalized_path = self.parsed_url.path or '/'
 			self.normalized_url = self.parsed_url._replace( path=self.normalized_path,
 				fragment='' )
@@ -541,10 +616,8 @@ class WebFetcher( Fetcher ):
 			self.left_url = left_url
 			throw_if( 'right_url', right_url )
 			self.right_url = right_url
-			self.left_url = self.left_url.strip( )
-			self.right_url = self.right_url.strip( )
-			self.left_host = urllib.parse.urlparse( self.left_url ).netloc.lower( )
-			self.right_host = urllib.parse.urlparse( self.right_url ).netloc.lower( )
+			self.left_host = urllib.parse.urlparse( self.left_url ).hostname
+			self.right_host = urllib.parse.urlparse( self.right_url ).hostname
 			return bool( self.left_host ) and self.left_host == self.right_host
 		except Exception:
 			return False
@@ -559,7 +632,7 @@ class WebFetcher( Fetcher ):
 
 		Args:
 		    base_url: URL or URI value used as the request or parsing source.
-		    html: Raw HTML content to parse or transform.
+		    html (str): HTML content, including an empty document.
 
 		Returns:
 		    List[str]: Extracted and normalized content values.
@@ -569,10 +642,10 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'base_url', base_url )
+			throw_if( 'base_url', base_url if isinstance( base_url, str ) else None )
 			self.base_url = base_url
-			throw_if( 'html', html )
-			self.source_url = self.base_url.strip( )
+			throw_if( 'html', True if isinstance( html, str ) else None )
+			self.source_url = self.base_url
 			self.source_html = html
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			self.results = [ ]
@@ -583,12 +656,15 @@ class WebFetcher( Fetcher ):
 					self.seen.add( self.candidate )
 					self.results.append( self.candidate )
 			return self.results
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_links( self, *args, **kwargs ) -> List[ str ]"
-			raise exception
+			exception.method = "extract_links( self, base_url: str, html: str ) -> List[ str ]"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def extract_structured_data( self, url: str, html: str,
 			selected_methods: Optional[ List[ str ] ] = None ) -> Dict[ str, List[ str ] ]:
@@ -601,8 +677,8 @@ class WebFetcher( Fetcher ):
 
 		Args:
 		    url: URL or URI value used as the request or parsing source.
-		    html: Raw HTML content to parse or transform.
-		    selected_methods: Extraction method names to execute against the supplied HTML.
+		    html (str): HTML content, including an empty document.
+		    selected_methods (List[str] | None): Registered extraction methods; None or an empty list selects no methods.
 
 		Returns:
 		    Dict[str, List[str]]: Extracted and normalized content values.
@@ -612,12 +688,13 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'url', url if isinstance( url, str ) else None )
 			self.url = url
-			throw_if( 'html', html )
-			self.source_url = self.url.strip( )
+			throw_if( 'html', True if isinstance( html, str ) else None )
+			self.source_url = self.url
 			self.source_html = html
-			self.selected_methods = selected_methods or [ ]
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			self.selected_methods = selected_methods if selected_methods is not None else [ ]
 			self.results = { }
 			self.soup = BeautifulSoup( self.source_html, 'html.parser' )
 			self.registry = {
@@ -692,36 +769,26 @@ class WebFetcher( Fetcher ):
 					'scrape_hyperlinks': (
 							'Hyperlinks',
 							lambda: [
-									self.normalize_url(
-										self.source_url,
-										tag.get( 'href', '' )
-									)
+									candidate
 									for tag in self.soup.find_all( 'a', href=True )
-									if self.normalize_url(
-										self.source_url,
-										tag.get( 'href', '' )
-									)
+									if (candidate := self.normalize_url( self.source_url,
+										tag.get( 'href', '' ) ))
 							]
 					),
 					'scrape_images': (
 							'Images',
 							lambda: [
-									self.normalize_url(
-										self.source_url,
-										tag.get( 'src', '' )
-									)
+									candidate
 									for tag in self.soup.find_all( 'img', src=True )
-									if self.normalize_url(
-										self.source_url,
-										tag.get( 'src', '' )
-									)
+									if (candidate := self.normalize_url( self.source_url,
+										tag.get( 'src', '' ) ))
 							]
 					),
 			}
 			
 			for self.method_name in self.selected_methods:
-				if self.method_name not in self.registry:
-					continue
+				throw_if( 'selected_methods', self.method_name if isinstance( self.method_name, str )
+					and self.method_name in self.registry else None )
 				
 				self.label, self.extractor = self.registry[ self.method_name ]
 				self.values = self.coerce_items( self.extractor( ) )
@@ -734,12 +801,15 @@ class WebFetcher( Fetcher ):
 				
 				self.results[ self.label ] = self.deduped
 			return self.results
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "extract_structured_data( self, *args, **kwargs ) -> Dict[ str, List[ str ] ]"
-			raise exception
+			exception.method = "extract_structured_data( self, url: str, html: str, selected_methods: Optional[ List[ str ] ]=None ) -> Dict[ str, List[ str ] ]"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_paragraphs( self, uri: str ) -> List[ str ] | None:
 		"""Extract paragraphs from an HTML page.
@@ -760,18 +830,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_paragraphs' ] ).get( 'Paragraphs', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_paragraphs( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_paragraphs( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_lists( self, uri: str ) -> List[ str ] | None:
 		"""Extract lists from an HTML page.
@@ -792,18 +863,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_lists' ] ).get( 'Lists', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_lists( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_lists( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_tables( self, uri: str ) -> List[ str ] | None:
 		"""Extract tables from an HTML page.
@@ -824,18 +896,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_tables' ] ).get( 'Tables', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_tables( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_tables( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_articles( self, uri: str ) -> List[ str ] | None:
 		"""Extract articles from an HTML page.
@@ -856,18 +929,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
+			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
-				self.url, self.html or '', [ 'scrape_articles' ] ).get( 'Articles', [ ] )
+				self.result.url if self.result is not None and self.result.url else self.url, self.html or '', [ 'scrape_articles' ] ).get( 'Articles', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_articles( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_articles( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_headings( self, uri: str ) -> List[ str ] | None:
 		"""Extract headings from an HTML page.
@@ -888,18 +962,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_headings' ] ).get( 'Headings', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_headings( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_headings( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_divisions( self, uri: str ) -> List[ str ] | None:
 		"""Extract divisions from an HTML page.
@@ -920,18 +995,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_divisions' ] ).get( 'Divisions', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_divisions( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_divisions( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_sections( self, uri: str ) -> List[ str ] | None:
 		"""Extract sections from an HTML page.
@@ -952,18 +1028,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_sections' ] ).get( 'Sections', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_sections( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_sections( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_blockquotes( self, uri: str ) -> List[ str ] | None:
 		"""Extract blockquotes from an HTML page.
@@ -984,18 +1061,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_blockquotes' ] ).get( 'Blockquotes', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_blockquotes( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_blockquotes( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_hyperlinks( self, uri: str ) -> List[ str ] | None:
 		"""Extract hyperlinks from an HTML page.
@@ -1016,18 +1094,19 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_hyperlinks' ] ).get( 'Hyperlinks', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_hyperlinks( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_hyperlinks( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_images( self, uri: str ) -> List[ str ] | None:
 		"""Extract images from an HTML page.
@@ -1048,21 +1127,22 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'uri', uri )
 			self.uri = uri
-			self.url = self.uri.strip( )
-			self.fetch( self.url, time=self.timeout or 10 )
-			return self.extract_structured_data( self.url, self.html or '',
+			self.fetch( self.uri, time=self.timeout )
+			return self.extract_structured_data( self.result.url if self.result is not None and self.result.url else self.url, self.html or '',
 				[ 'scrape_images' ] ).get( 'Images', [ ] )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "scrape_images( self, *args, **kwargs ) -> List[ str ] | None"
-			raise exception
+			exception.method = "scrape_images( self, uri: str ) -> List[ str ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def create_schema( self, function: str, tool: str, description: str, parameters: dict,
-			required: list[ str ] | None=None ) -> Dict[ str, str ] | None:
+			required: list[ str ] | None=None ) -> Dict[ str, Any ] | None:
 		"""Create an AI tool schema.
 
 		Purpose:
@@ -1074,11 +1154,11 @@ class WebFetcher( Fetcher ):
 		    function: Callable or function name represented by the schema.
 		    tool: Provider or service name used by the generated tool description.
 		    description: Human-readable description of the callable or tool.
-		    parameters: JSON Schema property definitions keyed by parameter name.
-		    required: Parameter names that should be marked as required in the generated schema.
+		    parameters (dict): JSON Schema property definitions; an empty mapping is valid.
+		    required (list[str] | None): Unique required property names; None selects all properties.
 
 		Returns:
-		    Dict[str, str] | None: Function schema dictionary used by downstream AI tool-calling
+		    Dict[str, Any] | None: Function schema dictionary used by downstream AI tool-calling
 		    integrations.
 
 		Raises:
@@ -1086,28 +1166,34 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'function', function )
+			throw_if( 'function', function if isinstance( function, str ) else None )
 			self.function = function
-			throw_if( 'tool', tool )
+			throw_if( 'tool', tool if isinstance( tool, str ) else None )
 			self.tool = tool
-			throw_if( 'description', description )
+			throw_if( 'description', description if isinstance( description, str ) else None )
 			self.description = description
-			throw_if( 'parameters', parameters )
+			throw_if( 'parameters', True if isinstance( parameters, dict ) and all(
+				isinstance( name, str ) and isinstance( schema, ( dict, bool ) )
+				for name, schema in parameters.items( ) ) else None )
 			self.parameters = parameters
-			if required is None:
-				required = list( self.parameters.keys( ) )
-			return { 'name': self.function.strip( ),
-					'description': (f'{description.strip( )} This function uses the '
-					                f'{tool.strip( )} service.'),
+			throw_if( 'required', True if required is None or (isinstance( required, list )
+				and all( isinstance( name, str ) and name in self.parameters for name in required )
+				and len( required ) == len( set( required ) )) else None )
+			self.required = list( self.parameters ) if required is None else required
+			return { 'name': self.function,
+					'description': (f'{self.description} This function uses the {self.tool} service.'),
 					'parameters': { 'type': 'object', 'properties': self.parameters,
-							'required': required, } }
+							'required': self.required, } }
 		
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebFetcher'
-			exception.method = "create_schema( self, *args, **kwargs ) -> Dict[ str, str ] | None"
-			raise exception
+			exception.method = "create_schema( self, function: str, tool: str, description: str, parameters: dict, required: list[ str ] | None=None ) -> Dict[ str, Any ] | None"
+			Logger( ).write( exception )
+			raise exception from None
 
 class WebCrawler( WebFetcher ):
 	"""Web Crawler fetcher.

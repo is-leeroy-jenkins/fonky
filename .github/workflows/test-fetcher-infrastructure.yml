@@ -12,6 +12,7 @@ on:
       - "*/tools.py"
       - "tests/test_boogr_diagnostics.py"
       - "tests/test_result_tool_serialization.py"
+      - "tests/test_web_fetcher.py"
       - ".github/workflows/test-fetcher-infrastructure.yml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "*/tools.py"
       - "tests/test_boogr_diagnostics.py"
       - "tests/test_result_tool_serialization.py"
+      - "tests/test_web_fetcher.py"
       - ".github/workflows/test-fetcher-infrastructure.yml"
   workflow_dispatch:
 
@@ -42,10 +44,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install isolated regression dependencies
         run: |
-          python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3"
+          python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3" "beautifulsoup4>=4.12,<5"
           python -m pip install --no-deps -e .
       - name: Compile corrected modules
         run: |
           python -m py_compile boogr.py config.py models.py fetchers.py gpt/tools.py gemini/tools.py grok/tools.py claude/tools.py mistral/tools.py langchain/tools.py tests/test_encode_image.py tests/test_opensky_authentication.py tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py
       - name: Run deterministic infrastructure regressions
-        run: python -m pytest -q tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py
+        run: python -m pytest -q tests/test_boogr_diagnostics.py tests/test_result_tool_serialization.py tests/test_web_fetcher.py
