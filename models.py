@@ -203,8 +203,6 @@ def build_parameter_schema( function: Callable[ ..., Any ] ) -> Dict[ str, Any ]
 	"""
 	try:
 		throw_if( 'function', function )
-		if not (callable( function )):
-			raise ValueError( 'Invalid argument "function".' )
 		
 		signature = inspect.signature( function )
 		
@@ -614,9 +612,6 @@ class ToolDef( Function ):
 		"""
 		try:
 			throw_if( 'function', function )
-			if not (callable( function )):
-				raise ValueError( 'Invalid argument "function".' )
-			if type( strict ) is not bool:				raise ValueError( 'Invalid argument "strict".' )
 			
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
@@ -667,8 +662,6 @@ class ToolDef( Function ):
 		try:
 			throw_if( 'target', target )
 			throw_if( 'method', method )
-			if not isinstance( method, str ):				raise ValueError( 'Invalid argument "method".' )
-			if type( strict ) is not bool:				raise ValueError( 'Invalid argument "strict".' )
 			
 			handler = getattr( target, method )
 			
@@ -763,8 +756,6 @@ class ToolDef( Function ):
 		        project error type.
 		"""
 		try:
-			if not (arguments is None or isinstance( arguments, dict )):
-				raise ValueError( 'Invalid argument "arguments".' )
 			handler = self.resolve_callable( )
 			payload = { } if arguments is None else arguments
 			result = handler( **payload )
