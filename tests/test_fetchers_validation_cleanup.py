@@ -200,5 +200,98 @@ class CongressValidationTests( unittest.TestCase ):
             self.assertNotIn( name, vars( fetchers.Congress ) )
 
 
+class USGSValidationTests( unittest.TestCase ):
+    """Cover the four USGS request boundaries and preserved query parameters."""
+
+    def test_earthquake_feed( self ) -> None:
+        """Preserve a canonical feed and reject malformed selectors."""
+        earthquakes = fetchers.USGSEarthquakes( )
+        response = Mock( )
+        response.json.return_value = { 'features': [ ], 'metadata': { } }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            earthquakes.fetch_feed( feed='all_day.geojson' )
+            self.assertEqual( request.call_args.kwargs['url'],
+                earthquakes.feed_url + '/all_day.geojson' )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for feed in ( '', ' all_day.geojson ', '../all_day.geojson' ):
+                with self.subTest( feed=feed ):
+                    with self.assertRaises( Error ):
+                        earthquakes.fetch_feed( feed=feed )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_feed', vars( fetchers.USGSEarthquakes ) )
+
+    def test_water_collection_and_query_parameters( self ) -> None:
+        """Preserve filters and constructor-owned credentials for every collection."""
+        water = fetchers.USGSWaterData( )
+        water.api_key = 'test-key'
+        response = Mock( )
+        response.json.return_value = { 'features': [ ] }
+        for collection in ( 'monitoring-locations', 'time-series-metadata',
+                'latest-continuous', 'latest-daily' ):
+            with self.subTest( collection=collection ):
+                with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+                    water.request( collection=collection,
+                        params={ 'limit': 7, 'offset': 0, 'unused': '', 'missing': None } )
+                self.assertEqual( request.call_args.kwargs['url'],
+                    water.base_url + '/' + collection + '/items' )
+                self.assertEqual( request.call_args.kwargs['params'],
+                    { 'limit': 7, 'offset': 0 } )
+                self.assertEqual( request.call_args.kwargs['headers']['X-API-Key'],
+                    'test-key' )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for collection in ( '', ' monitoring-locations ', 'invalid' ):
+                with self.subTest( collection=collection ):
+                    with self.assertRaises( Error ):
+                        water.request( collection=collection, params={ 'limit': 7 } )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_collection', vars( fetchers.USGSWaterData ) )
+
+    def test_national_map_endpoint_and_query_parameters( self ) -> None:
+        """Preserve product filters and allow a parameterless dataset request."""
+        national_map = fetchers.USGSTheNationalMap( )
+        response = Mock( )
+        response.json.return_value = { 'items': [ ] }
+        with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+            national_map.request( endpoint='datasets', params={ } )
+            self.assertEqual( request.call_args.kwargs['params'], { } )
+            self.assertEqual( request.call_args.kwargs['url'],
+                national_map.base_url + '/datasets' )
+            national_map.request( endpoint='products',
+                params={ 'q': 'elevation', 'max': 7, 'offset': 0, 'bbox': '' } )
+            self.assertEqual( request.call_args.kwargs['params'],
+                { 'q': 'elevation', 'max': 7, 'offset': 0 } )
+            self.assertEqual( request.call_args.kwargs['url'],
+                national_map.base_url + '/products' )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for endpoint in ( '', 'PRODUCTS', ' products ', '../products' ):
+                with self.subTest( endpoint=endpoint ):
+                    with self.assertRaises( Error ):
+                        national_map.request( endpoint=endpoint, params={ } )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_endpoint', vars( fetchers.USGSTheNationalMap ) )
+
+    def test_sciencebase_endpoint_paths( self ) -> None:
+        """Preserve canonical item paths and reject malformed or unsafe paths."""
+        sciencebase = fetchers.USGSScienceBase( )
+        response = Mock( )
+        response.json.return_value = { 'items': [ ] }
+        for endpoint in ( 'items', 'item/507f1f77bcf86cd799439011' ):
+            with self.subTest( endpoint=endpoint ):
+                with patch( 'fonky.fetchers.requests.get', return_value=response ) as request:
+                    sciencebase.request( endpoint=endpoint, params={ 'q': 'water' } )
+                self.assertEqual( request.call_args.kwargs['url'],
+                    sciencebase.base_url + '/' + endpoint )
+                self.assertEqual( request.call_args.kwargs['params'],
+                    { 'format': 'json', 'q': 'water' } )
+        with patch( 'fonky.fetchers.requests.get' ) as request:
+            for endpoint in ( '', '/items', ' items ', 'item/../items',
+                    'item/', 'https://example.com/items' ):
+                with self.subTest( endpoint=endpoint ):
+                    with self.assertRaises( Error ):
+                        sciencebase.request( endpoint=endpoint )
+            request.assert_not_called( )
+        self.assertNotIn( 'validate_endpoint', vars( fetchers.USGSScienceBase ) )
+
+
 if __name__ == '__main__':
     unittest.main( )
