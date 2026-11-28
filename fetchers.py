@@ -2734,8 +2734,6 @@ class GoogleMaps( Fetcher ):
 			self.lat = lat
 			throw_if( 'long', long )
 			self.long = long
-			throw_if( 'latitude', self.lat )
-			throw_if( 'longitude', self.long )
 			self.mode = 'geocode_coordinates'
 			self.latitude = self.lat
 			self.longitude = self.long
@@ -9809,7 +9807,6 @@ class InternetArchive( Fetcher ):
 		try:
 			throw_if( 'keywords', keywords )
 			self.keywords = keywords
-			throw_if( 'keywords', self.keywords )
 			
 			self.timeout = time
 			self.rows = self.validate_rows( rows )
@@ -15475,7 +15472,6 @@ class USGSEarthquakes( Fetcher ):
 			self.name = name
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( self.name, self.value )
 			
 			number = self.value
 			if number < 0.0 or number > 10.0:
@@ -15630,7 +15626,6 @@ class USGSEarthquakes( Fetcher ):
 		try:
 			throw_if( 'radius', radius )
 			self.radius = radius
-			throw_if( 'max_radius_km', self.radius )
 			
 			value = self.radius
 			if value < 0.0 or value > 20001.6:
@@ -15665,8 +15660,7 @@ class USGSEarthquakes( Fetcher ):
 		try:
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( 'date', self.value )
-			return self.value.strip( )
+			return self.value
 		
 		except Exception as e:
 			exception = Error( e )
@@ -24384,7 +24378,6 @@ class OpenAQ( Fetcher ):
 			self.name = name
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( self.name, self.value )
 			
 			number = int( self.value )
 			
@@ -26327,7 +26320,6 @@ class OpenSky( Fetcher ):
 			self.name = name
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( self.name, self.value )
 			
 			number = int( self.value )
 			
@@ -26410,7 +26402,6 @@ class OpenSky( Fetcher ):
 			self.name = name
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( self.name, self.value )
 			
 			number = float( self.value )
 			
@@ -26452,7 +26443,6 @@ class OpenSky( Fetcher ):
 			self.name = name
 			throw_if( 'value', value )
 			self.value = value
-			throw_if( self.name, self.value )
 			
 			number = float( self.value )
 			
