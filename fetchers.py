@@ -1204,17 +1204,21 @@ class WebCrawler( WebFetcher ):
 	    state so callers can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    use_playwright: use playwright state retained by the instance.
-	    browser_context: browser context state retained by the instance.
-	    raw_url: raw URL state retained by the instance.
-	    raw_html: raw HTML state retained by the instance.
-	    pages: pages state retained by the instance.
-	    summary: summary state retained by the instance.
+	    use_playwright (bool): Whether browser rendering is enabled.
+	    browser_context (Any | None): Reserved browser context state.
+	    raw_url (str | None): Final browser navigation URL.
+	    raw_html (str | None): Most recent browser-produced HTML.
+	    render_status (int | None): Actual browser navigation response status.
+	    seed_url (str): Starting URL supplied to crawl().
+	    pages (List[Dict[str, Any]]): Most recent crawl page results.
+	    summary (Dict[str, Any]): Most recent crawl execution summary.
 	"""
 	use_playwright: Optional[ bool ]
 	browser_context: Optional[ Any ]
 	raw_url: Optional[ str ]
 	raw_html: Optional[ str ]
+	render_status: Optional[ int ]
+	seed_url: str
 	pages: Optional[ List[ Dict[ str, Any ] ] ]
 	summary: Optional[ Dict[ str, Any ] ]
 	
@@ -1238,15 +1242,16 @@ class WebCrawler( WebFetcher ):
 		self.browser_context = None
 		self.raw_url = None
 		self.raw_html = None
+		self.render_status = None
 		self.response = None
 		self.pages = [ ]
 		self.summary = { }
 		self.use_playwright = use_playwright
 		if headers is not None:
-			self.headers = headers
+			self.headers = headers.copy( )
 		
-		if 'User-Agent' not in self.headers:
-			self.headers[ 'User-Agent' ] = cfg.AGENTS
+		if not any( name.lower( ) == 'user-agent' for name in self.headers ):
+			self.headers[ 'User-Agent' ] = self.agents
 	
 	def __dir__( self ) -> List[ str ]:
 		"""Return public member names.
@@ -1259,7 +1264,7 @@ class WebCrawler( WebFetcher ):
 		Returns:
 		    List[str]: Ordered public attribute and method names exposed by the object.
 		"""
-		return [ 'use_playwright', 'browser_context', 'raw_url', 'raw_html', 'pages', 'summary',
+		return [ 'use_playwright', 'browser_context', 'raw_url', 'raw_html', 'render_status', 'seed_url', 'pages', 'summary',
 		         'fetch', 'html_to_text', 'coerce_items', 'extract_title', 'truncate_text',
 		         'normalize_url', 'same_domain', 'extract_links', 'extract_structured_data',
 		         'render_with_playwright', 'scrape_page', 'crawl' ]
@@ -1287,23 +1292,29 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
-			self.url = url
+			self.raw_url = None
+			self.raw_html = None
+			self.render_status = None
 			if self.use_playwright:
-				self.url = self.url.strip( )
-				self.timeout = time
-				self.raw_url = self.url
-				self.raw_html = self.render_with_playwright( self.url, timeout=self.timeout )
-				self.html = self.raw_html or ''
+				self.response = None
+				self.result = None
+				self.html = None
+				self.soup = None
+				self.text = None
+				self.raw_html = self.render_with_playwright( url, timeout=time )
+				self.html = self.raw_html
 				self.soup = BeautifulSoup( self.html, 'html.parser' )
 				return None
-			return super( ).fetch( url=self.url, time=time )
+			return super( ).fetch( url=url, time=time )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
 			exception.method = "fetch( self, url: str, time: int=10 ) -> Result | None"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def render_with_playwright( self, url: str, timeout: int=15 ) -> str:
 		"""Render with playwright.
@@ -1324,22 +1335,40 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			parsed = urllib.parse.urlsplit( url )
+			throw_if( 'url', url if parsed.scheme in ( 'http', 'https' ) and parsed.hostname
+				and not any( character.isspace( ) or ord( character ) < 32 for character in url )
+				and parsed.username is None and parsed.password is None else None )
+			parsed.port
+			throw_if( 'timeout', timeout if type( timeout ) is int and timeout > 0 else None )
 			self.url = url
+			self.timeout = timeout
+			self.raw_url = None
+			self.raw_html = None
+			self.render_status = None
 			with sync_playwright( ) as p:
-				browser = p.chromium.launch( )
-				page = browser.new_page( )
-				page.goto( self.url, timeout=timeout * 1000 )
-				page.wait_for_load_state( 'networkidle', timeout=timeout * 1000 )
-				html = page.content( )
-				browser.close( )
-				return html
+				browser = p.chromium.launch( timeout=self.timeout * 1000 )
+				try:
+					page = browser.new_page( extra_http_headers=self.headers )
+					response = page.goto( self.url, timeout=self.timeout * 1000 )
+					if response is not None:
+						self.render_status = response.status
+					page.wait_for_load_state( 'networkidle', timeout=self.timeout * 1000 )
+					self.raw_url = page.url
+					self.raw_html = page.content( )
+					return self.raw_html
+				finally:
+					browser.close( )
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
 			exception.method = "render_with_playwright( self, url: str, timeout: int=15 ) -> str"
-			raise exception
+			Logger( ).write( exception )
+			raise exception from None
 	
 	def scrape_page( self, url: str, include_title: bool=True, include_basic_text: bool=True,
 		include_raw_html: bool=False, selected_methods: Optional[ List[ str ] ]=None,
@@ -1358,26 +1387,33 @@ class WebCrawler( WebFetcher ):
 		    include_raw_html: Whether to include raw html in the result.
 		    selected_methods: Extraction method names to execute against the supplied HTML.
 		    request_timeout: Request timeout in seconds.
-		    max_bytes: Maximum bytes permitted by the operation.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
 
 		Returns:
 		    Dict[str, Any]: Extracted and normalized content values.
 		"""
-		throw_if( 'url', url )
-		self.url = url
-		page_result: Dict[ str, Any ] = { 'url': self.url, 'status_code': None, 'encoding': None,
+		page_result: Dict[ str, Any ] = { 'url': url, 'status_code': None, 'encoding': None,
 			'title': '', 'plain_text': '', 'raw_html': '', 'links_discovered': [ ], 'data': { },
 			'errors': [ ], 'content_bytes': 0, 'truncated_by_max_bytes': False, }
 		try:
-			methods = selected_methods or [ ]
-			self.fetch( url=self.url, time=request_timeout )
+			throw_if( 'url', url if isinstance( url, str ) else None )
+			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
+			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
+			throw_if( 'include_title', True if type( include_title ) is bool else None )
+			throw_if( 'include_basic_text', True if type( include_basic_text ) is bool else None )
+			throw_if( 'include_raw_html', True if type( include_raw_html ) is bool else None )
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
+			methods = selected_methods if selected_methods is not None else [ ]
+			self.fetch( url=url, time=request_timeout )
 			raw_html = self.html or ''
 			if self.response is not None:
-				page_result[ 'status_code' ] = getattr( self.response, 'status_code', None )
-				page_result[ 'encoding' ] = getattr( self.response, 'encoding', None )
+				page_result[ 'status_code' ] = self.response.status_code
+				page_result[ 'encoding' ] = self.response.encoding
+				page_result[ 'url' ] = self.response.url or url
 			else:
-				page_result[ 'status_code' ] = 200
+				page_result[ 'status_code' ] = self.render_status
 				page_result[ 'encoding' ] = 'rendered'
+				page_result[ 'url' ] = self.raw_url or url
 			raw_bytes = raw_html.encode( 'utf-8', errors='ignore' )
 			page_result[ 'content_bytes' ] = len( raw_bytes )
 			if max_bytes > 0 and len( raw_bytes ) > max_bytes:
@@ -1386,7 +1422,7 @@ class WebCrawler( WebFetcher ):
 				page_result[ 'errors' ].append(
 					f'Response exceeded max bytes and was truncated to {max_bytes} bytes.' )
 			
-			page_result[ 'links_discovered' ] = self.extract_links( self.url, raw_html )
+			page_result[ 'links_discovered' ] = self.extract_links( page_result[ 'url' ], raw_html )
 			if include_title:
 				page_result[ 'title' ] = self.extract_title( raw_html )
 			
@@ -1399,7 +1435,7 @@ class WebCrawler( WebFetcher ):
 			if include_raw_html:
 				page_result[ 'raw_html' ] = raw_html
 			
-			page_result[ 'data' ] = self.extract_structured_data( url=self.url, html=raw_html,
+			page_result[ 'data' ] = self.extract_structured_data( url=page_result[ 'url' ], html=raw_html,
 				selected_methods=methods )
 			return page_result
 		except Exception as exc:
@@ -1429,7 +1465,7 @@ class WebCrawler( WebFetcher ):
 		    same_domain_only: Whether crawl traversal should remain on the seed URL domain.
 		    request_timeout: Request timeout in seconds.
 		    delay_seconds: Delay in seconds inserted between crawl requests.
-		    max_bytes: Maximum bytes permitted by the operation.
+		    max_bytes (int): Maximum UTF-8 bytes retained for extraction; zero disables truncation. Not a network transfer limit.
 
 		Returns:
 		    Dict[str, Any]: Structured mapping produced by the operation.
@@ -1440,16 +1476,30 @@ class WebCrawler( WebFetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'seed_url', seed_url )
+			throw_if( 'seed_url', seed_url if isinstance( seed_url, str ) else None )
+			throw_if( 'max_depth', max_depth if type( max_depth ) is int and max_depth >= 0 else None )
+			throw_if( 'max_pages', max_pages if type( max_pages ) is int and max_pages > 0 else None )
+			throw_if( 'request_timeout', request_timeout if type( request_timeout ) is int and request_timeout > 0 else None )
+			throw_if( 'max_bytes', max_bytes if type( max_bytes ) is int and max_bytes >= 0 else None )
+			throw_if( 'delay_seconds', delay_seconds if type( delay_seconds ) in ( int, float )
+				and 0 <= delay_seconds < float( 'inf' ) else None )
+			for name, value in ( ( 'recursive', recursive ), ( 'same_domain_only', same_domain_only ),
+				( 'include_title', include_title ), ( 'include_basic_text', include_basic_text ),
+				( 'include_raw_html', include_raw_html ) ):
+				throw_if( name, True if type( value ) is bool else None )
+			throw_if( 'selected_methods', True if selected_methods is None or isinstance( selected_methods, list ) else None )
 			self.seed_url = seed_url
+			self.pages = [ ]
+			self.summary = { }
 			started_at = dt.datetime.now( )
 			normalized_seed = self.normalize_url( self.seed_url, self.seed_url )
 			if not normalized_seed:
 				raise ValueError( 'A valid absolute URL is required.' )
 			
-			methods = selected_methods or [ ]
+			methods = selected_methods if selected_methods is not None else [ ]
 			queue: List[ Tuple[ str, int ] ] = [ (normalized_seed, 0) ]
 			visited: set[ str ] = set( )
+			visited_urls: List[ str ] = [ ]
 			enqueued: set[ str ] = { normalized_seed }
 			skipped_urls: List[ str ] = [ ]
 			pages: List[ Dict[ str, Any ] ] = [ ]
@@ -1459,7 +1509,10 @@ class WebCrawler( WebFetcher ):
 				index += 1
 				if current_url in visited:
 					continue
+				if pages and delay_seconds > 0:
+					time.sleep( delay_seconds )
 				visited.add( current_url )
+				visited_urls.append( current_url )
 				page_result = self.scrape_page( url=current_url, include_title=include_title,
 					include_basic_text=include_basic_text, include_raw_html=include_raw_html,
 					selected_methods=methods, request_timeout=request_timeout,
@@ -1467,8 +1520,6 @@ class WebCrawler( WebFetcher ):
 				
 				page_result[ 'depth' ] = depth
 				pages.append( page_result )
-				if delay_seconds > 0 and index < len( queue ):
-					time.sleep( delay_seconds )
 				
 				if not recursive:
 					continue
@@ -1507,15 +1558,18 @@ class WebCrawler( WebFetcher ):
 				'use_playwright': self.use_playwright,
 				'started_at': started_at.isoformat( ), 'finished_at': finished_at.isoformat( ),
 				'elapsed_seconds': round( (finished_at - started_at).total_seconds( ), 3 ),
-				'visited_urls': list( visited ), 'skipped_urls': skipped_urls, }
+				'visited_urls': visited_urls, 'skipped_urls': skipped_urls, }
 			
 			return { 'pages': self.pages, 'summary': self.summary }
+		except Error:
+			raise
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'WebCrawler'
-			exception.method = "crawl( self, *args ) -> Dict[ str, Any ]"
-			raise exception
+			exception.method = "crawl( self, seed_url: str, include_title: bool=True, include_basic_text: bool=True, include_raw_html: bool=False, selected_methods: Optional[ List[ str ] ]=None, recursive: bool=False, max_depth: int=1, max_pages: int=10, same_domain_only: bool=True, request_timeout: int=10, delay_seconds: float=0.25, max_bytes: int=1000000 ) -> Dict[ str, Any ]"
+			Logger( ).write( exception )
+			raise exception from None
 
 class ArXiv( Fetcher ):
 	"""ArXiv fetcher.

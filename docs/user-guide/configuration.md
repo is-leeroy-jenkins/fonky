@@ -7,6 +7,7 @@ reads these values during import with `os.getenv(...)`.
 
 | `config.py` constant | Environment variable | Service / setting |
 |---|---|---|
+| `AGENTS` | `FONKY_USER_AGENT` | HTTP user agent (default `Fonky/0.1.0`) |
 | `AIRNOW_API_KEY` | `AIRNOW_API_KEY` | AirNow |
 | `CLAUDE_API_KEY` | `CLAUDE_API_KEY` | Anthropic Claude |
 | `CONGRESS_API_KEY` | `CONGRESS_API_KEY` | Congress.gov / congressional data |

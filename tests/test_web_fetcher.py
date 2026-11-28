@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import ast
+import datetime as dt
+import time
 import re
 import urllib.parse
 import unittest
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Pattern, Tuple
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, MagicMock, patch
 from bs4 import BeautifulSoup
 import requests
 from requests import Response
@@ -16,22 +18,23 @@ from fonky.boogr import Error, Logger
 from fonky.models import Result
 
 
-def load_web_fetcher( ) -> type:
+def load_web_fetcher( ) -> Tuple[ type, type ]:
 	"""Load the original class definitions without unrelated provider dependencies."""
 	path = Path( __file__ ).resolve( ).parents[ 1 ] / 'fetchers.py'
 	module = ast.parse( path.read_text( encoding='utf-8' ) )
 	nodes = [ node for node in module.body if
 		(isinstance( node, ast.FunctionDef ) and node.name == 'throw_if') or
-		(isinstance( node, ast.ClassDef ) and node.name in ( 'Fetcher', 'WebFetcher' )) ]
+		(isinstance( node, ast.ClassDef ) and node.name in ( 'Fetcher', 'WebFetcher', 'WebCrawler' )) ]
 	unit = ast.Module( body=[ ast.ImportFrom( module='__future__',
 		names=[ ast.alias( name='annotations' ) ], level=0 ), *nodes ], type_ignores=[ ] )
 	ast.fix_missing_locations( unit )
 	namespace = globals( ).copy( )
+	namespace[ 'sync_playwright' ] = MagicMock( )
 	exec( compile( unit, str( path ), 'exec' ), namespace )
-	return namespace[ 'WebFetcher' ]
+	return namespace[ 'WebFetcher' ], namespace[ 'WebCrawler' ]
 
 
-WebFetcher = load_web_fetcher( )
+WebFetcher, WebCrawler = load_web_fetcher( )
 
 
 class WebFetcherTests( unittest.TestCase ):
@@ -104,6 +107,76 @@ class WebFetcherTests( unittest.TestCase ):
 		with patch.object( Logger, 'write' ):
 			with self.assertRaises( Error ):
 				client.create_schema( 'ping', 'web', 'Check availability.', { }, [ 'missing' ] )
+
+
+class WebCrawlerTests( unittest.TestCase ):
+	"""Verify crawler resource arguments, browser state, and traversal ordering."""
+
+	def test_headers_are_not_mutated( self ) -> None:
+		"""Preserve caller-owned headers and case-insensitive user-agent names."""
+		headers = { 'accept': 'text/html' }
+		client = WebCrawler( headers=headers )
+		self.assertNotIn( 'User-Agent', headers )
+		self.assertEqual( client.headers[ 'User-Agent' ], cfg.AGENTS )
+		client = WebCrawler( headers={ 'user-agent': 'custom-agent' } )
+		self.assertNotIn( 'User-Agent', client.headers )
+
+	def test_invalid_crawl_limits( self ) -> None:
+		"""Reject invalid traversal limits before retrieving any page."""
+		client = WebCrawler( )
+		with patch.object( Logger, 'write' ), patch.object( client, 'scrape_page' ) as scrape:
+			for arguments in ( { 'max_depth': -1 }, { 'max_pages': 0 },
+				{ 'delay_seconds': float( 'nan' ) }, { 'request_timeout': False },
+				{ 'max_bytes': -1 }, { 'recursive': 1 } ):
+				with self.subTest( arguments=arguments ):
+					with self.assertRaises( Error ):
+						client.crawl( 'https://example.org/', **arguments )
+			scrape.assert_not_called( )
+
+	def test_recursive_delay_and_order( self ) -> None:
+		"""Apply the delay between actual fetches and preserve traversal order."""
+		client = WebCrawler( )
+		first = 'https://example.org/'
+		second = 'https://example.org/next'
+		pages = [ { 'links_discovered': [ second ], 'errors': [ ], 'content_bytes': 1 },
+			{ 'links_discovered': [ first ], 'errors': [ ], 'content_bytes': 2 } ]
+		with patch.object( client, 'scrape_page', side_effect=pages ), patch.object( time, 'sleep' ) as sleep:
+			result = client.crawl( first, recursive=True, max_pages=2, delay_seconds=0.25 )
+		sleep.assert_called_once_with( 0.25 )
+		self.assertEqual( result[ 'summary' ][ 'visited_urls' ], [ first, second ] )
+		self.assertEqual( result[ 'summary' ][ 'total_content_bytes' ], 3 )
+
+	def test_browser_cleanup_on_navigation_failure( self ) -> None:
+		"""Close the browser when navigation raises an exception."""
+		client = WebCrawler( use_playwright=True )
+		playwright = WebCrawler.render_with_playwright.__globals__[ 'sync_playwright' ]
+		browser = playwright.return_value.__enter__.return_value.chromium.launch.return_value
+		page = browser.new_page.return_value
+		page.goto.side_effect = RuntimeError( 'Navigation failed' )
+		try:
+			with patch.object( Logger, 'write' ):
+				with self.assertRaises( Error ):
+					client.fetch( 'https://example.org/' )
+			browser.close.assert_called_once( )
+			self.assertIsNone( client.result )
+			self.assertIsNone( client.response )
+		finally:
+			page.goto.side_effect = None
+			playwright.reset_mock( )
+
+	def test_final_url_and_actual_status( self ) -> None:
+		"""Resolve links against the final HTTP response URL."""
+		client = WebCrawler( )
+		response = Response( )
+		response.url = 'https://example.org/final/'
+		response.status_code = 200
+		response.encoding = 'utf-8'
+		response._content = b'<a href="next">Next</a>'
+		with patch.object( requests, 'get', return_value=response ):
+			result = client.scrape_page( 'https://example.org/start' )
+		self.assertEqual( result[ 'url' ], response.url )
+		self.assertEqual( result[ 'status_code' ], 200 )
+		self.assertEqual( result[ 'links_discovered' ], [ 'https://example.org/final/next' ] )
 
 
 if __name__ == '__main__':
