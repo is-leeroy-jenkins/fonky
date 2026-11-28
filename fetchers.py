@@ -1688,8 +1688,8 @@ class ArXiv( Fetcher ):
 		self.full_documents = full_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, max_documents: int | None=None,
-			full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None:
+	def fetch( self, question: str, max_documents: int=5, full_documents: bool=False,
+		include_metadata: bool=False ) -> List[ Document ] | None:
 		"""Fetch ArXiv research document retrieval.
 
 		Purpose:
@@ -1716,9 +1716,9 @@ class ArXiv( Fetcher ):
 			throw_if( 'question', question )
 			self.question = question
 			self.query = self.question.strip( )
-			self.active_max_documents = self.max_documents if max_documents is None else max_documents
-			self.active_full_documents = self.full_documents if full_documents is None else full_documents
-			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
+			self.active_max_documents = self.max_documents
+			self.active_full_documents = self.full_documents
+			self.active_include_metadata = self.include_metadata
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
@@ -1727,9 +1727,6 @@ class ArXiv( Fetcher ):
 			
 			self.documents = self.fetcher.invoke( self.query )
 			return self.documents
-		
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'fetchers'
@@ -1889,10 +1886,10 @@ class GoogleDrive( Fetcher ):
 			throw_if( 'question', question )
 			self.question = question
 			self.query = (self.question or '').strip( )
-			self.folder_id = (folder_id or 'root').strip( ) or 'root'
+			self.folder_id = folder_id
 			self.num_results = results
 			self.template = template.strip( )
-			self.mime_type = mime_type.strip( ) if isinstance( mime_type, str ) and mime_type.strip( ) else None
+			self.mime_type = mime_type
 			self.mode = mode.strip( )
 			self.credentials_path = cfg.GOOGLE_ACCOUNT_FILE
 			self.token_path = cfg.GOOGLE_DRIVE_TOKEN_PATH
@@ -1995,8 +1992,8 @@ class Wikipedia( Fetcher ):
 		self.max_documents = max_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, language: str | None=None, max_documents: int | None=None,
-			include_metadata: bool | None=None ) -> List[ Document ] | None:
+	def fetch( self, question: str, language: str='en', max_documents: int=45,
+			include_metadata: bool=False ) -> List[ Document ] | None:
 		"""Fetch Wikipedia document retrieval.
 
 		Purpose:
@@ -2023,13 +2020,14 @@ class Wikipedia( Fetcher ):
 			throw_if( 'question', question )
 			self.question = question
 			self.query = self.question
-			self.active_language = self.language if language is None else language
-			self.active_max_documents = self.max_documents if max_documents is None else max_documents
-			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
+			self.active_language = language
+			self.active_max_documents = max_documents
+			self.active_include_metadata = include_metadata
 			self.documents = None
 			self.fetcher = None
 			self.fetcher = WikipediaRetriever( lang=self.active_language,
-				top_k_results=self.active_max_documents, load_all_available_meta=self.active_include_metadata )
+				top_k_results=self.active_max_documents,
+				load_all_available_meta=self.active_include_metadata )
 			self.documents = self.fetcher.invoke( input=self.query )
 			return self.documents
 		except Error:
@@ -2038,7 +2036,7 @@ class Wikipedia( Fetcher ):
 			exception = Error( exc )
 			exception.module = 'fetchers'
 			exception.cause = 'Wikipedia'
-			exception.method = 'fetch( self, question: str, language: str | None=None, max_documents: int | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
+			exception.method = 'fetch( self, **args ) -> List[ Document ] | None'
 			Logger( ).write( exception )
 			raise exception from None
 
