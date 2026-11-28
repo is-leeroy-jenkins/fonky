@@ -14588,7 +14588,7 @@ class USGSEarthquakes( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'validate_feed',
+				
 				'epoch_millis_to_iso',
 				'shape_feature_rows',
 				'summarize_features',
@@ -14599,65 +14599,7 @@ class USGSEarthquakes( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_feed( self, feed: str ) -> str:
-		"""Validate feed.
 
-		Purpose:
-		    Validates and normalizes feed before it is used in USGS earthquake feed and query retrieval.
-		    The method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    feed: Predefined USGS earthquake feed name used when feed mode is selected.
-
-		Returns:
-		    str: Validated feed value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'feed', feed )
-			self.feed = feed
-			
-			value = self.feed.strip( )
-			allowed = {
-					'all_hour.geojson',
-					'all_day.geojson',
-					'all_week.geojson',
-					'all_month.geojson',
-					'significant_hour.geojson',
-					'significant_day.geojson',
-					'significant_week.geojson',
-					'significant_month.geojson',
-					'4.5_hour.geojson',
-					'4.5_day.geojson',
-					'4.5_week.geojson',
-					'4.5_month.geojson',
-					'2.5_hour.geojson',
-					'2.5_day.geojson',
-					'2.5_week.geojson',
-					'2.5_month.geojson',
-					'1.0_hour.geojson',
-					'1.0_day.geojson',
-					'1.0_week.geojson',
-					'1.0_month.geojson'
-			}
-			
-			if value not in allowed:
-				raise ValueError( f'Unsupported USGS earthquake feed: {value}' )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSEarthquakes'
-			exception.method = "validate_feed( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def epoch_millis_to_iso( self, value: Any ) -> str:
 		"""Epoch millis to iso.
 
@@ -14874,7 +14816,32 @@ class USGSEarthquakes( Fetcher ):
 		try:
 			
 			self.mode = 'feed'
-			self.feed = self.validate_feed( feed )
+			throw_if( 'feed', feed )
+			self.feed = feed
+			allowed = {
+					'all_hour.geojson',
+					'all_day.geojson',
+					'all_week.geojson',
+					'all_month.geojson',
+					'significant_hour.geojson',
+					'significant_day.geojson',
+					'significant_week.geojson',
+					'significant_month.geojson',
+					'4.5_hour.geojson',
+					'4.5_day.geojson',
+					'4.5_week.geojson',
+					'4.5_month.geojson',
+					'2.5_hour.geojson',
+					'2.5_day.geojson',
+					'2.5_week.geojson',
+					'2.5_month.geojson',
+					'1.0_hour.geojson',
+					'1.0_day.geojson',
+					'1.0_week.geojson',
+					'1.0_month.geojson'
+			}
+			if not isinstance( self.feed, str ) or self.feed not in allowed:
+				raise ValueError( 'Unsupported feed.' )
 			self.timeout = time
 			self.params = { }
 			self.url = f'{self.feed_url}/{self.feed}'
@@ -15260,7 +15227,7 @@ class USGSWaterData( Fetcher ):
 				'timeout',
 				'agents',
 				'headers',
-				'validate_collection',
+				
 				'coalesce_records',
 				'shape_monitoring_locations',
 				'shape_time_series_metadata',
@@ -15276,53 +15243,7 @@ class USGSWaterData( Fetcher ):
 				'create_schema'
 		]
 	
-	def validate_collection( self, collection: str ) -> str:
-		"""Validate collection.
 
-		Purpose:
-		    Validates and normalizes collection before it is used in USGS water services records. The
-		    method converts incoming values to the expected representation, enforces visible range or
-		    format constraints, and returns the checked value for request construction.
-
-		Args:
-		    collection: Provider collection identifier used to restrict results.
-
-		Returns:
-		    str: Validated collection value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'collection', collection )
-			self.collection = collection
-			
-			value = self.collection.strip( )
-			allowed = {
-					'monitoring-locations',
-					'time-series-metadata',
-					'latest-continuous',
-					'latest-daily'
-			}
-			
-			if value not in allowed:
-				raise ValueError(
-					'Unsupported USGS Water Data collection. Use '
-					'monitoring-locations, time-series-metadata, latest-continuous, '
-					'or latest-daily.'
-				)
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSWaterData'
-			exception.method = "validate_collection( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -15759,22 +15680,22 @@ class USGSWaterData( Fetcher ):
 			throw_if( 'params', params )
 			self.params = params
 			
-			self.collection = self.validate_collection( self.collection )
+			allowed = {
+					'monitoring-locations',
+					'time-series-metadata',
+					'latest-continuous',
+					'latest-daily'
+			}
+			if not isinstance( self.collection, str ) or self.collection not in allowed:
+				raise ValueError( 'Unsupported collection.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.collection}/items'
-			self.params = { }
+			self.params = { key: value for key, value in self.params.items( )
+				if value is not None and (not isinstance( value, str ) or value.strip( )) }
 			
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
 			
-			for key, value in self.params.items( ):
-				if value is None:
-					continue
-				
-				if isinstance( value, str ) and not value.strip( ):
-					continue
-				
-				self.params[ key ] = value
 			
 			if self.api_key:
 				self.headers[ 'X-API-Key' ] = self.api_key
@@ -16275,53 +16196,13 @@ class USGSTheNationalMap( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'dataset', 'query_text', 'bbox', 'prod_formats',
 				'max_items', 'offset', 'params', 'payload', 'result', 'response', 'url', 'timeout',
-				'agents', 'headers', 'validate_endpoint',
+				'agents', 'headers', 
 				'validate_bbox', 'coalesce_records', 'shape_dataset_rows', 'shape_product_rows',
 				'summarize_rows', 'package_response', 'request', 'fetch_datasets',
 				 'fetch_products',
 				'fetch', 'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in USGS National Map datasets and
-		    products. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).lower( )
-			allowed = {
-					'datasets',
-					'products'
-			}
-			
-			if value not in allowed:
-				raise ValueError( "endpoint must be 'datasets' or 'products'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSTheNationalMap'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def validate_bbox( self, bbox: str ) -> str:
 		"""Validate bbox.
 
@@ -16692,24 +16573,21 @@ class USGSTheNationalMap( Fetcher ):
 		try:
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
-			throw_if( 'params', params )
 			self.params = params
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			allowed = {
+					'datasets',
+					'products'
+			}
+			if not isinstance( self.endpoint, str ) or self.endpoint not in allowed:
+				raise ValueError( 'Unsupported endpoint.' )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
-			self.params = { }
+			self.params = { key: value for key, value in self.params.items( )
+				if value is not None and (not isinstance( value, str ) or value.strip( )) }
 			
 			if self.timeout < 1:
 				raise ValueError( 'time must be greater than or equal to 1.' )
 			
-			for key, value in self.params.items( ):
-				if value is None:
-					continue
-				
-				if isinstance( value, str ) and not value.strip( ):
-					continue
-				
-				self.params[ key ] = value
 			self.response = requests.get( url=self.url, params=self.params, headers=self.headers,
 				timeout=self.timeout )
 			self.response.raise_for_status( )
@@ -17018,57 +16896,12 @@ class USGSScienceBase( Fetcher ):
 		"""
 		return [ 'base_url', 'mode', 'endpoint', 'item_id', 'query_text', 'max_items', 'offset',
 				'fields', 'params', 'payload', 'result', 'response', 'url', 'timeout', 'agents',
-				'headers', 'validate_endpoint',
+				'headers', 
 				'coalesce_records', 'shape_item_rows', 'shape_single_item', 'summarize_rows',
 				'package_response', 'request', 'fetch_items', 'fetch_item', 'fetch',
 				'create_schema' ]
 	
-	def validate_endpoint( self, endpoint: str ) -> str:
-		"""Validate endpoint.
 
-		Purpose:
-		    Validates and normalizes endpoint before it is used in USGS ScienceBase items and catalog
-		    records. The method converts incoming values to the expected representation, enforces visible
-		    range or format constraints, and returns the checked value for request construction.
-
-		Args:
-		    endpoint: Provider endpoint or endpoint family to request.
-
-		Returns:
-		    str: Validated endpoint value.
-
-		Raises:
-		    ValueError: If a required value is missing, blank, or outside the supported range.
-		    Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the
-		        project error type.
-		"""
-		try:
-			throw_if( 'endpoint', endpoint )
-			self.endpoint = endpoint
-			
-			value = self.endpoint.strip( ).strip( '/' )
-			
-			if not value:
-				raise ValueError( 'endpoint cannot be empty.' )
-			
-			if value.startswith( 'http://' ) or value.startswith( 'https://' ):
-				raise ValueError( 'endpoint must be a path segment, not a full URL.' )
-			
-			if '..' in value:
-				raise ValueError( 'endpoint cannot contain parent-directory markers.' )
-			
-			if value != 'items' and not value.startswith( 'item/' ):
-				raise ValueError( "endpoint must be 'items' or 'item/{id}'." )
-			
-			return value
-		
-		except Exception as e:
-			exception = Error( e )
-			exception.module = 'fetchers'
-			exception.cause = 'USGSScienceBase'
-			exception.method = "validate_endpoint( self, *args, **kwargs ) -> str"
-			raise exception
-	
 	def coalesce_records( self, payload: Any ) -> List[ Dict[ str, Any ] ]:
 		"""Coalesce records.
 
@@ -17329,7 +17162,8 @@ class USGSScienceBase( Fetcher ):
 			throw_if( 'endpoint', endpoint )
 			self.endpoint = endpoint
 			
-			self.endpoint = self.validate_endpoint( self.endpoint )
+			if not isinstance( self.endpoint, str ) or (self.endpoint != 'items' and not re.fullmatch( r'item/[A-Za-z0-9_-]+', self.endpoint )):
+				raise ValueError( "endpoint must be 'items' or 'item/{id}'." )
 			self.timeout = time
 			self.url = f'{self.base_url}/{self.endpoint}'
 			self.params = { 'format': 'json' }
