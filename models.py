@@ -616,8 +616,7 @@ class ToolDef( Function ):
 			throw_if( 'function', function )
 			if not (callable( function )):
 				raise ValueError( 'Invalid argument "function".' )
-			if not (type( strict ) is bool):
-				raise ValueError( 'Invalid argument "strict".' )
+			if type( strict ) is not bool:				raise ValueError( 'Invalid argument "strict".' )
 			
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
@@ -668,10 +667,8 @@ class ToolDef( Function ):
 		try:
 			throw_if( 'target', target )
 			throw_if( 'method', method )
-			if not (isinstance( method, str )):
-				raise ValueError( 'Invalid argument "method".' )
-			if not (type( strict ) is bool):
-				raise ValueError( 'Invalid argument "strict".' )
+			if not isinstance( method, str ):				raise ValueError( 'Invalid argument "method".' )
+			if type( strict ) is not bool:				raise ValueError( 'Invalid argument "strict".' )
 			
 			handler = getattr( target, method )
 			
