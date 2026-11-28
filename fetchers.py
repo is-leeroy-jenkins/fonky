@@ -1670,19 +1670,27 @@ class ArXiv( Fetcher ):
 	    can access the service through a consistent fetcher interface.
 
 	Attributes:
-	    fetcher: fetcher state retained by the instance.
-	    documents: documents state retained by the instance.
-	    max_documents: max documents state retained by the instance.
-	    full_documents: full documents state retained by the instance.
-	    include_metadata: include metadata state retained by the instance.
-	    query: query state retained by the instance.
+	    fetcher (ArxivRetriever | None): Retriever for the latest operation.
+	    documents (List[Document] | None): Retrieved documents, including an empty result.
+	    max_documents (int): Default document limit, from 1 to 300.
+	    full_documents (bool): Default full-text retrieval flag.
+	    include_metadata (bool): Default extended-metadata flag.
+	    query (str | None): Search expression submitted to the retriever.
+	    question (str): Original caller search expression.
+	    active_max_documents (int): Effective document limit for the current request.
+	    active_full_documents (bool): Effective full-text retrieval flag.
+	    active_include_metadata (bool): Effective extended-metadata flag.
 	"""
 	fetcher: Optional[ ArxivRetriever ]
 	documents: Optional[ List[ Document ] ]
-	max_documents: Optional[ int ]
-	full_documents: Optional[ bool ]
-	include_metadata: Optional[ bool ]
+	max_documents: int
+	full_documents: bool
+	include_metadata: bool
 	query: Optional[ str ]
+	question: str
+	active_max_documents: int
+	active_full_documents: bool
+	active_include_metadata: bool
 	
 	def __init__( self, max_documents: int=5, full_documents: bool=False,
 			include_metadata: bool=False ) -> None:
@@ -1694,9 +1702,9 @@ class ArXiv( Fetcher ):
 		    method calls without executing an external provider request.
 
 		Args:
-		    max_documents: Maximum number of documents to retrieve.
-		    full_documents: Whether to retrieve full document content instead of abbreviated search results.
-		    include_metadata: Whether provider metadata should be included with retrieved content.
+		    max_documents: Document limit from 1 to 300; None in fetch() retains the constructor default.
+		    full_documents: Boolean full-text flag; None in fetch() retains the constructor default.
+		    include_metadata: Boolean extended-metadata flag; None in fetch() retains the constructor default.
 
 		Returns:
 		    None: Constructors initialize instance state and do not return a value.
@@ -1705,12 +1713,12 @@ class ArXiv( Fetcher ):
 		self.fetcher = None
 		self.documents = None
 		self.query = None
-		self.max_documents = max( 1, min( max_documents, 300 ) )
+		self.max_documents = max_documents
 		self.full_documents = full_documents
 		self.include_metadata = include_metadata
 	
-	def fetch( self, question: str, max_documents: int=None,
-			full_documents: bool=None, include_metadata: bool=None ) -> List[ Document ] | None:
+	def fetch( self, question: str, max_documents: int | None=None,
+			full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None:
 		"""Fetch ArXiv research document retrieval.
 
 		Purpose:
@@ -1720,10 +1728,10 @@ class ArXiv( Fetcher ):
 		    normalized payload for downstream analysis or tool execution.
 
 		Args:
-		    question: Search text, lookup value, or provider query submitted by the caller.
-		    max_documents: Maximum number of documents to retrieve.
-		    full_documents: Whether to retrieve full document content instead of abbreviated search results.
-		    include_metadata: Whether provider metadata should be included with retrieved content.
+		    question (str): Nonblank arXiv search expression.
+		    max_documents: Document limit from 1 to 300; None in fetch() retains the constructor default.
+		    full_documents: Boolean full-text flag; None in fetch() retains the constructor default.
+		    include_metadata: Boolean extended-metadata flag; None in fetch() retains the constructor default.
 
 		Returns:
 		    List[Document] | None: Normalized provider response, result payload, or document collection
@@ -1734,28 +1742,34 @@ class ArXiv( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'question', question )
+			throw_if( 'question', question if isinstance( question, str ) else None )
 			self.question = question
 			self.query = self.question.strip( )
-			max_docs = self.max_documents if max_documents is None else \
-				max( 1, min( max_documents, 300 ) )
-			
-			get_full = self.full_documents if full_documents is None else  full_documents
-			
-			load_meta = self.include_metadata if include_metadata is None else include_metadata
-			
-			self.fetcher = ArxivRetriever( load_max_docs=max_docs, get_full_documents=get_full,
-				load_all_available_meta=load_meta )
+			self.active_max_documents = self.max_documents if max_documents is None else max_documents
+			self.active_full_documents = self.full_documents if full_documents is None else full_documents
+			self.active_include_metadata = self.include_metadata if include_metadata is None else include_metadata
+			throw_if( 'max_documents', self.active_max_documents if type( self.active_max_documents ) is int
+				and 1 <= self.active_max_documents <= 300 else None )
+			throw_if( 'full_documents', True if type( self.active_full_documents ) is bool else None )
+			throw_if( 'include_metadata', True if type( self.active_include_metadata ) is bool else None )
+			self.documents = None
+			self.fetcher = None
+			self.fetcher = ArxivRetriever( load_max_docs=self.active_max_documents,
+				top_k_results=self.active_max_documents, get_full_documents=self.active_full_documents,
+				load_all_available_meta=self.active_include_metadata )
 			
 			self.documents = self.fetcher.invoke( self.query )
 			return self.documents
 		
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'fetchers'
 			exception.cause = 'ArXiv'
-			exception.method = "fetch( self, *kwargs ) -> List[ Document ]"
-			raise exception
+			exception.method = 'fetch( self, question: str, max_documents: int | None=None, full_documents: bool | None=None, include_metadata: bool | None=None ) -> List[ Document ] | None'
+			Logger( ).write( exception )
+			raise exception from None
 
 class GoogleDrive( Fetcher ):
 	"""Google Drive fetcher.

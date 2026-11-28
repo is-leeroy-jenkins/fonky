@@ -54,7 +54,7 @@ def load_fetcher( retriever: Any ) -> Any:
     namespace: dict[ str, Any ] = {
         'Fetcher': type( 'Fetcher', (object,), { } ),
         'ArxivRetriever': retriever, 'Document': Any,
-        'Error': FakeError, 'throw_if': throw_if,
+        'Error': FakeError, 'throw_if': throw_if, 'Logger': Mock( ),
     }
     exec( compile( tree, str( path ), 'exec' ), namespace )
     return namespace[ 'ArXiv' ]
@@ -69,7 +69,7 @@ def test_query_and_defaults( ) -> None:
 
     assert documents == [ 'one', 'two' ]
     retriever.assert_called_once_with(
-        load_max_docs=5, get_full_documents=False,
+        load_max_docs=5, top_k_results=5, get_full_documents=False,
         load_all_available_meta=False )
     retriever.return_value.invoke.assert_called_once_with( 'quantum computing' )
 
@@ -79,11 +79,15 @@ def test_caller_overrides_and_bounds( ) -> None:
     retriever = Mock( )
     catalog = load_fetcher( retriever )(
         max_documents=10, full_documents=False, include_metadata=False )
-    catalog.fetch( 'test', max_documents=350,
+    with pytest.raises( FakeError ):
+        catalog.fetch( 'test', max_documents=350,
+            full_documents=True, include_metadata=True )
+    retriever.assert_not_called( )
+    catalog.fetch( 'test', max_documents=300,
         full_documents=True, include_metadata=True )
 
     retriever.assert_called_once_with(
-        load_max_docs=300, get_full_documents=True,
+        load_max_docs=300, top_k_results=300, get_full_documents=True,
         load_all_available_meta=True )
 
 
@@ -95,6 +99,29 @@ def test_blank_query_does_not_call_provider( ) -> None:
     with pytest.raises( FakeError ):
         catalog.fetch( question='  ' )
     retriever.assert_not_called( )
+
+
+@pytest.mark.parametrize( 'options', [
+    { 'max_documents': 0 }, { 'max_documents': True },
+    { 'max_documents': 2.5 }, { 'full_documents': 'false' },
+    { 'include_metadata': 1 } ] )
+def test_invalid_retrieval_options( options: dict ) -> None:
+    """Reject invalid option types and ranges without invoking the retriever."""
+    retriever = Mock( )
+    catalog = load_fetcher( retriever )( )
+    with pytest.raises( FakeError ):
+        catalog.fetch( 'test', **options )
+    retriever.assert_not_called( )
+
+
+def test_empty_result_and_nonpersistent_overrides( ) -> None:
+    """Accept empty results and retain constructor defaults for later calls."""
+    retriever = Mock( )
+    retriever.return_value.invoke.return_value = [ ]
+    catalog = load_fetcher( retriever )( max_documents=5 )
+    assert catalog.fetch( 'test', max_documents=2 ) == [ ]
+    assert catalog.fetch( 'test' ) == [ ]
+    assert retriever.call_args.kwargs[ 'top_k_results' ] == 5
 
 
 @pytest.mark.skipif(
