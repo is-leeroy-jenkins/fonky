@@ -5742,6 +5742,7 @@ class SpaceWeather( Fetcher ):
 	half_angle: Optional[ int ]
 	most_accurate_only: Optional[ bool ]
 	complete_entry_only: Optional[ bool ]
+	keywords: Optional[ str ]
 	agents: Optional[ str ]
 	
 	def __init__( self ) -> None:
@@ -5764,6 +5765,7 @@ class SpaceWeather( Fetcher ):
 		self.speed = None
 		self.most_accurate_only = None
 		self.complete_entry_only = None
+		self.keywords = ''
 		self.params = { }
 		self.mode = 'cme'
 		self.start_date = ''
@@ -5842,6 +5844,9 @@ class SpaceWeather( Fetcher ):
 			self.notification_type = notification_type
 			self.speed = speed
 			self.half_angle = half_angle
+			self.complete_entry_only = complete_entry_only
+			self.most_accurate_only = most_accurate_only
+			self.keyword = keyword
 			if self.timeout < 1:
 				raise ValueError( 'time must be a positive integer.' )
 			supported = { 'CME', 'CMEAnalysis', 'GST', 'IPS', 'FLR', 'SEP',
@@ -5948,6 +5953,10 @@ class SpaceWeather( Fetcher ):
 			self.timeout = time
 			self.speed = speed
 			self.notification_type = notification_type
+			self.half_angle = half_angle
+			self.complete_entry_only = complete_entry_only
+			self.most_accurate_only = most_accurate_only
+			self.keyword = keyword
 			endpoint_map = { 'cme': 'CME', 'cme_analysis': 'CMEAnalysis', 'gst': 'GST',
 				'ips': 'IPS', 'flr': 'FLR', 'sep': 'SEP', 'mpc': 'MPC', 'rbe': 'RBE', 'hss': 'HSS',
 				'wsa_enlil': 'WSAEnlilSimulations', 'notifications': 'notifications' }
@@ -5956,15 +5965,14 @@ class SpaceWeather( Fetcher ):
 				raise ValueError( "Unsupported mode. Use 'cme', 'cme_analysis', 'gst', 'ips', "
 					"'flr', 'sep', 'mpc', 'rbe', 'hss', 'wsa_enlil', or 'notifications'." )
 			
-			return self.fetch_endpoint( endpoint=endpoint_map[ active_mode ],
+			return self.fetch_endpoint( endpoint=endpoint_map[ self.mode ],
 				start_date=self.start_date, end_date=self.end_date,
 				time=self.timeout, location=self.location,
 				catalog=self.catalog,
 				notification_type=self.notification_type,
 				most_accurate_only=self.most_accurate_only,
-				complete_entry_only=complete_entry_only, speed=speed,
-				half_angle=half_angle, keyword=(keyword or '').strip( ) )
-		
+				complete_entry_only=self.complete_entry_only, speed=self.speed,
+				half_angle=self.half_angle, keyword=self.keyword )
 		except Exception as exc:
 			exception = Error( exc )
 			exception.module = 'fetchers'
