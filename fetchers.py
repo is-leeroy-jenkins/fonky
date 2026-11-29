@@ -5837,6 +5837,11 @@ class SpaceWeather( Fetcher ):
 			self.start_date = start_date
 			self.end_date = end_date
 			self.timeout = time
+			self.location = location
+			self.catalog = catalog
+			self.notification_type = notification_type
+			self.speed = speed
+			self.half_angle = half_angle
 			if self.timeout < 1:
 				raise ValueError( 'time must be a positive integer.' )
 			supported = { 'CME', 'CMEAnalysis', 'GST', 'IPS', 'FLR', 'SEP',
@@ -5856,17 +5861,12 @@ class SpaceWeather( Fetcher ):
 			if self.start_date:
 				self.params[ 'startDate' ] = self.start_date
 				self.params[ 'endDate' ] = self.end_date
-			self.location = location
-			self.catalog = catalog
-			self.notification_type = notification_type
 			if self.endpoint == 'IPS':
 				if self.location:
 					self.params[ 'location' ] = self.location
 				if self.catalog:
 					self.params[ 'catalog' ] = self.catalog
 			if self.endpoint == 'CMEAnalysis':
-				self.speed = speed
-				self.half_angle = half_angle
 				if self.speed < 0 or not (0 <= self.half_angle <= 180):
 					raise ValueError( 'CME speed and half_angle must be nonnegative; half_angle <= 180.' )
 				self.params[ 'mostAccurateOnly' ] = str( most_accurate_only ).lower( )
