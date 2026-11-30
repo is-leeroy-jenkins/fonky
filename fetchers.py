@@ -1122,7 +1122,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'uri', uri )
 			self.uri = uri
 			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
@@ -1155,7 +1155,7 @@ class WebFetcher( Fetcher ):
 		        project error type.
 		"""
 		try:
-			throw_if( 'url', url )
+			throw_if( 'uri', uri )
 			self.uri = uri
 			self.fetch( self.uri, time=self.timeout )
 			return self.extract_structured_data(
