@@ -26,41 +26,11 @@ from sentence_transformers import SentenceTransformer
 import datetime as dt
 import numpy as np
 from pandas import DataFrame, Series
-
-# ==========================================================================================
-# FETCHERS IMPORTS
-# ==========================================================================================
-
-from ..fetchers import AirNow
-from ..fetchers import ArXiv
-from ..fetchers import AstroCatalog
-from ..fetchers import AstroQuery
-from ..fetchers import CensusData
-from ..fetchers import ClimateData
-from ..fetchers import Congress
-from ..fetchers import EarthObservatory
-from ..fetchers import EnviroFacts
-from ..fetchers import EoNet
-from ..fetchers import Firms
-from ..fetchers import GlobalHealthData
-from ..fetchers import GlobalImagery
-from ..fetchers import GoogleDrive
-from ..fetchers import GoogleGeocoding
-from ..fetchers import GoogleMaps
-from ..fetchers import GoogleSearch
-from ..fetchers import GoogleWeather
-from ..fetchers import GovData
-from ..fetchers import Grokipedia
-from ..fetchers import HealthData
-from ..fetchers import HistoricalWeather
-from ..fetchers import InternetArchive
-from ..fetchers import NavalObservatory
-from ..fetchers import NearbyObjects
-from ..fetchers import OpenAQ
-from ..fetchers import OpenScience
-from ..fetchers import OpenSky
-from ..fetchers import OpenWeather
-from ..fetchers import PurpleAir
+from ..fetchers import (AirNow, ArXiv, AstroCatalog, AstroQuery, CensusData, ClimateData, Congress,
+	EarthObservatory, EnviroFacts, EoNet, Firms, GlobalHealthData, GlobalImagery, GoogleDrive,
+	GoogleGeocoding, GoogleMaps, GoogleSearch, GoogleWeather, GovData, Grokipedia, HealthData,
+	HistoricalWeather, InternetArchive, NavalObservatory, NearbyObjects, OpenAQ, OpenScience,
+	OpenSky, OpenWeather, PurpleAir )
 from ..fetchers import SatelliteCenter
 from ..fetchers import Socrata
 from ..fetchers import SpaceWeather
@@ -111,9 +81,6 @@ from ..loaders import WebLoader
 from ..loaders import WikiLoader
 from ..loaders import WordLoader
 from ..loaders import XmlLoader
-
-# --------- SCRAPERS IMPORTS ---------
-
 from ..scrapers import WebExtractor
 from ..processors import NltkParser
 from ..processors import TextParser
@@ -124,19 +91,23 @@ def fetch_arxiv( question: str, max_documents: int | None=None, full_documents: 
     """Retrieve ArXiv research documents.
 
         Purpose:
-            Retrieve ArXiv research documents through ArXiv. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
+            Retrieve ArXiv research documents through ArXiv. The query text determines the
+            records or documents matched by the provider. Result-count arguments bound the amount
+            of data requested. Boolean options control retrieval depth or supplemental content.
 
         Args:
             question (str): Search text, lookup value, or provider query submitted by the caller.
             max_documents (int | None): Maximum number of documents to retrieve.
-            full_documents (bool | None): Whether to retrieve full document content instead of abbreviated search results.
-            include_metadata (bool | None): Whether provider metadata should be included with retrieved content.
+            full_documents (bool | None): Whether to retrieve full document content instead of
+                abbreviated search results.
+            include_metadata (bool | None): Whether provider metadata should be included with
+                retrieved content.
 
         Returns:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = ArXiv( )
@@ -148,7 +119,9 @@ def fetch_google_drive( question: str, folder_id: str='root', results: int=10,
     """Retrieve Google Drive documents.
 
         Purpose:
-            Retrieve Google Drive documents through Google Drive. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve Google Drive documents through Google Drive. The query text determines the
+            records or documents matched by the provider. Result-count arguments bound the amount
+            of data requested.
 
         Args:
             question (str): Search text, lookup value, or provider query submitted by the caller.
@@ -163,7 +136,7 @@ def fetch_google_drive( question: str, folder_id: str='root', results: int=10,
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleDrive( )
@@ -175,19 +148,22 @@ def fetch_wikipedia( question: str, language: str | None=None, max_documents: in
     """Retrieve Wikipedia documents.
 
         Purpose:
-            Retrieve Wikipedia documents through Wikipedia. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
+            Retrieve Wikipedia documents through Wikipedia. The query text determines the records
+            or documents matched by the provider. Result-count arguments bound the amount of data
+            requested. Boolean options control retrieval depth or supplemental content.
 
         Args:
             question (str): Search text, lookup value, or provider query submitted by the caller.
             language (str | None): Language code used for provider results or parsing.
             max_documents (int | None): Maximum number of documents to retrieve.
-            include_metadata (bool | None): Whether provider metadata should be included with retrieved content.
+            include_metadata (bool | None): Whether provider metadata should be included with
+                retrieved content.
 
         Returns:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = Wikipedia( )
@@ -203,7 +179,10 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
     """Retrieve The News API article.
 
         Purpose:
-            Retrieve The News API article through The News API. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested. Boolean options control retrieval depth or supplemental content.
+            Retrieve The News API article through The News API. The query text determines the
+            records or documents matched by the provider. Date and time arguments constrain the
+            requested interval when supplied. Result-count arguments bound the amount of data
+            requested. Boolean options control retrieval depth or supplemental content.
 
         Args:
             endpoint (str): Provider endpoint or endpoint family to request.
@@ -223,7 +202,8 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
             limit (int): Maximum number of records or items to return.
             page (int): One-based result page to request.
             include_similar (bool): Whether to include similar in the result.
-            headlines_per_category (int): Maximum number of headlines returned for each category in headline mode.
+            headlines_per_category (int): Maximum number of headlines returned for each category
+                in headline mode.
             time (int): Request timeout in seconds.
 
 
@@ -232,7 +212,7 @@ def fetch_news( endpoint: str='all', query: str='', language: str='en', categori
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = TheNews( )
@@ -252,7 +232,9 @@ def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms:
     """Retrieve Google Programmable Search Engine results.
 
         Purpose:
-            Retrieve results through Google Programmable Search Engine (Custom Search JSON API). The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve results through Google Programmable Search Engine (Custom Search JSON API).
+            The query text determines the records or documents matched by the provider.
+            Result-count arguments bound the amount of data requested.
 
         Args:
             keywords (str): Search text, lookup value, or provider query submitted by the caller.
@@ -265,9 +247,11 @@ def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms:
             gl (str): Google country-code boost applied to search results.
             lr (str): Google language restriction expression.
             safe (str): Google SafeSearch setting.
-            search_type (str): Google Custom Search result type; use the provider-supported image-search value when requesting images.
+            search_type (str): Google Custom Search result type; use the provider-supported
+                image-search value when requesting images.
             site_search (str): Domain or site used to restrict Google Custom Search results.
-            site_search_filter (str): Whether ``site_search`` is included or excluded by Google Custom Search.
+            site_search_filter (str): Whether ``site_search`` is included or excluded by Google
+                Custom Search.
             sort (str): Provider-supported result ordering expression.
             img_size (str): Image-size filter used for Google image search.
             img_type (str): Google image type filter.
@@ -282,7 +266,7 @@ def fetch_cse_search( keywords: str, results: int=10, start: int=1, exact_terms:
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleSearch( )
@@ -299,18 +283,25 @@ def fetch_gov_data( mode: str='search', query: str='', page_size: int=10, offset
     """Retrieve Data.gov package and collection.
 
         Purpose:
-            Retrieve Data.gov package and collection through Data.gov. Use ``mode`` to select among ``collection``, ``package_summary``, ``search``. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested.
+            Retrieve Data.gov package and collection through Data.gov. Use ``mode`` to select
+            among ``collection``, ``package_summary``, ``search``. The query text determines the
+            records or documents matched by the provider. Date and time arguments constrain the
+            requested interval when supplied. Result-count arguments bound the amount of data
+            requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``collection``, ``package_summary``, ``search``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``collection``, ``package_summary``, ``search``.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             page_size (int): Maximum number of records requested per page.
-            offset_mark (str): Provider continuation marker used for paginated Data.gov search results.
+            offset_mark (str): Provider continuation marker used for paginated Data.gov search
+                results.
             sort_field (str): Provider field used to order search results.
             sort_order (str): Sort direction applied to the provider search.
             package_id (str): Provider identifier for the selected package.
             collection (str): Provider collection identifier used to restrict results.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range,
+            in the provider-supported format.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -318,7 +309,7 @@ def fetch_gov_data( mode: str='search', query: str='', page_size: int=10, offset
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GovData( )
@@ -333,17 +324,23 @@ def fetch_congress( mode: str='congresses', congress: int=0, bill_type: str='', 
     """Retrieve Congress.gov legislative data.
 
         Purpose:
-            Retrieve Congress.gov legislative data through Congress.gov. Use ``mode`` to select among ``bill_detail``, ``bills``, ``congresses``, ``law_detail``, ``laws``, ``report_detail``, ``reports``. Date and time arguments constrain the requested interval when supplied. Result- count arguments bound the amount of data requested.
+            Retrieve Congress.gov legislative data through Congress.gov. Use ``mode`` to select
+            among ``bill_detail``, ``bills``, ``congresses``, ``law_detail``, ``laws``,
+            ``report_detail``, ``reports``. Date and time arguments constrain the requested
+            interval when supplied. Result- count arguments bound the amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``bill_detail``, ``bills``, ``congresses``, ``law_detail``, ``laws``, ``report_detail``, ``reports``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``bill_detail``, ``bills``, ``congresses``, ``law_detail``, ``laws``,
+                ``report_detail``, ``reports``.
             congress (int): Congress number used to scope legislative records.
             bill_type (str): Provider type selector for bill.
-            bill_number (int): Legislative bill number used with the selected Congress and bill type.
+            bill_number (int): Legislative bill number used with the selected Congress and bill
+                type.
             law_type (str): Provider type selector for law.
             law_number (int): Public or private law number used with the selected law type.
             report_type (str): Provider type selector for report.
-            report_number (int): Committee report number used with the selected Congress and report type.
+            report_number (int): Committee report number used with the selected Congress and report.
             offset (int): Zero-based result offset used for pagination.
             limit (int): Maximum number of records or items to return.
             sort (str): Provider-supported result ordering expression.
@@ -357,7 +354,7 @@ def fetch_congress( mode: str='congresses', congress: int=0, bill_type: str='', 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = Congress( )
@@ -372,7 +369,9 @@ def fetch_internet_archive( keywords: str, fields: List[str] | None=None, rows: 
     """Retrieve Internet Archive search and metadata.
 
         Purpose:
-            Retrieve Internet Archive search and metadata through Internet Archive. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve Internet Archive search and metadata through Internet Archive. The query
+            text determines the records or documents matched by the provider. Result-count
+            arguments bound the amount of data requested.
 
         Args:
             keywords (str): Search text, lookup value, or provider query submitted by the caller.
@@ -389,7 +388,7 @@ def fetch_internet_archive( keywords: str, fields: List[str] | None=None, rows: 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = InternetArchive( )
@@ -402,7 +401,9 @@ def fetch_grokipedia( mode: str='search', query: str='', page: str='', limit: in
     """Retrieve Grokipedia search and page.
 
         Purpose:
-            Retrieve Grokipedia search and page through Grokipedia. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve Grokipedia search and page through Grokipedia. The query text determines the
+            records or documents matched by the provider. Result-count arguments bound the amount
+            of data requested.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -417,7 +418,7 @@ def fetch_grokipedia( mode: str='search', query: str='', page: str='', limit: in
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = Grokipedia( )
@@ -438,7 +439,7 @@ def load_arxiv( question: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = ArXivLoader( )
@@ -448,7 +449,8 @@ def load_wikipedia( question: str ) -> Any:
     """Load Wikipedia articles.
 
         Purpose:
-            Load Wikipedia articles using the Wikipedia loader. The query text determines the records or documents matched by the provider.
+            Load Wikipedia articles using the Wikipedia loader. The query text determines the
+            records or documents matched by the provider.
 
         Args:
             question (str): Search query or prompt submitted to the backing loader.
@@ -457,7 +459,7 @@ def load_wikipedia( question: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = WikiLoader( )
@@ -486,7 +488,7 @@ def fetch_naval_observatory( mode: str='celnav', date_value: str='', time_value:
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = NavalObservatory( )
@@ -498,15 +500,19 @@ def fetch_satellite_center( mode: str='observatories', query: str='', start_time
     """Retrieve SSC satellite observatory, ground-station, and location data.
 
         Purpose:
-            Retrieve SSC satellite observatory, ground-station, and location data through NASA Satellite Situation Center. The query text determines the records or documents matched by the provider.
+            Retrieve SSC satellite observatory, ground-station, and location data through NASA
+            Satellite Situation Center. The query text determines the records or documents
+            matched by the provider.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             start_time (str): Beginning timestamp for the requested provider interval.
             end_time (str): Ending timestamp for the requested provider interval.
-            coordinate_systems (str): Coordinate system or comma-separated coordinate systems requested from the satellite service.
-            resolution_factor (int): Sampling resolution factor applied to returned satellite location data.
+            coordinate_systems (str): Coordinate system or comma-separated coordinate systems
+                requested from the satellite service.
+            resolution_factor (int): Sampling resolution factor applied to returned satellite
+                location data.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -514,7 +520,7 @@ def fetch_satellite_center( mode: str='observatories', query: str='', start_time
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = SatelliteCenter( )
@@ -530,12 +536,17 @@ def fetch_nearby_objects( mode: str='close_approaches', start_date: str='', end_
     """Retrieve JPL SSD and CNEOS near-Earth object data.
 
         Purpose:
-            Retrieve JPL SSD and CNEOS near-Earth object data through NASA/JPL near-Earth object services. The query text determines the records or documents matched by the provider. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested.
+            Retrieve JPL SSD and CNEOS near-Earth object data through NASA/JPL near-Earth object
+            services. The query text determines the records or documents matched by the provider.
+            Date and time arguments constrain the requested interval when supplied. Result-count
+            arguments bound the amount of data requested.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range,
+            in the provider-supported format.
+            end_date (str): Inclusive end date for the requested time range,
+            in the provider-supported format.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             query_type (str): Provider type selector for query.
             dist_max (str): Maximum close-approach distance expression accepted by the JPL service.
@@ -544,8 +555,10 @@ def fetch_nearby_objects( mode: str='close_approaches', start_date: str='', end_
             limit (int): Maximum number of records or items to return.
             dv (float): Delta-v threshold or mission constraint used by the near-Earth object query.
             dur (int): Mission duration constraint, in days, used by the near-Earth object query.
-            stay (int): Target stay-duration constraint, in days, used by the near-Earth object query.
-            launch (str): Launch-year or launch-window expression used by the near-Earth object query.
+            stay (int): Target stay-duration constraint, in days, used by the near-Earth object
+            query.
+            launch (str): Launch-year or launch-window expression used by the near-Earth object
+            query.
             h (float): Absolute-magnitude threshold used by the near-Earth object query.
             occ (int): Opportunity-count or occurrence constraint used by the mission query.
             include_physical (bool): Whether to include physical in the result.
@@ -559,7 +572,7 @@ def fetch_nearby_objects( mode: str='close_approaches', start_date: str='', end_
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = NearbyObjects( )
@@ -575,12 +588,14 @@ def fetch_open_science( mode: str='dataset', query: str='', accession: str='',
     """Retrieve NASA Open Science Data Repository resources.
 
         Purpose:
-            Retrieve NASA Open Science Data Repository resources through NASA Open Science Data Repository. The query text determines the records or documents matched by the provider.
+            Retrieve NASA Open Science Data Repository resources through NASA Open Science Data
+            Repository. The query text determines the records or documents matched by the provider.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
             query (str): Search text, lookup value, or provider query submitted by the caller.
-            accession (str): Dataset accession identifier used to retrieve a specific Open Science resource.
+            accession (str): Dataset accession identifier used to retrieve a specific Open
+            Science resource.
             format_value (str): Provider output format.
             time (int): Request timeout in seconds.
 
@@ -589,7 +604,7 @@ def fetch_open_science( mode: str='dataset', query: str='', accession: str='',
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OpenScience( )
@@ -604,17 +619,21 @@ def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', 
     """Retrieve NASA DONKI space weather endpoints.
 
         Purpose:
-            Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time arguments constrain the requested interval when supplied.
+            Retrieve NASA DONKI space weather endpoints through NASA DONKI. Date and time
+            arguments constrain the requested interval when supplied.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range,
+            in the provider-supported format.
+            end_date (str): Inclusive end date for the requested time range,
+            in the provider-supported format.
             time (int): Request timeout in seconds.
             location (str): Place name, address, or location description resolved by the provider.
             catalog (str): Provider catalog filter.
             notification_type (str): Provider type selector for notification.
-            most_accurate_only (bool): Whether to restrict results to the provider-designated most accurate analyses.
+            most_accurate_only (bool): Whether to restrict results to the provider-designated
+            most accurate analyses.
             complete_entry_only (bool): Whether to restrict results to complete provider entries.
             speed (int): Minimum or target speed constraint used by the space-weather query.
             half_angle (int): Half-angle constraint used by the space-weather query.
@@ -626,7 +645,7 @@ def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = SpaceWeather( )
@@ -642,7 +661,8 @@ def fetch_astro_catalog( mode: str='object_query', query: str='', quantity: str=
     """Retrieve Open Astronomy Catalog queries.
 
         Purpose:
-            Retrieve Open Astronomy Catalog queries through Open Astronomy Catalog. The query text determines the records or documents matched by the provider.
+            Retrieve Open Astronomy Catalog queries through Open Astronomy Catalog. The query
+            text determines the records or documents matched by the provider.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -661,7 +681,7 @@ def fetch_astro_catalog( mode: str='object_query', query: str='', quantity: str=
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = AstroCatalog( )
@@ -674,7 +694,9 @@ def fetch_astro_query( mode: str='object_search', query: str='', ra: str='', dec
     """Retrieve Simbad and astronomy object search operations.
 
         Purpose:
-            Retrieve Simbad and astronomy object search operations through Astroquery/SIMBAD. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve Simbad and astronomy object search operations through Astroquery/SIMBAD. The
+            query text determines the records or documents matched by the provider. Result-count
+            arguments bound the amount of data requested.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -690,7 +712,7 @@ def fetch_astro_query( mode: str='object_search', query: str='', ra: str='', dec
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = AstroQuery( )
@@ -705,7 +727,8 @@ def fetch_star_map( mode: str='object_link', query: str='', ra: float=0.0, dec: 
     """Retrieve astronomical object map links and imagery.
 
         Purpose:
-            Retrieve astronomical object map links and imagery through astronomical map service. The query text determines the records or documents matched by the provider.
+            Retrieve astronomical object map links and imagery through astronomical map service.
+            The query text determines the records or documents matched by the provider.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -727,7 +750,7 @@ def fetch_star_map( mode: str='object_link', query: str='', ra: float=0.0, dec: 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = StarMap( )
@@ -745,7 +768,8 @@ def fetch_star_chart( mode: str='object_chart', query: str='', ra: float=0.0,
     """Retrieve static star chart and coordinate chart generation.
 
         Purpose:
-            Retrieve static star chart and coordinate chart generation through astronomical chart service. The query text determines the records or documents matched by the provider.
+            Retrieve static star chart and coordinate chart generation through astronomical chart
+            service. The query text determines the records or documents matched by the provider.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -770,7 +794,7 @@ def fetch_star_chart( mode: str='object_chart', query: str='', ra: float=0.0,
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = StarChart( )
@@ -787,22 +811,25 @@ def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', be
     """Retrieve OpenSky Network aircraft, airport, and state-vector data.
 
         Purpose:
-            Retrieve OpenSky Network aircraft, airport, and state-vector data through OpenSky Network. Use ``mode`` to select among ``arrivals_airport``, ``departures_airport``, ``flights_aircraft``, ``states_bbox``, ``track_aircraft``.
+            Retrieve OpenSky Network aircraft, airport, and state-vector data through OpenSky
+            Network. Use ``mode`` to select among ``arrivals_airport``, ``departures_airport``,
+            ``flights_aircraft``, ``states_bbox``, ``track_aircraft``.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``arrivals_airport``, ``departures_airport``, ``flights_aircraft``, ``states_bbox``, ``track_aircraft``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``arrivals_airport``, ``departures_airport``, ``flights_aircraft``,
+                ``states_bbox``, ``track_aircraft``.
             icao24 (str): 24-bit ICAO aircraft transponder address.
             airport (str): ICAO airport identifier used to query arrivals or departures.
             begin (int | None): Beginning Unix timestamp for the requested aviation interval.
             end (int | None): Ending Unix timestamp for the requested aviation interval.
-            time_value (int | None): Clock time or timestamp used by the selected provider operation.
+            time_value (int | None): Clock time or timestamp used by the selected provider
+            operation.
             lamin (float | None): Bounding-box minimum latitude in decimal degrees.
             lomin (float | None): Bounding-box minimum longitude in decimal degrees.
             lamax (float | None): Bounding-box maximum latitude in decimal degrees.
             lomax (float | None): Bounding-box maximum longitude in decimal degrees.
             extended (bool): Whether extended OpenSky state-vector fields should be requested.
-
-
             time (int): Request timeout in seconds.
 
         Returns:
@@ -810,7 +837,7 @@ def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', be
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OpenSky( )
@@ -822,7 +849,8 @@ def load_google_drive_file( file_id: str, recursive: bool=False ) -> Any:
     """Load a Google Drive file.
 
         Purpose:
-            Load a Google Drive file using the Google Drive loader. Boolean options control retrieval depth or supplemental content.
+            Load a Google Drive file using the Google Drive loader. Boolean options control
+            retrieval depth or supplemental content.
 
         Args:
             file_id (str): Provider file identifier used to load a single file.
@@ -832,7 +860,7 @@ def load_google_drive_file( file_id: str, recursive: bool=False ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleDriveLoader( )
@@ -842,7 +870,8 @@ def load_google_drive_folder( folder_id: str, recursive: bool=False ) -> Any:
     """Load documents from a Google Drive folder.
 
         Purpose:
-            Load documents from a Google Drive folder using the Google Drive loader. Boolean options control retrieval depth or supplemental content.
+            Load documents from a Google Drive folder using the Google Drive loader. Boolean
+            options control retrieval depth or supplemental content.
 
         Args:
             folder_id (str): Provider folder identifier used to load folder contents.
@@ -852,7 +881,7 @@ def load_google_drive_folder( folder_id: str, recursive: bool=False ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleDriveLoader( )
@@ -875,7 +904,7 @@ def load_onedrive( drive_id: str, folder_path: Optional[str]=None,
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OneDriveDocLoader( )
@@ -897,7 +926,7 @@ def load_google_cloud_file( project_name: str, bucket: str, blob: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleCloudFileLoader( )
@@ -915,7 +944,7 @@ def load_aws_file( bucket: str, key: str, aws_access_key_id: Optional[str]=None,
             bucket (str): Storage bucket name.
             key (str): Amazon S3 object key.
             aws_access_key_id (Optional[str]): Provider identifier for the selected aws access key.
-            aws_secret_access_key (Optional[str]): AWS credential or configuration value for secret access key.
+            aws_secret_access_key (Optional[str]): AWS credential or configuration value for key.
             aws_session_token (Optional[str]): AWS credential or configuration value for session token.
             region_name (Optional[str]): Cloud region name used to configure the storage client.
 
@@ -923,7 +952,7 @@ def load_aws_file( bucket: str, key: str, aws_access_key_id: Optional[str]=None,
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = AwsFileLoader( )
@@ -947,7 +976,7 @@ def load_google_speech_to_text( project_id: str, file_path: str,
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type. the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleSpeechToTextLoader( )
@@ -970,7 +999,7 @@ def load_google_bucket( project_name: str, bucket: str, prefix: Optional[str]=No
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleBucketLoader( )
@@ -989,7 +1018,7 @@ def load_aws_bucket( bucket: str, prefix: Optional[str]=None, aws_access_key_id:
             bucket (str): Storage bucket name.
             prefix (Optional[str]): Optional object-name prefix used to restrict cloud storage results.
             aws_access_key_id (Optional[str]): Provider identifier for the selected aws access key.
-            aws_secret_access_key (Optional[str]): AWS credential or configuration value for secret access key.
+            aws_secret_access_key (Optional[str]): AWS credential or configuration value for key.
             aws_session_token (Optional[str]): AWS credential or configuration value for session token.
             region_name (Optional[str]): Cloud region name used to configure the storage client.
             endpoint_url (Optional[str]): Optional alternate service endpoint URL.
@@ -998,7 +1027,7 @@ def load_aws_bucket( bucket: str, prefix: Optional[str]=None, aws_access_key_id:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = AwsBucketLoader( )
@@ -1013,10 +1042,12 @@ def fetch_census_data( mode: str='variables', year: str='2022', dataset: str='ac
     """Retrieve U.S. Census dataset and variable.
 
         Purpose:
-            Retrieve U.S. Census dataset and variable through U.S. Census API. Use ``mode`` to select among ``data``, ``variables``.
+            Retrieve U.S. Census dataset and variable through U.S. Census API. Use ``mode`` to
+            select among ``data``, ``variables``.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``data``, ``variables``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``data``, ``variables``.
             year (str): Dataset or observation year requested from the provider.
             dataset (str): Provider dataset name or identifier.
             fields (str): Comma-separated or provider-specific field selection.
@@ -1030,7 +1061,7 @@ def fetch_census_data( mode: str='variables', year: str='2022', dataset: str='ac
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = CensusData( )
@@ -1044,10 +1075,12 @@ def fetch_socrata( mode: str='rows', domain: str='data.cdc.gov', dataset_id: str
     """Retrieve Socrata dataset metadata and row.
 
         Purpose:
-            Retrieve Socrata dataset metadata and row through Socrata. Use ``mode`` to select among ``metadata``, ``rows``. Result-count arguments bound the amount of data requested.
+            Retrieve Socrata dataset metadata and row through Socrata. Use ``mode`` to select
+            among ``metadata``, ``rows``. Result-count arguments bound the amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``metadata``, ``rows``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``metadata``, ``rows``.
             domain (str): Provider domain or host containing the requested dataset.
             dataset_id (str): Provider dataset identifier.
             select (str): Socrata ``$select`` expression defining returned columns or calculations.
@@ -1063,7 +1096,7 @@ def fetch_socrata( mode: str='rows', domain: str='data.cdc.gov', dataset_id: str
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = Socrata( )
@@ -1074,10 +1107,12 @@ def fetch_united_nations( mode: str='datasets', query_path: str='', time: int=20
     """Retrieve United Nations SDMX dataset and query.
 
         Purpose:
-            Retrieve United Nations SDMX dataset and query through United Nations SDMX service. Use ``mode`` to select among ``datasets``, ``sdmx_query``.
+            Retrieve United Nations SDMX dataset and query through United Nations SDMX service.
+            Use ``mode`` to select among ``datasets``, ``sdmx_query``.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``datasets``, ``sdmx_query``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``datasets``, ``sdmx_query``.
             query_path (str): Path identifying the query resource.
             time (int): Request timeout in seconds.
 
@@ -1086,7 +1121,7 @@ def fetch_united_nations( mode: str='datasets', query_path: str='', time: int=20
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = UnitedNations( )
@@ -1097,10 +1132,14 @@ def fetch_world_population( mode: str='catalog', query: str='', asset_path: str=
     """Retrieve WorldPop catalog and raster metadata.
 
         Purpose:
-            Retrieve WorldPop catalog and raster metadata through WorldPop. Use ``mode`` to select among ``catalog``, ``raster_metadata``, ``search``. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve WorldPop catalog and raster metadata through WorldPop. Use ``mode`` to
+            select among ``catalog``, ``raster_metadata``, ``search``. The query text determines
+            the records or documents matched by the provider. Result-count arguments bound the
+            amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``catalog``, ``raster_metadata``, ``search``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``catalog``, ``raster_metadata``, ``search``.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             asset_path (str): Path identifying the asset resource.
             page (int): One-based result page to request.
@@ -1112,7 +1151,7 @@ def fetch_world_population( mode: str='catalog', query: str='', asset_path: str=
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = WorldPopulation( )
@@ -1123,7 +1162,8 @@ def load_open_city( city_id: str, dataset_id: str, limit: int=100 ) -> Any:
     """Load an Open City dataset.
 
         Purpose:
-            Load an Open City dataset using the Open City Data loader. Result-count arguments bound the amount of data requested.
+            Load an Open City dataset using the Open City Data loader. Result-count arguments
+            bound the amount of data requested.
 
         Args:
             city_id (str): Provider identifier for the selected city.
@@ -1134,8 +1174,9 @@ def load_open_city( city_id: str, dataset_id: str, limit: int=100 ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            ValueError: Raised when a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            ValueError: Raised when a required value is missing, blank, or outside the supported
+            range.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OpenCityLoader( )
@@ -1155,7 +1196,7 @@ def load_text( path: str, encoding: Optional[str]=None ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = TextLoader( )
@@ -1171,7 +1212,7 @@ def load_csv( path: str, encoding: Optional[str]='utf-8', source_column: Optiona
         Args:
             path (str): Local file path used by the loader.
             encoding (Optional[str]): Optional file encoding passed to the backing loader.
-            source_column (Optional[str]): Optional CSV column whose value is stored as the document source.
+            source_column (Optional[str]): Optional CSV column whose value is stored as the document.
             delimiter (str): Field delimiter used to parse delimited text.
             quotechar (str): Quote character used to parse delimited text.
 
@@ -1179,7 +1220,7 @@ def load_csv( path: str, encoding: Optional[str]='utf-8', source_column: Optiona
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = CsvLoader( )
@@ -1200,7 +1241,7 @@ def read_pdf( path: str, mode: str='single' ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = PdfReader( )
@@ -1227,7 +1268,7 @@ def load_pdf( path: str, mode: str='single', extract: str='plain', include: bool
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = PdfLoader( size=size, overlap=overlap, has_tables=has_tables )
@@ -1248,7 +1289,7 @@ def load_excel( path: str, mode: str='elements', has_headers: bool=True ) -> Any
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = ExcelLoader( )
@@ -1267,7 +1308,7 @@ def load_word( path: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = WordLoader( )
@@ -1286,7 +1327,7 @@ def load_markdown( path: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = MarkdownLoader( )
@@ -1306,7 +1347,7 @@ def load_html( path: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = HtmlLoader( )
@@ -1326,7 +1367,7 @@ def load_outlook( path: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OutlookLoader( )
@@ -1346,7 +1387,7 @@ def load_spfx( library_id: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = SpfxLoader( )
@@ -1367,7 +1408,7 @@ def load_spfx_folder( library_id: str, folder_id: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = SpfxLoader( )
@@ -1388,7 +1429,7 @@ def load_powerpoint( path: str, mode: str='single' ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = PowerPointLoader( )
@@ -1408,7 +1449,7 @@ def load_powerpoint_multiple( path: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = PowerPointLoader( )
@@ -1430,7 +1471,7 @@ def load_email( path: str, mode: str='single', attachments: bool=True ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = EmailLoader( )
@@ -1452,7 +1493,7 @@ def load_json( filepath: str, is_text: bool=True, is_lines: bool=False ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = JsonLoader( )
@@ -1472,7 +1513,7 @@ def load_xml( filepath: str ) -> Any:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = XmlLoader( )
@@ -1492,7 +1533,7 @@ def load_xml_tree( filepath: str ) -> Any:
             Any: XML elements matching the requested XPath expression.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = XmlLoader( )
@@ -1504,20 +1545,22 @@ def load_jupyter_notebook( path: str, include_outputs: bool=False, max_output_le
     """Load a Jupyter notebook.
 
         Purpose:
-            Load a Jupyter notebook using the Jupyter notebook loader. Boolean options control retrieval depth or supplemental content.
+            Load a Jupyter notebook using the Jupyter notebook loader. Boolean options control
+            retrieval depth or supplemental content.
 
         Args:
             path (str): Local file path used by the loader.
             include_outputs (bool): Whether notebook cell outputs should be included.
             max_output_length (int): Maximum notebook cell output length to retain.
-            remove_newline (bool): Whether newline characters should be removed from notebook output.
+            remove_newline (bool): Whether newline characters should be removed from notebook
+            output.
             traceback (bool): Whether notebook traceback output should be included.
 
         Returns:
             Any: LangChain documents loaded from the requested source.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = JupyterNotebookLoader( )
@@ -1533,7 +1576,7 @@ def fetch_google_weather_current( address: str, units_system: str='METRIC', lang
             Retrieve google weather current data through Google Weather.
 
         Args:
-            address (str): Street address or place description used for geocoding, validation, or routing.
+            address (str): Street address or place description used for geocoding.
             units_system (str): Measurement unit system requested from the provider.
             language_code (str): BCP-47-style language code used for provider results.
             time (int): Request timeout in seconds.
@@ -1542,7 +1585,7 @@ def fetch_google_weather_current( address: str, units_system: str='METRIC', lang
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleWeather( )
@@ -1569,7 +1612,7 @@ def fetch_google_weather_hourly_forecast( address: str, hours: int=24, units_sys
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleWeather( )
@@ -1585,7 +1628,7 @@ def fetch_google_weather_daily_forecast( address: str, days: int=5, units_system
             Retrieve daily forecast through Google Weather.
 
         Args:
-            address (str): Street address or place description used for geocoding, validation, or routing.
+            address (str): Street address or place description used for geocoding.
             days (int): Number of calendar days included in the requested interval.
             units_system (str): Measurement unit system requested from the provider.
             language_code (str): BCP-47-style language code used for provider results.
@@ -1596,7 +1639,7 @@ def fetch_google_weather_daily_forecast( address: str, days: int=5, units_system
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleWeather( )
@@ -1612,7 +1655,7 @@ def fetch_google_weather_hourly_history( address: str, hours: int=24, units_syst
             Retrieve hourly history through Google Weather.
 
         Args:
-            address (str): Street address or place description used for geocoding, validation, or routing.
+            address (str): Street address or place description used for geocoding.
             hours (int): Number of hourly observations or forecast periods to request.
             units_system (str): Measurement unit system requested from the provider.
             language_code (str): BCP-47-style language code used for provider results.
@@ -1623,7 +1666,7 @@ def fetch_google_weather_hourly_history( address: str, hours: int=24, units_syst
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleWeather( )
@@ -1646,7 +1689,7 @@ def fetch_google_weather_alerts( address: str, language_code: str='en', time: in
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleWeather( )
@@ -1658,7 +1701,9 @@ def fetch_earth_observatory( mode: str='events', status: str='open', category: s
     """Retrieve NASA EONET events, categories, sources, and layers.
 
         Purpose:
-            Retrieve NASA EONET events, categories, sources, and layers through NASA EONET. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested.
+            Retrieve NASA EONET events, categories, sources, and layers through NASA EONET. Date
+            and time arguments constrain the requested interval when supplied. Result-count
+            arguments bound the amount of data requested.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -1667,8 +1712,10 @@ def fetch_earth_observatory( mode: str='events', status: str='open', category: s
             source (str): Provider source identifier used to restrict or classify results.
             limit (int): Maximum number of records or items to return.
             days (int): Number of calendar days included in the requested interval.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range, in the
+                provider-supported format.
+            end_date (str): Inclusive end date for the requested time range, in the
+                provider-supported format.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -1676,7 +1723,7 @@ def fetch_earth_observatory( mode: str='events', status: str='open', category: s
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = EarthObservatory( )
@@ -1704,7 +1751,7 @@ def fetch_open_weather( location: str, mode: str='current', zone: str='auto', fo
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OpenWeather( )
@@ -1728,7 +1775,7 @@ def fetch_historical_weather( location: str, date: dt.date, zone: str='auto', co
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = HistoricalWeather( )
@@ -1742,13 +1789,20 @@ def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start
     """Retrieve USGS earthquake feed and query.
 
         Purpose:
-            Retrieve USGS earthquake feed and query through USGS Earthquake Hazards Program. Use ``mode`` to select among ``feed``, ``search``. Date and time arguments constrain the requested interval when supplied. Coordinate and bounding arguments constrain geographic scope when supported. Result-count arguments bound the amount of data requested.
+            Retrieve USGS earthquake feed and query through USGS Earthquake Hazards Program. Use
+            ``mode`` to select among ``feed``, ``search``. Date and time arguments constrain the
+            requested interval when supplied. Coordinate and bounding arguments constrain
+            geographic scope when supported. Result-count arguments bound the amount of data
+            requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``feed``, ``search``.
+            mode (str): Operation selector. Supported values detected in the implementation
+            include ``feed``, ``search``.
             feed (str): Predefined USGS earthquake feed name used when feed mode is selected.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range, in the
+                provider-supported format.
+            end_date (str): Inclusive end date for the requested time range,
+            in the provider-supported format.
             min_magnitude (float): Minimum earthquake magnitude to include in the result set.
             max_magnitude (float): Maximum earthquake magnitude to include in the result set.
             limit (int): Maximum number of records or items to return.
@@ -1764,7 +1818,7 @@ def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = USGSEarthquakes( )
@@ -1780,11 +1834,15 @@ def fetch_usgs_water_data( mode: str='monitoring-locations', monitoring_location
     """Retrieve USGS water services records.
 
         Purpose:
-            Retrieve USGS water services records through USGS Water Data. Use ``mode`` to select among ``latest-continuous``, ``latest-daily``, ``monitoring-locations``, ``time-series-metadata``. Result-count arguments bound the amount of data requested.
+            Retrieve USGS water services records through USGS Water Data. Use ``mode`` to select
+            among ``latest-continuous``, ``latest-daily``, ``monitoring-locations``,
+            ``time-series-metadata``. Result-count arguments bound the amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``latest- continuous``, ``latest-daily``, ``monitoring-locations``, ``time-series-metadata``.
-            monitoring_location_id (str): USGS monitoring-location identifier used to target a specific site.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``latest- continuous``, ``latest-daily``, ``monitoring-locations``,
+                ``time-series-metadata``.
+            monitoring_location_id (str): USGS monitoring-location identifier used to target a site.
             state_code (str): State code used to restrict provider records.
             county_code (str): County code used to restrict provider records.
             site_type (str): USGS site-type code used to restrict monitoring locations.
@@ -1797,7 +1855,7 @@ def fetch_usgs_water_data( mode: str='monitoring-locations', monitoring_location
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = USGSWaterData( )
@@ -1810,15 +1868,20 @@ def fetch_air_now( mode: str='current-zip', zip_code: str='', latitude: float | 
     """Retrieve AirNow current and forecast air quality data.
 
         Purpose:
-            Retrieve AirNow current and forecast air quality data through AirNow. Use ``mode`` to select among ``current-latlon``, ``current-zip``, ``forecast-latlon``, ``forecast-zip``. Coordinate and bounding arguments constrain geographic scope when supported.
+            Retrieve AirNow current and forecast air quality data through AirNow. Use ``mode`` to
+            select among ``current-latlon``, ``current-zip``, ``forecast-latlon``,
+            ``forecast-zip``. Coordinate and bounding arguments constrain geographic scope when
+            supported.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``current- latlon``, ``current-zip``, ``forecast-latlon``, ``forecast-zip``.
+            mode (str): Operation selector. Supported values detected in the implementation include
+                ``current- latlon``, ``current-zip``, ``forecast-latlon``, ``forecast-zip``.
             zip_code (str): Provider code identifying or filtering zip.
             latitude (float | None): Latitude in decimal degrees.
             longitude (float | None): Longitude in decimal degrees.
             date (str): Date used by the provider or processing operation.
-            distance (int): Maximum provider search distance, using the units defined by that service.
+            distance (int): Maximum provider search distance, using the units defined by that
+            service.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -1826,7 +1889,7 @@ def fetch_air_now( mode: str='current-zip', zip_code: str='', latitude: float | 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = AirNow( )
@@ -1840,14 +1903,20 @@ def fetch_climate_data( mode: str='datasets', keyword: str='', dataset: str='', 
     """Retrieve NOAA climate dataset and data records.
 
         Purpose:
-            Retrieve NOAA climate dataset and data records through NOAA climate services. Use ``mode`` to select among ``data``, ``datasets``. Date and time arguments constrain the requested interval when supplied. Result-count arguments bound the amount of data requested.
+            Retrieve NOAA climate dataset and data records through NOAA climate services. Use
+            ``mode`` to select among ``data``, ``datasets``. Date and time arguments constrain
+            the requested interval when supplied. Result-count arguments bound the amount of data
+            requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``data``, ``datasets``.
+            mode (str): Operation selector. Supported values detected in the implementation
+            include ``data``, ``datasets``.
             keyword (str): Keyword used to filter provider records.
             dataset (str): Provider dataset name or identifier.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range,
+            in the provider-supported format.
+            end_date (str): Inclusive end date for the requested time range,
+            in the provider-supported format.
             stations (str): Station identifiers used to restrict climate observations.
             data_types (str): Climate data-type identifiers requested from the provider.
             limit (int): Maximum number of records or items to return.
@@ -1859,7 +1928,7 @@ def fetch_climate_data( mode: str='datasets', keyword: str='', dataset: str='', 
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = ClimateData( )
@@ -1874,17 +1943,23 @@ def fetch_eonet( mode: str='events', source: str='', category: str='', status: s
     """Retrieve NASA EONET environmental event data.
 
         Purpose:
-            Retrieve NASA EONET environmental event data through NASA EONET. Use ``mode`` to select among ``categories``, ``events``. Date and time arguments constrain the requested interval when supplied. Coordinate and bounding arguments constrain geographic scope when supported. Result-count arguments bound the amount of data requested.
+            Retrieve NASA EONET environmental event data through NASA EONET. Use ``mode`` to
+            select among ``categories``, ``events``. Date and time arguments constrain the
+            requested interval when supplied. Coordinate and bounding arguments constrain
+            geographic scope when supported. Result-count arguments bound the amount of data
+            requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``categories``, ``events``.
+            mode (str): Operation selector. Supported values detected in the implementation
+            include ``categories``, ``events``.
             source (str): Provider source identifier used to restrict or classify results.
             category (str): Optional logical category retained in tool metadata.
             status (str): Provider status filter applied to returned records.
             limit (int): Maximum number of records or items to return.
             days (int): Number of calendar days included in the requested interval.
-            start_date (str): Inclusive start date for the requested time range, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            start_date (str): Inclusive start date for the requested time range, in the provider
+            format.
+            end_date (str): Inclusive end date for the requested time range, in the provider format.
             bbox (str): Bounding box defining the geographic extent of the request.
             time (int): Request timeout in seconds.
 
@@ -1893,7 +1968,7 @@ def fetch_eonet( mode: str='events', source: str='', category: str='', status: s
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = EoNet( )
@@ -1906,7 +1981,8 @@ def fetch_envirofacts( table_name: str='TRI_FACILITY', state_code: str='',
     """Retrieve EPA Envirofacts table and facility records.
 
         Purpose:
-            Retrieve EPA Envirofacts table and facility records through EPA Envirofacts. Result-count arguments bound the amount of data requested.
+            Retrieve EPA Envirofacts table and facility records through EPA Envirofacts.
+            Result-count arguments bound the amount of data requested.
 
         Args:
             table_name (str): Envirofacts table or resource name to query.
@@ -1919,7 +1995,7 @@ def fetch_envirofacts( table_name: str='TRI_FACILITY', state_code: str='',
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = EnviroFacts( )
@@ -1933,13 +2009,16 @@ def fetch_tides_and_currents( mode: str='water-level', station_id: str='', begin
     """Retrieve NOAA tides, currents, and station data.
 
         Purpose:
-            Retrieve NOAA tides, currents, and station data through NOAA Tides & Currents. Use ``mode`` to select among ``station``, ``tide-predictions``, ``water-level``. Date and time arguments constrain the requested interval when supplied.
+            Retrieve NOAA tides, currents, and station data through NOAA Tides & Currents. Use
+            ``mode`` to select among ``station``, ``tide-predictions``, ``water-level``. Date and
+            time arguments constrain the requested interval when supplied.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``station``, ``tide-predictions``, ``water-level``.
+            mode (str): Operation selector. Supported values detected in the implementation
+            include ``station``, ``tide-predictions``, ``water-level``.
             station_id (str): Provider identifier for the selected station.
-            begin_date (str): Beginning date for the requested interval, in the provider-supported format.
-            end_date (str): Inclusive end date for the requested time range, in the provider-supported format.
+            begin_date (str): Beginning date for the requested interval, in the provider format.
+            end_date (str): Inclusive end date for the requested time range, in the provider format.
             datum (str): Vertical datum used for tide or water-level measurements.
             units (str): Unit system used for returned measurements.
             time_zone (str): Timezone used for returned tide or current timestamps.
@@ -1951,12 +2030,13 @@ def fetch_tides_and_currents( mode: str='water-level', station_id: str='', begin
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = TidesAndCurrents( )
     return _instance.fetch( mode=mode, station_id=station_id, begin_date=begin_date,
-	    end_date=end_date, datum=datum, units=units, time_zone=time_zone, interval=interval, time=time )
+	    end_date=end_date, datum=datum, units=units, time_zone=time_zone,
+	    interval=interval, time=time )
 
 
 def fetch_uv_index( mode: str='daily-zip', zip_code: str='', city: str='',
@@ -1964,10 +2044,12 @@ def fetch_uv_index( mode: str='daily-zip', zip_code: str='', city: str='',
     """Retrieve EPA UV Index current and forecast data.
 
         Purpose:
-            Retrieve EPA UV Index current and forecast data through EPA UV Index. Use ``mode`` to select among ``daily-city-state``, ``daily-zip``, ``hourly-city-state``, ``hourly-zip``.
+            Retrieve EPA UV Index current and forecast data through EPA UV Index. Use ``mode`` to
+            select among ``daily-city-state``, ``daily-zip``, ``hourly-city-state``, ``hourly-zip``.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``daily- city-state``, ``daily-zip``, ``hourly-city-state``, ``hourly-zip``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``daily- city-state``, ``daily-zip``, ``hourly-city-state``, ``hourly-zip``.
             zip_code (str): Provider code identifying or filtering zip.
             city (str): City name used to locate or filter provider records.
             state (str): State name or abbreviation used to locate or filter provider records.
@@ -1978,7 +2060,7 @@ def fetch_uv_index( mode: str='daily-zip', zip_code: str='', city: str='',
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = UvIndex( )
@@ -1992,10 +2074,12 @@ def fetch_purple_air( mode: str='sensors', sensor_index: int | None=None, nwlng:
     """Retrieve PurpleAir sensor and air quality records.
 
         Purpose:
-            Retrieve PurpleAir sensor and air quality records through PurpleAir. Use ``mode`` to select among ``sensor``, ``sensors``. Coordinate and bounding arguments constrain geographic scope when supported.
+            Retrieve PurpleAir sensor and air quality records through PurpleAir. Use ``mode`` to
+            select among ``sensor``, ``sensors``. Coordinate and bounding arguments constrain
+            geographic scope when supported.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``sensor``, ``sensors``.
+            mode (str): Operation selector. Supported values detected in the implementation.
             sensor_index (int | None): PurpleAir sensor identifier.
             nwlng (float | None): Northwest bounding-box longitude in decimal degrees.
             nwlat (float | None): Northwest bounding-box latitude in decimal degrees.
@@ -2003,7 +2087,7 @@ def fetch_purple_air( mode: str='sensors', sensor_index: int | None=None, nwlng:
             selat (float | None): Southeast bounding-box latitude in decimal degrees.
             location_type (int): Provider type selector for location.
             max_age (int): Maximum age permitted by the operation.
-            modified_since (int): Unix timestamp used to return PurpleAir sensors modified after the specified time.
+            modified_since (int): Unix timestamp used to return PurpleAir sensors.
             fields (str): Comma-separated or provider-specific field selection.
             time (int): Request timeout in seconds.
 
@@ -2012,7 +2096,7 @@ def fetch_purple_air( mode: str='sensors', sensor_index: int | None=None, nwlng:
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = PurpleAir( )
@@ -2027,10 +2111,14 @@ def fetch_open_aq( mode: str='locations', location_id: int | None=None, paramete
     """Retrieve OpenAQ location, measurement, and air-quality records.
 
         Purpose:
-            Retrieve OpenAQ location, measurement, and air-quality records through OpenAQ. Use ``mode`` to select among ``countries``, ``latest``, ``locations``, ``parameter_latest``, ``parameters``, ``providers``. Coordinate and bounding arguments constrain geographic scope when supported. Result-count arguments bound the amount of data requested.
+            Retrieve OpenAQ location, measurement, and air-quality records through OpenAQ. Use
+            ``mode`` to select among ``countries``, ``latest``, ``locations``,
+            ``parameter_latest``, ``parameters``, ``providers``. Coordinate and bounding
+            arguments constrain geographic scope when supported. Result-count arguments bound the
+            amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``countries``, ``latest``, ``locations``, ``parameter_latest``, ``parameters``, ``providers``.
+            mode (str): Operation selector.
             location_id (int | None): Provider identifier for the selected location.
             parameter_id (int | None): Provider identifier for the selected parameter.
             country_id (int | None): Provider identifier for the selected country.
@@ -2047,7 +2135,7 @@ def fetch_open_aq( mode: str='locations', location_id: int | None=None, paramete
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = OpenAQ( )
@@ -2061,10 +2149,11 @@ def fetch_firms( mode: str='area', source: str='VIIRS_SNPP_NRT', area_coordinate
     """Retrieve NASA FIRMS active fire data.
 
         Purpose:
-            Retrieve NASA FIRMS active fire data through NASA FIRMS. Use ``mode`` to select among ``area``, ``data-availability``.
+            Retrieve NASA FIRMS active fire data through NASA FIRMS.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``area``, ``data-availability``.
+            mode (str): Operation selector. Supported values detected in the implementation
+                include ``area``, ``data-availability``.
             source (str): Provider source identifier used to restrict or classify results.
             area_coordinates (str): FIRMS area-of-interest coordinates or ``world`` selector.
             day_range (int): Number of days included in the FIRMS active-fire request.
@@ -2077,7 +2166,7 @@ def fetch_firms( mode: str='area', source: str='VIIRS_SNPP_NRT', area_coordinate
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = Firms( )
@@ -2100,7 +2189,7 @@ def geocode_location( address: str ) -> Any:
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleMaps( )
@@ -2111,7 +2200,7 @@ def geocode_coordinates( lat: float, long: float ) -> Any:
     """Geocode coordinates.
 
         Purpose:
-            Geocode coordinates using Google Maps. Coordinate and bounding arguments constrain geographic scope when supported.
+            Geocode coordinates using Google Maps.
 
         Args:
             lat (float): Latitude in decimal degrees.
@@ -2122,7 +2211,7 @@ def geocode_coordinates( lat: float, long: float ) -> Any:
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleMaps( )
@@ -2136,7 +2225,7 @@ def validate_address( address: List[str] ) -> Any:
             Validate address using Google Maps.
 
         Args:
-            address (List[str]): Street address or place description used for geocoding, validation, or routing.
+            address (List[str]): Street address or place description used for geocoding.
 
         Returns:
             Any: Structured mapping produced by the operation.
@@ -2144,7 +2233,7 @@ def validate_address( address: List[str] ) -> Any:
         Raises:
             TypeError: If a supplied value has an unsupported type.
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleMaps( )
@@ -2166,7 +2255,7 @@ def request_directions( origin: str, destination: str, mode: str='driving' ) -> 
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleMaps( )
@@ -2181,12 +2270,14 @@ def fetch_global_imagery_wms_map( layer: str,
     """Retrieve a WMS imagery map.
 
         Purpose:
-            Retrieve a WMS imagery map through NASA Global Imagery Browse Services. Coordinate and bounding arguments constrain geographic scope when supported.
+            Retrieve a WMS imagery map through NASA Global Imagery Browse Services. Coordinate
+            and bounding arguments constrain geographic scope when supported.
 
         Args:
             layer (str): Map or imagery layer identifier.
             image_date (str): Observation date used to select imagery.
-            bbox (Tuple[float, float, float, float]): Bounding box defining the geographic extent of the request.
+            bbox (Tuple[float, float, float, float]): Bounding box defining the geographic extent
+            of the request.
             width (int): Output image or chart width in pixels.
             height (int): Output image or chart height in pixels.
             projection (str): Coordinate reference system used for rendered imagery.
@@ -2202,7 +2293,7 @@ def fetch_global_imagery_wms_map( layer: str,
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GlobalImagery( )
@@ -2221,7 +2312,7 @@ def fetch_global_imagery_map_services(  ) -> Any:
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GlobalImagery( )
@@ -2241,7 +2332,7 @@ def fetch_global_imagery_mercator_map( ccrs: Any | None=None ) -> Any:
             Any: Structured mapping produced by the operation.
 
         Raises:
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GlobalImagery( )
@@ -2253,10 +2344,13 @@ def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=
     """Retrieve Google forward, reverse, and place geocoding.
 
         Purpose:
-            Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported.
+            Retrieve Google forward, reverse, and place geocoding through Google Geocoding. Use
+            ``mode`` to select among ``forward``, ``place``, ``reverse``. The query text
+            determines the records or documents matched by the provider. Coordinate and bounding
+            arguments constrain geographic scope when supported.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``forward``, ``place``, ``reverse``.
+            mode (str): Operation selector. Supported values detected in the implementation .
             query (str): Search text, lookup value, or provider query submitted by the caller.
             latitude (float): Latitude in decimal degrees.
             longitude (float): Longitude in decimal degrees.
@@ -2273,7 +2367,7 @@ def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = GoogleGeocoding( )
@@ -2287,10 +2381,15 @@ def fetch_usgs_national_map( mode: str='products', dataset: str='', q: str='', b
     """Retrieve USGS National Map datasets and products.
 
         Purpose:
-            Retrieve USGS National Map datasets and products through USGS The National Map. Use ``mode`` to select among ``datasets``, ``products``. The query text determines the records or documents matched by the provider. Coordinate and bounding arguments constrain geographic scope when supported. Result-count arguments bound the amount of data requested.
+            Retrieve USGS National Map datasets and products through USGS The National Map. Use 
+            ``mode`` to select among ``datasets``, ``products``. The query text determines the 
+            records or documents matched by the provider. Coordinate and bounding arguments 
+            constrain geographic scope when supported. Result-count arguments bound the amount of 
+            data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``datasets``, ``products``.
+            mode (str): Operation selector. Supported values detected in the implementation 
+                include ``datasets``, ``products``.
             dataset (str): Provider dataset name or identifier.
             q (str): Free-text provider query used to search matching records.
             bbox (str): Bounding box defining the geographic extent of the request.
@@ -2304,7 +2403,7 @@ def fetch_usgs_national_map( mode: str='products', dataset: str='', q: str='', b
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = USGSTheNationalMap( )
@@ -2317,10 +2416,14 @@ def fetch_usgs_sciencebase( mode: str='items', q: str='', item_id: str='', max_i
     """Retrieve USGS ScienceBase items and catalog records.
 
         Purpose:
-            Retrieve USGS ScienceBase items and catalog records through USGS ScienceBase. Use ``mode`` to select among ``item``, ``items``. The query text determines the records or documents matched by the provider. Result-count arguments bound the amount of data requested.
+            Retrieve USGS ScienceBase items and catalog records through USGS ScienceBase. Use 
+            ``mode`` to select among ``item``, ``items``. The query text determines the records 
+            or documents matched by the provider. Result-count arguments bound the amount of data 
+            requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``item``, ``items``.
+            mode (str): Operation selector. Supported values detected in the implementation 
+                include ``item``, ``items``.
             q (str): Free-text provider query used to search matching records.
             item_id (str): Provider identifier for the selected item.
             max_items (int): Maximum number of records or items to return.
@@ -2333,15 +2436,11 @@ def fetch_usgs_sciencebase( mode: str='items', q: str='', item_id: str='', max_i
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = USGSScienceBase( )
     return _instance.fetch( mode=mode, q=q, item_id=item_id, max_items=max_items, offset=offset, fields=fields, time=time )
-
-# ==========================================================================================
-# ==========================================================================================
-
 
 def fetch_health_data( mode: str='rows', domain: str='healthdata.gov', dataset_id: str='',
 		select: str='', where: str='', order: str='', group: str='', limit: int=25,
@@ -2349,10 +2448,13 @@ def fetch_health_data( mode: str='rows', domain: str='healthdata.gov', dataset_i
     """Retrieve HealthData.gov Socrata metadata and rows.
 
         Purpose:
-            Retrieve HealthData.gov Socrata metadata and rows through HealthData.gov. Use ``mode`` to select among ``metadata``, ``rows``. Result-count arguments bound the amount of data requested.
+            Retrieve HealthData.gov Socrata metadata and rows through HealthData.gov. Use 
+            ``mode`` to select among ``metadata``, ``rows``. Result-count arguments bound the 
+            amount of data requested.
 
         Args:
-            mode (str): Operation selector. Supported values detected in the implementation include ``metadata``, ``rows``.
+            mode (str): Operation selector. Supported values detected in the implementation 
+                include ``metadata``, ``rows``.
             domain (str): Provider domain or host containing the requested dataset.
             dataset_id (str): Provider dataset identifier.
             select (str): Socrata ``$select`` expression defining returned columns or calculations.
@@ -2368,7 +2470,7 @@ def fetch_health_data( mode: str='rows', domain: str='healthdata.gov', dataset_i
 
         Raises:
             ValueError: If a required value is missing, blank, or outside the supported range.
-            Error: If the implementation wraps a provider, parsing, filesystem, or processing failure in the project error type.
+            Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
     _instance = HealthData( )
@@ -2403,7 +2505,9 @@ def fetch_wonder( mode: str='metadata_template', dataset_id: str='D76',
     """Retrieve CDC WONDER template and query submission.
 
         Purpose:
-            Retrieve CDC WONDER template and query submission through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Retrieve CDC WONDER template and query submission through Fonky's canonical 
+            implementation so the callable can be registered directly with a Google ADK Agent 
+            through its ``tools`` collection.
 
         Args:
             mode (str): Operation mode used to select the backing workflow.
@@ -2423,10 +2527,13 @@ def load_pubmed( query: str, max_docs: int=5 ) -> Any:
     """Load PubMed research documents.
 
         Purpose:
-            Load PubMed research documents through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Load PubMed research documents through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
-            query (str): Search query or natural-language request submitted to the backing operation.
+            query (str): Search query or natural-language request submitted to the backing 
+            operation.
             max_docs (int): Max docs value used by the operation.
 
         Returns:
@@ -2448,7 +2555,7 @@ def fetch_web_page( url: str, time: int=10 ) -> Dict[ str, Any ] | None:
             time (int): Request timeout in seconds.
 
         Returns:
-            Dict[str, Any] | None: Serializable response metadata and body, or None if no result is returned.
+            Dict[str, Any] | None: Serializable response metadata  or None if no result is returned.
         
     """
     _instance = WebFetcher( )
@@ -2460,7 +2567,8 @@ def convert_html_to_text( html: str ) -> Any:
     """Convert HTML to plain text.
 
         Purpose:
-            Convert HTML to plain text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Convert HTML to plain text through Fonky's canonical implementation so the callable 
+            can be registered directly with a Google ADK Agent through its ``tools`` collection.
 
         Args:
             html (str): Html value used by the operation.
@@ -2477,7 +2585,9 @@ def extract_web_title( html: str ) -> Any:
     """Extract a web title from supplied HTML content.
 
         Purpose:
-            Extract a web title from supplied HTML content through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract a web title from supplied HTML content through Fonky's canonical 
+            implementation so the callable can be registered directly with a Google ADK Agent 
+            through its ``tools`` collection.
 
         Args:
             html (str): Html value used by the operation.
@@ -2494,7 +2604,9 @@ def extract_web_links( base_url: str, html: str ) -> Any:
     """Extract web links from supplied HTML content.
 
         Purpose:
-            Extract web links from supplied HTML content through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract web links from supplied HTML content through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             base_url (str): Base url value used by the operation.
@@ -2513,7 +2625,9 @@ def extract_web_structured_data( url: str, html: str,
     """Extract structured data from supplied HTML content.
 
         Purpose:
-            Extract structured data from supplied HTML content through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract structured data from supplied HTML content through Fonky's canonical 
+            implementation so the callable can be registered directly with a Google ADK Agent 
+            through its ``tools`` collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2536,7 +2650,9 @@ def crawl_web( seed_url: str, include_title: bool=True, include_basic_text: bool
     """Crawl web pages from a seed URL.
 
         Purpose:
-            Crawl web pages from a seed URL through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Crawl web pages from a seed URL through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             seed_url (str): Seed url value used by the operation.
@@ -2573,7 +2689,9 @@ def scrape_crawler_page( url: str, include_title: bool=True, include_basic_text:
     """Extract a crawler page from an HTML page.
 
         Purpose:
-            Extract a crawler page from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract a crawler page from an HTML page through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2601,7 +2719,9 @@ def render_web_page( url: str, timeout: int=15, headers: Optional[ Dict[ str, st
     """Render a dynamic web page with Playwright.
 
         Purpose:
-            Render a dynamic web page with Playwright through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Render a dynamic web page with Playwright through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2622,7 +2742,8 @@ def load_web( urls: str | List[str], recursive: bool=False, max_depth: int=2,
     """Load web documents.
 
         Purpose:
-            Load web documents through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Load web documents through Fonky's canonical implementation so the callable can be 
+            registered directly with a Google ADK Agent through its ``tools`` collection.
 
         Args:
             urls (str | List[str]): Urls value used by the operation.
@@ -2646,7 +2767,9 @@ def load_web_recursive( url: str, depth: int=2, max_time: int=10, ignore: bool=T
     """Recursively load web documents.
 
         Purpose:
-            Recursively load web documents through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Recursively load web documents through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2667,7 +2790,8 @@ def load_web_pages( urls: List[str], depth: int=2, timeout: int=10, ignore: bool
     """Load static web pages.
 
         Purpose:
-            Load static web pages through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Load static web pages through Fonky's canonical implementation so the callable can be 
+            registered directly with a Google ADK Agent through its ``tools`` collection.
 
         Args:
             urls (List[str]): Urls value used by the operation.
@@ -2689,7 +2813,9 @@ def load_github( url: str, repo: str, branch: str, filetype: str='.md' ) -> Any:
     """Load files from a GitHub repository.
 
         Purpose:
-            Load files from a GitHub repository through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Load files from a GitHub repository through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2709,7 +2835,9 @@ def scrape_web_page( url: str, time: int=10 ) -> Any:
     """Fetch a web page for extraction.
 
         Purpose:
-            Fetch a web page for extraction through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Fetch a web page for extraction through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             url (str): URL used by the operation.
@@ -2727,7 +2855,9 @@ def scraper_html_to_text( html: str ) -> Any:
     """Convert scraper HTML to plain text.
 
         Purpose:
-            Convert scraper HTML to plain text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Convert scraper HTML to plain text through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             html (str): Html value used by the operation.
@@ -2744,7 +2874,9 @@ def scrape_paragraphs( uri: str ) -> Any:
     """Extract paragraph text from an HTML page.
 
         Purpose:
-            Extract paragraph text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract paragraph text from an HTML page through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its ``tools`` 
+            collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2761,7 +2893,9 @@ def scrape_lists( uri: str ) -> Any:
     """Extract list-item text from an HTML page.
 
         Purpose:
-            Extract list-item text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract list-item text from an HTML page through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its `
+            `tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2778,7 +2912,9 @@ def scrape_tables( uri: str ) -> Any:
     """Extract table-cell text from an HTML page.
 
         Purpose:
-            Extract table-cell text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract table-cell text from an HTML page through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2795,7 +2931,9 @@ def scrape_articles( uri: str ) -> Any:
     """Extract article text from an HTML page.
 
         Purpose:
-            Extract article text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract article text from an HTML page through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through 
+            its ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2812,7 +2950,9 @@ def scrape_headings( uri: str ) -> Any:
     """Extract heading text from an HTML page.
 
         Purpose:
-            Extract heading text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract heading text from an HTML page through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2829,7 +2969,9 @@ def scrape_divisions( uri: str ) -> Any:
     """Extract division text from an HTML page.
 
         Purpose:
-            Extract division text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract division text from an HTML page through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through 
+            its ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2846,7 +2988,9 @@ def scrape_sections( uri: str ) -> Any:
     """Extract section text from an HTML page.
 
         Purpose:
-            Extract section text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract section text from an HTML page through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2863,7 +3007,9 @@ def scrape_blockquotes( uri: str ) -> Any:
     """Extract blockquote text from an HTML page.
 
         Purpose:
-            Extract blockquote text from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract blockquote text from an HTML page through Fonky's canonical implementation
+            so the callable can be registered directly with a Google ADK Agent through its `
+            `tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2880,7 +3026,9 @@ def scrape_hyperlinks( uri: str ) -> Any:
     """Extract hyperlinks from an HTML page.
 
         Purpose:
-            Extract hyperlinks from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract hyperlinks from an HTML page through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2897,7 +3045,9 @@ def scrape_images( uri: str ) -> Any:
     """Extract image references from an HTML page.
 
         Purpose:
-            Extract image references from an HTML page through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract image references from an HTML page through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             uri (str): URI used by the operation.
@@ -2914,7 +3064,9 @@ def encode_image( path: str ) -> str:
     """Encode a local image as Base64 text.
 
         Purpose:
-            Encode a local image as Base64 text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Encode a local image as Base64 text through Fonky's canonical implementation so the 
+            callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             path (str): Local filesystem path used by the operation.
@@ -2925,15 +3077,13 @@ def encode_image( path: str ) -> str:
     """
     return _encode_image( path=path )
 
-# ==========================================================================================
-# PROCESSOR TOOLS
-# ==========================================================================================
-
 def preprocess_load_text( filepath: str ) -> str | None:
     """Read UTF-8 text from a local file and return the raw string.
 
         Purpose:
-            Read UTF-8 text from a local file and return the raw string through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Read UTF-8 text from a local file and return the raw string through Fonky's canonical 
+            implementation so the callable can be registered directly with a 
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -2950,7 +3100,9 @@ def preprocess_collapse_whitespace( text: str ) -> str | None:
     """Normalize spacing by lowercasing text and collapsing repeated whitespace.
 
         Purpose:
-            Normalize spacing by lowercasing text and collapsing repeated whitespace through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Normalize spacing by lowercasing text and collapsing repeated whitespace through 
+            Fonky's canonical implementation so the callable can be registered directly with a 
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -2967,7 +3119,9 @@ def preprocess_remove_punctuation( text: str ) -> str:
     """Strip punctuation from tokenized text.
 
         Purpose:
-            Strip punctuation from tokenized text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Strip punctuation from tokenized text through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -2984,7 +3138,9 @@ def preprocess_normalize_text( text: str ) -> str | None:
     """Convert text to lowercase for stable comparison and tokenization.
 
         Purpose:
-            Convert text to lowercase for stable comparison and tokenization through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Convert text to lowercase for stable comparison and tokenization through Fonky's 
+            canonical implementation so the callable can be registered directly with a 
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3001,7 +3157,9 @@ def preprocess_remove_errors( text: str ) -> str:
     """Filter tokens against the NLTK English words corpus.
 
         Purpose:
-            Filter tokens against the NLTK English words corpus through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Filter tokens against the NLTK English words corpus through Fonky's canonical 
+            implementation so the callable can be registered directly with a 
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3018,7 +3176,9 @@ def preprocess_remove_fragments( text: str ) -> str | None:
     """Remove very short token fragments from normalized text.
 
         Purpose:
-            Remove very short token fragments from normalized text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Remove very short token fragments from normalized text through Fonky's canonical 
+            implementation so the callable can be registered directly with a Google ADK Agent 
+            through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3052,7 +3212,9 @@ def preprocess_remove_html( text: str ) -> str | None:
     """Extract visible text from HTML markup.
 
         Purpose:
-            Extract visible text from HTML markup through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract visible text from HTML markup through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through 
+            its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3069,7 +3231,9 @@ def preprocess_remove_xml( text: str ) -> str:
     """Extract inner text from XML-like markup.
 
         Purpose:
-            Extract inner text from XML-like markup through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract inner text from XML-like markup through Fonky's canonical implementation so 
+            the callable can be registered directly with a Google ADK Agent through its 
+            ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3103,7 +3267,9 @@ def preprocess_remove_stopwords( text: str ) -> str | None:
     """Remove English stop words from tokenized text.
 
         Purpose:
-            Remove English stop words from tokenized text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Remove English stop words from tokenized text through Fonky's canonical implementation 
+            so the callable can be registered directly with a Google ADK Agent through 
+            its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3120,7 +3286,9 @@ def preprocess_remove_encodings( text: str ) -> str | None:
     """Resolve HTML entities, normalize Unicode characters, and remove control characters.
 
         Purpose:
-            Resolve HTML entities, normalize Unicode characters, and remove control characters through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Resolve HTML entities, normalize Unicode characters, and remove control characters 
+            through Fonky's canonical implementation so the callable can be registered directly 
+            with a Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
