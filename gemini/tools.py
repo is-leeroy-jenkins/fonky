@@ -469,7 +469,8 @@ def fetch_naval_observatory( mode: str='celnav', date_value: str='', time_value:
     """Retrieve U.S. Naval Observatory celestial-navigation data.
 
         Purpose:
-            Retrieve U.S. Naval Observatory celestial-navigation data through U.S. Naval Observatory. Coordinate and bounding arguments constrain geographic scope when supported.
+            Retrieve U.S. Naval Observatory celestial-navigation data through U.S. Naval Observatory.
+            Coordinate and bounding arguments constrain geographic scope when supported.
 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
@@ -3137,7 +3138,9 @@ def preprocess_remove_headers( filepath: str, lines: int=50, headers: int=3,
     """Detect and remove repeated page headers and footers from a text file.
 
         Purpose:
-            Detect and remove repeated page headers and footers from a text file through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Detect and remove repeated page headers and footers from a text file through
+            Fonky's canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -3158,7 +3161,9 @@ def preprocess_remove_numbers( text: str ) -> str | None:
     """Remove decimal digits from text.
 
         Purpose:
-            Remove decimal digits from text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Remove decimal digits from text through Fonky's canonical implementation so the
+            callable can be registered directly with a Google ADK Agent through
+            its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3175,7 +3180,9 @@ def preprocess_remove_numerals( text: str ) -> str | None:
     """Remove Roman-numeral patterns from text.
 
         Purpose:
-            Remove Roman-numeral patterns from text through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Remove Roman-numeral patterns from text through Fonky's canonical implementation so the
+            callable can be registered directly with a Google ADK Agent through its
+            ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3192,7 +3199,9 @@ def preprocess_remove_images( text: str ) -> str:
     """Remove Markdown image references, HTML image elements, and direct image URLs.
 
         Purpose:
-            Remove Markdown image references, HTML image elements, and direct image URLs through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Remove Markdown image references, HTML image elements, and direct image URLs through
+            Fonky's canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3209,7 +3218,9 @@ def preprocess_tiktokenize( text: str, encoding: str='cl100k_base' ) -> DataFram
     """Encode text with a tiktoken tokenizer and return token identifiers as tabular data.
 
         Purpose:
-            Encode text with a tiktoken tokenizer and return token identifiers as tabular data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Encode text with a tiktoken tokenizer and return token identifiers as tabular data
+            through Fonky's canonical implementation so the callable can be registered directly
+            with a Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3227,7 +3238,9 @@ def preprocess_split_sentences( text: str ) -> List[str] | None:
     """Split text into sentence strings using NLTK sentence tokenization.
 
         Purpose:
-            Split text into sentence strings using NLTK sentence tokenization through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Split text into sentence strings using NLTK sentence tokenization through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3244,7 +3257,9 @@ def preprocess_split_pages( filepath: str, num: int=50 ) -> List[str] | None:
     """Split a text file into page-sized text blocks.
 
         Purpose:
-            Split a text file into page-sized text blocks through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Split a text file into page-sized text blocks through Fonky's canonical implementation
+            so the callable can be registered directly with a Google ADK Agent through its
+            ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -3262,7 +3277,9 @@ def preprocess_split_paragraphs( filepath: str ) -> DataFrame | None:
     """Read a text file and return paragraph-like text blocks as tabular data.
 
         Purpose:
-            Read a text file and return paragraph-like text blocks as tabular data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Read a text file and return paragraph-like text blocks as tabular data through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -3279,7 +3296,9 @@ def preprocess_create_frequency_distribution( tokens: List[str] ) -> DataFrame |
     """Build a word-frequency table from a token sequence.
 
         Purpose:
-            Build a word-frequency table from a token sequence through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Build a word-frequency table from a token sequence through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             tokens (List[str]): Token values processed by the operation.
@@ -3296,7 +3315,9 @@ def preprocess_create_vocabulary( tokens: List[str] ) -> Series | None:
     """Extract the vocabulary column from a token-frequency table.
 
         Purpose:
-            Extract the vocabulary column from a token-frequency table through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract the vocabulary column from a token-frequency table through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             tokens (List[str]): Token values processed by the operation.
@@ -3313,7 +3334,9 @@ def preprocess_create_wordbag( tokens: List[str] ) -> DataFrame | None:
     """Build a bag-of-words table from a token sequence.
 
         Purpose:
-            Build a bag-of-words table from a token sequence through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Build a bag-of-words table from a token sequence through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             tokens (List[str]): Token values processed by the operation.
@@ -3330,7 +3353,9 @@ def preprocess_create_vectors( tokens: List[str] ) -> DataFrame | None:
     """Create TF-IDF vectors for token values.
 
         Purpose:
-            Create TF-IDF vectors for token values through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Create TF-IDF vectors for token values through Fonky's canonical implementation so the
+            callable can be registered directly with a Google ADK Agent through
+            its ``tools`` collection.
 
         Args:
             tokens (List[str]): Token values processed by the operation.
@@ -3347,7 +3372,9 @@ def preprocess_clean_file( filepath: str ) -> str | None:
     """Apply the standard Fonky text-cleaning pipeline to a single file.
 
         Purpose:
-            Apply the standard Fonky text-cleaning pipeline to a single file through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Apply the standard Fonky text-cleaning pipeline to a single file through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -3382,14 +3409,16 @@ def preprocess_chunk_files( source: str, destination: str ) -> None:
     """Split text files into sentence chunks and write chunked output files.
 
         Purpose:
-            Split text files into sentence chunks and write chunked output files through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Split text files into sentence chunks and write chunked output files through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             source (str): Source value used to scope or identify the backing operation.
             destination (str): Destination used to receive generated or processed output.
 
         Returns:
-            None: This function performs its work through the delegated implementation and does not return a value.
+            None: This function performs its work and does not return a value.
         
     """
     instance = TextParser( )
@@ -3400,7 +3429,9 @@ def preprocess_chunk_data( filepath: str, size: int=10 ) -> DataFrame | None:
     """Chunk a text file into fixed-size word groups represented as tabular data.
 
         Purpose:
-            Chunk a text file into fixed-size word groups represented as tabular data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Chunk a text file into fixed-size word groups represented as tabular data through
+            Fonky's canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             filepath (str): Local filesystem path used by the operation.
@@ -3437,7 +3468,9 @@ def preprocess_convert_jsonl( source: str, destination: str, size: int=10 ) -> N
     """Convert text files into line-oriented JSON-like chunk output.
 
         Purpose:
-            Convert text files into line-oriented JSON-like chunk output through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Convert text files into line-oriented JSON-like chunk output through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             source (str): Source value used to scope or identify the backing operation.
@@ -3456,7 +3489,9 @@ def preprocess_encode_sentences( tokens: List[str], model: str='all-MiniLM-L6-v2
     """Generate sentence-transformer embeddings for normalized token values.
 
         Purpose:
-            Generate sentence-transformer embeddings for normalized token values through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Generate sentence-transformer embeddings for normalized token values through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             tokens (List[str]): Token values processed by the operation.
@@ -3474,7 +3509,9 @@ def nltk_word_tokenizer( text: str ) -> List[str] | None:
     """Tokenize text into lowercased word tokens.
 
         Purpose:
-            Tokenize text into lowercased word tokens through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Tokenize text into lowercased word tokens through Fonky's canonical implementation so
+            the callable can be registered directly with a Google ADK Agent through its
+            ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3491,7 +3528,9 @@ def nltk_sentence_tokenizer( text: str ) -> List[str] | None:
     """Tokenize text into lowercased sentence strings.
 
         Purpose:
-            Tokenize text into lowercased sentence strings through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Tokenize text into lowercased sentence strings through Fonky's canonical implementation
+            so the callable can be registered directly with a Google ADK Agent through
+            its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3508,7 +3547,9 @@ def nltk_word_stemmer( text: str ) -> List[str] | None:
     """Stem lowercased word tokens with the configured Porter stemmer.
 
         Purpose:
-            Stem lowercased word tokens with the configured Porter stemmer through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Stem lowercased word tokens with the configured Porter stemmer through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3525,7 +3566,9 @@ def nltk_word_lemmatizer( text: str ) -> List[str] | None:
     """Lemmatize lowercased word tokens with the configured WordNet lemmatizer.
 
         Purpose:
-            Lemmatize lowercased word tokens with the configured WordNet lemmatizer through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Lemmatize lowercased word tokens with the configured WordNet lemmatizer through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3542,7 +3585,9 @@ def nltk_pos_tagger( text: str ) -> List[Tuple[str, str]] | None:
     """Assign part-of-speech tags to lowercased word tokens.
 
         Purpose:
-            Assign part-of-speech tags to lowercased word tokens through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Assign part-of-speech tags to lowercased word tokens through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3559,7 +3604,9 @@ def nltk_named_entity_recognition( text: str ) -> List[Tuple[str, str]] | None:
     """Extract named-entity text and entity labels from tagged tokens.
 
         Purpose:
-            Extract named-entity text and entity labels from tagged tokens through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Extract named-entity text and entity labels from tagged tokens through Fonky's canonical
+            implementation so the callable can be registered directly with a Google ADK Agent
+            through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3576,7 +3623,9 @@ def nltk_chunk_words( text: str, size: int=5 ) -> DataFrame | None:
     """Group word tokens into fixed-size chunks and return them as tabular data.
 
         Purpose:
-            Group word tokens into fixed-size chunks and return them as tabular data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Group word tokens into fixed-size chunks and return them as tabular data through Fonky's
+            canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3594,7 +3643,9 @@ def nltk_chunk_sentences( text: str, size: int=15 ) -> DataFrame | None:
     """Group sentence tokens into fixed-size chunks and return them as tabular data.
 
         Purpose:
-            Group sentence tokens into fixed-size chunks and return them as tabular data through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Group sentence tokens into fixed-size chunks and return them as tabular data through
+            Fonky's canonical implementation so the callable can be registered directly with a
+            Google ADK Agent through its ``tools`` collection.
 
         Args:
             text (str): Text value processed by the operation.
@@ -3613,7 +3664,9 @@ def preprocess_semantic_search( query: str, tokens: List[ str ],
     """Search token content by semantic similarity.
 
         Purpose:
-            Search token content by semantic similarity through Fonky's canonical implementation so the callable can be registered directly with a Google ADK Agent through its ``tools`` collection.
+            Search token content by semantic similarity through Fonky's canonical implementation
+            so the callable can be registered directly with a Google ADK Agent through
+            its ``tools`` collection.
 
         Args:
             query (str): Search query or natural-language request submitted to the backing operation.
@@ -3632,171 +3685,51 @@ def preprocess_semantic_search( query: str, tokens: List[ str ],
     return instance.semantic_search( query=query, tokens=sentences, embeddings=embeddings,
         model=transformer, top=top )
 
-
-# ==========================================================================================
-# PUBLIC EXPORTS
-# ==========================================================================================
-
-__all__: List[ str ] = [
-	'fetch_arxiv',
-	'fetch_google_drive',
-	'fetch_wikipedia',
-	'fetch_news',
-	'fetch_cse_search',
-	'fetch_gov_data',
-	'fetch_congress',
-	'fetch_internet_archive',
-	'fetch_grokipedia',
-	'load_arxiv',
-	'load_wikipedia',
-	'fetch_naval_observatory',
-	'fetch_satellite_center',
-	'fetch_nearby_objects',
-	'fetch_open_science',
-	'fetch_space_weather',
-	'fetch_astro_catalog',
-	'fetch_astro_query',
-	'fetch_star_map',
-	'fetch_star_chart',
-	'fetch_open_sky',
-	'load_google_drive_file',
-	'load_google_drive_folder',
-	'load_onedrive',
-	'load_google_cloud_file',
-	'load_aws_file',
-	'load_google_speech_to_text',
-	'load_google_bucket',
-	'load_aws_bucket',
-	'fetch_census_data',
-	'fetch_socrata',
-	'fetch_united_nations',
-	'fetch_world_population',
-	'load_open_city',
-	'load_text',
-	'load_csv',
-	'read_pdf',
-	'load_pdf',
-	'load_excel',
-	'load_word',
-	'load_markdown',
-	'load_html',
-	'load_outlook',
-	'load_spfx',
-	'load_spfx_folder',
-	'load_powerpoint',
-	'load_powerpoint_multiple',
-	'load_email',
-	'load_json',
-	'load_xml',
-	'load_xml_tree',
-	'load_jupyter_notebook',
-	'fetch_google_weather_current',
-	'fetch_google_weather_hourly_forecast',
-	'fetch_google_weather_daily_forecast',
-	'fetch_google_weather_hourly_history',
-	'fetch_google_weather_alerts',
+__all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia', 'fetch_news',
+	'fetch_cse_search', 'fetch_gov_data', 'fetch_congress', 'fetch_internet_archive',
+	'fetch_grokipedia', 'load_arxiv', 'load_wikipedia', 'fetch_naval_observatory',
+	'fetch_satellite_center', 'fetch_nearby_objects', 'fetch_open_science', 'fetch_space_weather',
+	'fetch_astro_catalog', 'fetch_astro_query', 'fetch_star_map', 'fetch_star_chart',
+	'fetch_open_sky', 'load_google_drive_file', 'load_google_drive_folder', 'load_onedrive',
+	'load_google_cloud_file', 'load_aws_file', 'load_google_speech_to_text', 'load_google_bucket',
+	'load_aws_bucket', 'fetch_census_data', 'fetch_socrata', 'fetch_united_nations',
+	'fetch_world_population', 'load_open_city', 'load_text', 'load_csv', 'read_pdf', 'load_pdf',
+	'load_excel', 'load_word', 'load_markdown', 'load_html', 'load_outlook', 'load_spfx',
+	'load_spfx_folder', 'load_powerpoint', 'load_powerpoint_multiple', 'load_email', 'load_json',
+	'load_xml', 'load_xml_tree', 'load_jupyter_notebook', 'fetch_google_weather_current',
+	'fetch_google_weather_hourly_forecast', 'fetch_google_weather_daily_forecast',
+	'fetch_google_weather_hourly_history', 'fetch_google_weather_alerts',
 	'fetch_earth_observatory',
-	'fetch_open_weather',
-	'fetch_historical_weather',
-	'fetch_usgs_earthquakes',
-	'fetch_usgs_water_data',
-	'fetch_air_now',
-	'fetch_climate_data',
-	'fetch_eonet',
-	'fetch_envirofacts',
-	'fetch_tides_and_currents',
-	'fetch_uv_index',
-	'fetch_purple_air',
-	'fetch_open_aq',
-	'fetch_firms',
-	'geocode_location',
-	'geocode_coordinates',
-	'validate_address',
-	'request_directions',
-	'fetch_global_imagery_wms_map',
-	'fetch_global_imagery_map_services',
-	'fetch_global_imagery_mercator_map',
-	'fetch_google_geocoding',
-	'fetch_usgs_national_map',
-	'fetch_usgs_sciencebase',
-	'fetch_health_data',
-	'fetch_global_health_data',
-	'fetch_wonder',
-	'load_pubmed',
-	'fetch_web_page',
-	'convert_html_to_text',
-	'extract_web_title',
-	'extract_web_links',
-	'extract_web_structured_data',
-	'crawl_web',
-	'scrape_crawler_page',
-	'render_web_page',
-	'load_web',
-	'load_web_recursive',
-	'load_web_pages',
-	'load_github',
-	'scrape_web_page',
-	'scraper_html_to_text',
-	'scrape_paragraphs',
-	'scrape_lists',
+	'fetch_open_weather', 'fetch_historical_weather', 'fetch_usgs_earthquakes',
+	'fetch_usgs_water_data', 'fetch_air_now', 'fetch_climate_data', 'fetch_eonet',
+	'fetch_envirofacts', 'fetch_tides_and_currents', 'fetch_uv_index', 'fetch_purple_air',
+	'fetch_open_aq', 'fetch_firms', 'geocode_location', 'geocode_coordinates', 'validate_address',
+	'request_directions', 'fetch_global_imagery_wms_map', 'fetch_global_imagery_map_services',
+	'fetch_global_imagery_mercator_map', 'fetch_google_geocoding', 'fetch_usgs_national_map',
+	'fetch_usgs_sciencebase', 'fetch_health_data', 'fetch_global_health_data', 'fetch_wonder',
+	'load_pubmed', 'fetch_web_page', 'convert_html_to_text', 'extract_web_title',
+	'extract_web_links', 'extract_web_structured_data', 'crawl_web', 'scrape_crawler_page',
+	'render_web_page', 'load_web', 'load_web_recursive', 'load_web_pages', 'load_github',
+	'scrape_web_page', 'scraper_html_to_text', 'scrape_paragraphs', 'scrape_lists',
 	'scrape_tables',
-	'scrape_articles',
-	'scrape_headings',
-	'scrape_divisions',
-	'scrape_sections',
-	'scrape_blockquotes',
-	'scrape_hyperlinks',
-	'scrape_images',
-	'encode_image',
-	'preprocess_load_text',
-	'preprocess_collapse_whitespace',
-	'preprocess_remove_punctuation',
-	'preprocess_normalize_text',
-	'preprocess_remove_errors',
-	'preprocess_remove_fragments',
-	'preprocess_remove_symbols',
-	'preprocess_remove_html',
-	'preprocess_remove_xml',
-	'preprocess_remove_markdown',
-	'preprocess_remove_stopwords',
-	'preprocess_remove_encodings',
-	'preprocess_remove_headers',
-	'preprocess_remove_numbers',
-	'preprocess_remove_numerals',
-	'preprocess_remove_images',
-	'preprocess_tiktokenize',
-	'preprocess_split_sentences',
-	'preprocess_split_pages',
-	'preprocess_split_paragraphs',
-	'preprocess_create_frequency_distribution',
-	'preprocess_create_vocabulary',
-	'preprocess_create_wordbag',
-	'preprocess_create_vectors',
-	'preprocess_clean_file',
-	'preprocess_clean_files',
-	'preprocess_chunk_files',
-	'preprocess_chunk_data',
-	'preprocess_chunk_datasets',
-	'preprocess_convert_jsonl',
-	'preprocess_encode_sentences',
-	'nltk_word_tokenizer',
-	'nltk_sentence_tokenizer',
-	'nltk_word_stemmer',
-	'nltk_word_lemmatizer',
-	'nltk_pos_tagger',
-	'nltk_named_entity_recognition',
-	'nltk_chunk_words',
-	'nltk_chunk_sentences',
-	'preprocess_semantic_search',
-]
-
-
-# ==========================================================================================
-# LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
-# ==========================================================================================
+	'scrape_articles', 'scrape_headings', 'scrape_divisions', 'scrape_sections',
+	'scrape_blockquotes', 'scrape_hyperlinks', 'scrape_images', 'encode_image',
+	'preprocess_load_text', 'preprocess_collapse_whitespace', 'preprocess_remove_punctuation',
+	'preprocess_normalize_text', 'preprocess_remove_errors', 'preprocess_remove_fragments',
+	'preprocess_remove_symbols', 'preprocess_remove_html', 'preprocess_remove_xml',
+	'preprocess_remove_markdown', 'preprocess_remove_stopwords', 'preprocess_remove_encodings',
+	'preprocess_remove_headers', 'preprocess_remove_numbers', 'preprocess_remove_numerals',
+	'preprocess_remove_images', 'preprocess_tiktokenize', 'preprocess_split_sentences',
+	'preprocess_split_pages', 'preprocess_split_paragraphs',
+	'preprocess_create_frequency_distribution', 'preprocess_create_vocabulary',
+	'preprocess_create_wordbag', 'preprocess_create_vectors', 'preprocess_clean_file',
+	'preprocess_clean_files', 'preprocess_chunk_files', 'preprocess_chunk_data',
+	'preprocess_chunk_datasets', 'preprocess_convert_jsonl', 'preprocess_encode_sentences',
+	'nltk_word_tokenizer', 'nltk_sentence_tokenizer', 'nltk_word_stemmer', 'nltk_word_lemmatizer',
+	'nltk_pos_tagger', 'nltk_named_entity_recognition', 'nltk_chunk_words', 'nltk_chunk_sentences',
+	'preprocess_semantic_search', ]
 
 from .. import loco_tools as _loco_tools
-
 local_calculate = _loco_tools.local_calculate
 local_percentage = _loco_tools.local_percentage
 local_file_list = _loco_tools.local_file_list
@@ -3827,34 +3760,11 @@ local_windows_controls = _loco_tools.local_windows_controls
 local_system_info = _loco_tools.local_system_info
 local_disk_usage = _loco_tools.local_disk_usage
 
-__all__.extend( [
-    'local_calculate',
-    'local_percentage',
-    'local_file_list',
-    'local_file_read',
-    'local_file_exists',
-    'local_file_info',
-    'local_file_hash',
-    'local_sqlite_tables',
-    'local_sqlite_schema',
-    'local_sqlite_query',
-    'local_excel_sheets',
-    'local_excel_cell',
-    'local_excel_range',
-    'local_excel_write_range',
-    'local_word_read',
-    'local_word_create',
-    'local_word_append',
-    'local_word_replace',
-    'local_slides_create',
-    'local_slides_add_slide',
-    'local_slides_add_text',
-    'local_outlook_messages',
-    'local_outlook_search',
-    'local_outlook_read',
-    'local_outlook_draft',
-    'local_windows_list',
-    'local_windows_controls',
-    'local_system_info',
-    'local_disk_usage',
-] )
+__all__.extend( [ 'local_calculate', 'local_percentage', 'local_file_list', 'local_file_read',
+	'local_file_exists', 'local_file_info', 'local_file_hash', 'local_sqlite_tables',
+	'local_sqlite_schema', 'local_sqlite_query', 'local_excel_sheets', 'local_excel_cell',
+	'local_excel_range', 'local_excel_write_range', 'local_word_read', 'local_word_create',
+	'local_word_append', 'local_word_replace', 'local_slides_create', 'local_slides_add_slide',
+	'local_slides_add_text', 'local_outlook_messages', 'local_outlook_search',
+	'local_outlook_read', 'local_outlook_draft', 'local_windows_list',
+	'local_windows_controls', 'local_system_info', 'local_disk_usage', ] )
