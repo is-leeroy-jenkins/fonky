@@ -40,18 +40,15 @@
     Provides explicit tool discovery, selection, schema export, and execution for Fonky.
   </summary>
   ******************************************************************************************
-  '''
+'''
 from __future__ import annotations
-
 import datetime as dt
 import inspect
 import json
 import re
 from importlib import import_module
 from typing import Any, Callable, Dict, List, get_type_hints
-
 from pydantic import BaseModel, ConfigDict, TypeAdapter
-
 from .boogr import Error, Logger, redact_credentials
 from .models import Result, ToolDef, serialize_value
 
@@ -74,6 +71,7 @@ def throw_if( name: str, value: object, expected: type, allow_empty: bool=False 
 	"""
 	if not isinstance( value, expected ) or (expected is int and isinstance( value, bool )):
 		raise TypeError( f'Argument "{name}" must be {expected.__name__}.' )
+	
 	if not allow_empty and ((isinstance( value, str ) and not value.strip( )) or
 			(isinstance( value, (list, tuple, dict, set) ) and not value)):
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
@@ -101,8 +99,7 @@ class CatalogEntry( BaseModel ):
 	method: str = ''
 	factory: Callable[ [], ToolDef ] | None = None
 
-
-class ToolCatalog( ):
+class Catalog( ):
 	"""Maintain the discoverable collection of approved tool definitions.
 
 	Purpose:
@@ -146,15 +143,15 @@ class ToolCatalog( ):
 			throw_if( 'description', entry.description, str )
 			if not re.fullmatch( r'[A-Za-z0-9_-]{1,64}', entry.name ) or entry.name in self.entries:
 				raise ValueError( 'Invalid or duplicate tool name.' )
-			if entry.factory is None or not callable( entry.factory ) or entry.provider or entry.method:
-				raise ValueError( 'Custom tools require a trusted factory and no provider binding.' )
+			if entry.factory is None or not callable(
+					entry.factory ) or entry.provider or entry.method:
+				raise ValueError(
+					'Custom tools require a trusted factory and no provider binding.' )
 			self.entries[ entry.name ] = entry
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'register( self, entry: CatalogEntry ) -> None'
 			Logger( ).write( exception )
 			raise exception from None
@@ -177,12 +174,10 @@ class ToolCatalog( ):
 		try:
 			throw_if( 'name', name, str )
 			return self.entries[ name ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'get_entry( self, name: str ) -> CatalogEntry'
 			Logger( ).write( exception )
 			raise exception from None
@@ -201,12 +196,10 @@ class ToolCatalog( ):
 		"""
 		try:
 			return [ entry.model_dump( exclude={ 'factory' } ) for entry in self.entries.values( ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'list_tools( self ) -> List[ Dict[ str, str ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -225,12 +218,10 @@ class ToolCatalog( ):
 		"""
 		try:
 			return sorted( { entry.category for entry in self.entries.values( ) } )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'list_categories( self ) -> List[ str ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -253,12 +244,10 @@ class ToolCatalog( ):
 		try:
 			throw_if( 'category', category, str )
 			return [ entry for entry in self.list_tools( ) if entry[ 'category' ] == category ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'get_category( self, category: str ) -> List[ Dict[ str, str ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -282,12 +271,10 @@ class ToolCatalog( ):
 			throw_if( 'query', query, str )
 			return [ entry for entry in self.list_tools( ) if any( query.casefold( ) in
 				value.casefold( ) for value in entry.values( ) ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'search_tools( self, query: str ) -> List[ Dict[ str, str ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -324,20 +311,19 @@ class ToolCatalog( ):
 			handler = tool.resolve_callable( )
 			for parameter, annotation in get_type_hints( handler ).items( ):
 				if parameter != 'return' and annotation is dt.date:
-					tool.parameters[ 'properties' ][ parameter ] = { 'type': 'string', 'format': 'date' }
+					tool.parameters[ 'properties' ][ parameter ] = { 'type': 'string',
+						'format': 'date' }
 			return tool
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolCatalog'
+			exception.cause = 'Catalog'
 			exception.method = 'get_tool( self, name: str ) -> ToolDef'
 			Logger( ).write( exception )
 			raise exception from None
 
 
-class ToolRegistry( ):
+class Registry( ):
 	"""Manage the tool selection for a single agent or task.
 
 	Purpose:
@@ -345,22 +331,22 @@ class ToolRegistry( ):
 	    Provider instances are constructed per resolution rather than shared across calls.
 
 	Attributes:
-	    catalog (ToolCatalog): Available tool metadata and trusted factories.
+	    catalog (Catalog): Available tool metadata and trusted factories.
 	    names (List[str]): Ordered names enabled for the current task.
 	"""
-	catalog: ToolCatalog
+	catalog: Catalog
 	names: List[ str ]
 
-	def __init__( self, catalog: ToolCatalog | None=None ) -> None:
+	def __init__( self, catalog: Catalog | None=None ) -> None:
 		"""Initialize an empty registry.
 
 		Purpose:
 		    Assigns a catalog without enabling any of its operations.
 
 		Args:
-		    catalog (ToolCatalog | None): Optional catalog; creates a default catalog if omitted.
+		    catalog (Catalog | None): Optional catalog; creates a default catalog if omitted.
 		"""
-		self.catalog = catalog if catalog is not None else ToolCatalog( )
+		self.catalog = catalog if catalog is not None else Catalog( )
 		self.names = [ ]
 
 	def register( self, name: str ) -> None:
@@ -380,8 +366,6 @@ class ToolRegistry( ):
 			if name in self.names:
 				raise ValueError( 'Tool is already enabled.' )
 			self.names.append( name )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -405,8 +389,6 @@ class ToolRegistry( ):
 		try:
 			throw_if( 'name', name, str )
 			self.names.remove( name )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -434,8 +416,6 @@ class ToolRegistry( ):
 			if len( set( names ) ) != len( names ):
 				raise ValueError( 'Duplicate tool names are not permitted.' )
 			self.names = names.copy( )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -459,8 +439,6 @@ class ToolRegistry( ):
 		try:
 			return [ self.catalog.get_entry( name ).model_dump( exclude={ 'factory' } )
 				for name in self.names ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -489,8 +467,6 @@ class ToolRegistry( ):
 			if name not in self.names:
 				raise PermissionError( 'Tool is not enabled for this registry.' )
 			return self.catalog.get_tool( name )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -513,8 +489,6 @@ class ToolRegistry( ):
 		"""
 		try:
 			return [ self.get_tool( name ) for name in self.names ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -537,8 +511,6 @@ class ToolRegistry( ):
 		"""
 		try:
 			return [ tool.to_openai( ) for tool in self.get_tools( ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -562,8 +534,6 @@ class ToolRegistry( ):
 		try:
 			return [ { 'type': 'function', **tool.to_openai( )[ 'function' ] }
 				for tool in self.get_tools( ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -586,8 +556,6 @@ class ToolRegistry( ):
 		"""
 		try:
 			return [ tool.to_grok( ) for tool in self.get_tools( ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -610,8 +578,6 @@ class ToolRegistry( ):
 		"""
 		try:
 			return [ tool.to_gemini( ) for tool in self.get_tools( ) ]
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -624,7 +590,8 @@ class ToolRegistry( ):
 		"""Execute an enabled tool.
 
 		Purpose:
-		    Binds explicit arguments, converts ISO dates at the JSON boundary, validates supplied types, and returns the Fonky result envelope.
+		    Binds explicit arguments, converts ISO dates at the JSON boundary, validates supplied
+		    types, and returns the Fonky result envelope.
 
 		Args:
 		    name (str): Enabled tool name.
@@ -683,8 +650,10 @@ class ToolRegistry( ):
 				return value.to_tool_dict( )
 			if isinstance( value, dict ):
 				return { str( key ): self.serialize_result( item ) for key, item in value.items( )
-					if str( key ).casefold( ) not in ( 'api_key', 'apikey', 'authorization', 'cookie',
-						'set-cookie', 'x-api-key', 'x-app-token', 'access_token', 'refresh_token', 'client_secret' ) }
+					if
+					str( key ).casefold( ) not in ('api_key', 'apikey', 'authorization', 'cookie',
+						'set-cookie', 'x-api-key', 'x-app-token', 'access_token', 'refresh_token',
+						'client_secret') }
 			if isinstance( value, (list, tuple) ):
 				return [ self.serialize_result( item ) for item in value ]
 			if isinstance( value, str ):
@@ -693,8 +662,6 @@ class ToolRegistry( ):
 				json.dumps( value, allow_nan=False )
 				return value
 			return self.serialize_result( serialize_value( value ) )
-		except Error:
-			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -707,104 +674,121 @@ class ToolRegistry( ):
 # ---------------- BUILT-IN TOOL CATALOG ----------------
 
 DEFAULT_ENTRIES: tuple[ CatalogEntry, ... ] = (
-	CatalogEntry( name='congress_list_sessions', category='government', description='List congressional sessions.',
-		provider='Congress', method='fetch_congresses' ),
-	CatalogEntry( name='congress_list_bills', category='government', description='List bills in a Congress.',
-		provider='Congress', method='fetch_bills' ),
-	CatalogEntry( name='congress_get_bill', category='government', description='Retrieve a specific congressional bill.',
-		provider='Congress', method='fetch_bill' ),
-	CatalogEntry( name='congress_list_laws', category='government', description='List laws in a Congress.',
-		provider='Congress', method='fetch_laws' ),
-	CatalogEntry( name='congress_get_law', category='government', description='Retrieve a specific law.',
-		provider='Congress', method='fetch_law' ),
-	CatalogEntry( name='congress_list_reports', category='government', description='List congressional reports.',
-		provider='Congress', method='fetch_reports' ),
-	CatalogEntry( name='congress_get_report', category='government', description='Retrieve a congressional report.',
-		provider='Congress', method='fetch_report' ),
-	CatalogEntry( name='govinfo_search', category='government', description='Search GovInfo publications.',
-		provider='GovData', method='fetch_search' ),
-	CatalogEntry( name='govinfo_get_package', category='government', description='Retrieve GovInfo package metadata.',
-		provider='GovData', method='fetch_package_summary' ),
-	CatalogEntry( name='govinfo_list_collection', category='government', description='List GovInfo collection packages.',
-		provider='GovData', method='fetch_collection' ),
-	CatalogEntry( name='census_get_variables', category='demographics', description='Retrieve Census dataset variables.',
-		provider='CensusData', method='fetch_variables' ),
-	CatalogEntry( name='census_get_data', category='demographics', description='Retrieve Census statistical data.',
-		provider='CensusData', method='fetch_data' ),
-	CatalogEntry( name='weather_current', category='weather', description='Retrieve current weather by coordinates.',
-		provider='OpenWeather', method='fetch_current' ),
-	CatalogEntry( name='weather_hourly_forecast', category='weather', description='Retrieve hourly weather forecast.',
-		provider='OpenWeather', method='fetch_hourly' ),
-	CatalogEntry( name='weather_daily_forecast', category='weather', description='Retrieve daily weather forecast.',
-		provider='OpenWeather', method='fetch_daily' ),
-	CatalogEntry( name='weather_historical', category='weather', description='Retrieve historical weather by location and ISO date.',
+	CatalogEntry( name='congress_list_sessions', category='government',
+		description='List congressional sessions.', provider='Congress',
+		method='fetch_congresses' ),
+	CatalogEntry( name='congress_list_bills', category='government',
+		description='List bills in a Congress.', provider='Congress', method='fetch_bills' ),
+	CatalogEntry( name='congress_get_bill', category='government',
+		description='Retrieve a specific congressional bill.', provider='Congress',
+		method='fetch_bill' ), CatalogEntry( name='congress_list_laws', category='government',
+	description='List laws in a Congress.', provider='Congress', method='fetch_laws' ),
+	CatalogEntry( name='congress_get_law', category='government',
+		description='Retrieve a specific law.', provider='Congress', method='fetch_law' ),
+	CatalogEntry( name='congress_list_reports', category='government',
+		description='List congressional reports.', provider='Congress', method='fetch_reports' ),
+	CatalogEntry( name='congress_get_report', category='government',
+		description='Retrieve a congressional report.', provider='Congress',
+		method='fetch_report' ), CatalogEntry( name='govinfo_search', category='government',
+	description='Search GovInfo publications.', provider='GovData', method='fetch_search' ),
+	CatalogEntry( name='govinfo_get_package', category='government',
+		description='Retrieve GovInfo package metadata.', provider='GovData',
+		method='fetch_package_summary' ),
+	CatalogEntry( name='govinfo_list_collection', category='government',
+		description='List GovInfo collection packages.', provider='GovData',
+		method='fetch_collection' ),
+	CatalogEntry( name='census_get_variables', category='demographics',
+		description='Retrieve Census dataset variables.', provider='CensusData',
+		method='fetch_variables' ), CatalogEntry( name='census_get_data', category='demographics',
+	description='Retrieve Census statistical data.', provider='CensusData', method='fetch_data' ),
+	CatalogEntry( name='weather_current', category='weather',
+		description='Retrieve current weather by coordinates.', provider='OpenWeather',
+		method='fetch_current' ), CatalogEntry( name='weather_hourly_forecast', category='weather',
+	description='Retrieve hourly weather forecast.', provider='OpenWeather',
+	method='fetch_hourly' ), CatalogEntry( name='weather_daily_forecast', category='weather',
+	description='Retrieve daily weather forecast.', provider='OpenWeather', method='fetch_daily' ),
+	CatalogEntry( name='weather_historical', category='weather',
+		description='Retrieve historical weather by location and ISO date.',
 		provider='HistoricalWeather', method='fetch' ),
-	CatalogEntry( name='google_weather_current', category='weather', description='Retrieve current weather by address.',
-		provider='GoogleWeather', method='fetch_current' ),
-	CatalogEntry( name='google_weather_alerts', category='weather', description='Retrieve weather alerts by address.',
-		provider='GoogleWeather', method='fetch_alerts' ),
-	CatalogEntry( name='geocode_location', category='geospatial', description='Resolve an address to coordinates.',
-		provider='GoogleGeocoding', method='fetch_forward' ),
-	CatalogEntry( name='geocode_reverse', category='geospatial', description='Resolve coordinates to an address.',
-		provider='GoogleGeocoding', method='fetch_reverse' ),
-	CatalogEntry( name='geocode_place', category='geospatial', description='Retrieve a place by identifier.',
-		provider='GoogleGeocoding', method='fetch_place' ),
-	CatalogEntry( name='usgs_search_earthquakes', category='earth', description='Search earthquake observations.',
-		provider='USGSEarthquakes', method='fetch_search' ),
-	CatalogEntry( name='usgs_get_earthquake_feed', category='earth', description='Retrieve an earthquake feed.',
-		provider='USGSEarthquakes', method='fetch_feed' ),
-	CatalogEntry( name='usgs_get_monitoring_locations', category='earth', description='Retrieve water monitoring locations.',
-		provider='USGSWaterData', method='fetch_monitoring_locations' ),
-	CatalogEntry( name='usgs_get_latest_daily_water', category='earth', description='Retrieve latest daily water observations.',
-		provider='USGSWaterData', method='fetch_latest_daily' ),
-	CatalogEntry( name='usgs_get_latest_continuous_water', category='earth', description='Retrieve latest continuous water observations.',
-		provider='USGSWaterData', method='fetch_latest_continuous' ),
-	CatalogEntry( name='nasa_get_natural_events', category='environment', description='Retrieve NASA natural events.',
-		provider='EoNet', method='fetch_events' ),
-	CatalogEntry( name='nasa_get_event_categories', category='environment', description='List NASA natural event categories.',
-		provider='EoNet', method='fetch_categories' ),
-	CatalogEntry( name='nasa_get_fire_hotspots', category='environment', description='Retrieve satellite fire hotspots.',
-		provider='Firms', method='fetch_area' ),
-	CatalogEntry( name='nasa_get_fireballs', category='astronomy', description='Retrieve fireball observations.',
-		provider='NearbyObjects', method='fetch_fireballs' ),
-	CatalogEntry( name='nasa_get_close_approaches', category='astronomy', description='Retrieve near-Earth object close approaches.',
-		provider='NearbyObjects', method='fetch_close_approaches' ),
-	CatalogEntry( name='nasa_get_dataset', category='science', description='Retrieve NASA open science dataset metadata.',
-		provider='OpenScience', method='fetch_dataset' ),
-	CatalogEntry( name='airnow_current_air_quality', category='environment', description='Retrieve current air quality by ZIP code.',
-		provider='AirNow', method='fetch_current_zip' ),
-	CatalogEntry( name='airnow_current_coordinates', category='environment', description='Retrieve current air quality by coordinates.',
-		provider='AirNow', method='fetch_current_latlon' ),
-	CatalogEntry( name='epa_get_environmental_data', category='environment', description='Retrieve EPA Envirofacts table data.',
-		provider='EnviroFacts', method='fetch_table' ),
-	CatalogEntry( name='epa_get_uv_index', category='environment', description='Retrieve daily UV index by ZIP code.',
-		provider='UvIndex', method='fetch_daily_zip' ),
-	CatalogEntry( name='noaa_get_station', category='earth', description='Retrieve NOAA station metadata.',
-		provider='TidesAndCurrents', method='fetch_station' ),
-	CatalogEntry( name='noaa_get_water_level', category='earth', description='Retrieve NOAA water levels.',
-		provider='TidesAndCurrents', method='fetch_water_level' ),
-	CatalogEntry( name='noaa_get_tide_predictions', category='earth', description='Retrieve NOAA tide predictions.',
-		provider='TidesAndCurrents', method='fetch_tide_predictions' ),
-	CatalogEntry( name='openaq_list_countries', category='environment', description='List OpenAQ countries.',
-		provider='OpenAQ', method='fetch_countries' ),
-	CatalogEntry( name='openaq_get_latest', category='environment', description='Retrieve latest air quality at a location.',
-		provider='OpenAQ', method='fetch_latest' ),
-	CatalogEntry( name='arxiv_search', category='research', description='Search arXiv research publications.',
-		provider='ArXiv', method='fetch' ),
-	CatalogEntry( name='wikipedia_search', category='research', description='Search Wikipedia documents.',
-		provider='Wikipedia', method='fetch' ),
-	CatalogEntry( name='archive_search', category='research', description='Search Internet Archive collections.',
-		provider='InternetArchive', method='fetch' ),
-	CatalogEntry( name='grokipedia_search', category='research', description='Search Grokipedia pages.',
-		provider='Grokipedia', method='fetch_search' ),
-	CatalogEntry( name='grokipedia_get_page', category='research', description='Retrieve a Grokipedia page.',
-		provider='Grokipedia', method='fetch_page' ),
-	CatalogEntry( name='who_list_indicators', category='health', description='List WHO health indicators.',
-		provider='GlobalHealthData', method='fetch_indicator_registry' ),
-	CatalogEntry( name='un_list_datasets', category='demographics', description='List United Nations datasets.',
-		provider='UnitedNations', method='fetch_datasets' ),
-	CatalogEntry( name='worldpop_list_catalog', category='demographics', description='List WorldPop datasets.',
-		provider='WorldPopulation', method='fetch_catalog' ),
-	CatalogEntry( name='web_fetch', category='web', description='Retrieve a public HTTP page using guarded retrieval.',
-		provider='WebFetcher', method='fetch' ),
-)
+	CatalogEntry( name='google_weather_current', category='weather',
+		description='Retrieve current weather by address.', provider='GoogleWeather',
+		method='fetch_current' ), CatalogEntry( name='google_weather_alerts', category='weather',
+	description='Retrieve weather alerts by address.', provider='GoogleWeather',
+	method='fetch_alerts' ), CatalogEntry( name='geocode_location', category='geospatial',
+	description='Resolve an address to coordinates.', provider='GoogleGeocoding',
+	method='fetch_forward' ), CatalogEntry( name='geocode_reverse', category='geospatial',
+	description='Resolve coordinates to an address.', provider='GoogleGeocoding',
+	method='fetch_reverse' ), CatalogEntry( name='geocode_place', category='geospatial',
+	description='Retrieve a place by identifier.', provider='GoogleGeocoding',
+	method='fetch_place' ), CatalogEntry( name='usgs_search_earthquakes', category='earth',
+	description='Search earthquake observations.', provider='USGSEarthquakes',
+	method='fetch_search' ), CatalogEntry( name='usgs_get_earthquake_feed', category='earth',
+	description='Retrieve an earthquake feed.', provider='USGSEarthquakes', method='fetch_feed' ),
+	CatalogEntry( name='usgs_get_monitoring_locations', category='earth',
+		description='Retrieve water monitoring locations.', provider='USGSWaterData',
+		method='fetch_monitoring_locations' ),
+	CatalogEntry( name='usgs_get_latest_daily_water', category='earth',
+		description='Retrieve latest daily water observations.', provider='USGSWaterData',
+		method='fetch_latest_daily' ),
+	CatalogEntry( name='usgs_get_latest_continuous_water', category='earth',
+		description='Retrieve latest continuous water observations.', provider='USGSWaterData',
+		method='fetch_latest_continuous' ),
+	CatalogEntry( name='nasa_get_natural_events', category='environment',
+		description='Retrieve NASA natural events.', provider='EoNet', method='fetch_events' ),
+	CatalogEntry( name='nasa_get_event_categories', category='environment',
+		description='List NASA natural event categories.', provider='EoNet',
+		method='fetch_categories' ),
+	CatalogEntry( name='nasa_get_fire_hotspots', category='environment',
+		description='Retrieve satellite fire hotspots.', provider='Firms', method='fetch_area' ),
+	CatalogEntry( name='nasa_get_fireballs', category='astronomy',
+		description='Retrieve fireball observations.', provider='NearbyObjects',
+		method='fetch_fireballs' ),
+	CatalogEntry( name='nasa_get_close_approaches', category='astronomy',
+		description='Retrieve near-Earth object close approaches.', provider='NearbyObjects',
+		method='fetch_close_approaches' ),
+	CatalogEntry( name='nasa_get_dataset', category='science',
+		description='Retrieve NASA open science dataset metadata.', provider='OpenScience',
+		method='fetch_dataset' ),
+	CatalogEntry( name='airnow_current_air_quality', category='environment',
+		description='Retrieve current air quality by ZIP code.', provider='AirNow',
+		method='fetch_current_zip' ),
+	CatalogEntry( name='airnow_current_coordinates', category='environment',
+		description='Retrieve current air quality by coordinates.', provider='AirNow',
+		method='fetch_current_latlon' ),
+	CatalogEntry( name='epa_get_environmental_data', category='environment',
+		description='Retrieve EPA Envirofacts table data.', provider='EnviroFacts',
+		method='fetch_table' ), CatalogEntry( name='epa_get_uv_index', category='environment',
+	description='Retrieve daily UV index by ZIP code.', provider='UvIndex',
+	method='fetch_daily_zip' ), CatalogEntry( name='noaa_get_station', category='earth',
+	description='Retrieve NOAA station metadata.', provider='TidesAndCurrents',
+	method='fetch_station' ), CatalogEntry( name='noaa_get_water_level', category='earth',
+	description='Retrieve NOAA water levels.', provider='TidesAndCurrents',
+	method='fetch_water_level' ), CatalogEntry( name='noaa_get_tide_predictions', category='earth',
+	description='Retrieve NOAA tide predictions.', provider='TidesAndCurrents',
+	method='fetch_tide_predictions' ),
+	CatalogEntry( name='openaq_list_countries', category='environment',
+		description='List OpenAQ countries.', provider='OpenAQ', method='fetch_countries' ),
+	CatalogEntry( name='openaq_get_latest', category='environment',
+		description='Retrieve latest air quality at a location.', provider='OpenAQ',
+		method='fetch_latest' ), CatalogEntry( name='arxiv_search', category='research',
+	description='Search arXiv research publications.', provider='ArXiv', method='fetch' ),
+	CatalogEntry( name='wikipedia_search', category='research',
+		description='Search Wikipedia documents.', provider='Wikipedia', method='fetch' ),
+	CatalogEntry( name='archive_search', category='research',
+		description='Search Internet Archive collections.', provider='InternetArchive',
+		method='fetch' ), CatalogEntry( name='grokipedia_search', category='research',
+	description='Search Grokipedia pages.', provider='Grokipedia', method='fetch_search' ),
+	CatalogEntry( name='grokipedia_get_page', category='research',
+		description='Retrieve a Grokipedia page.', provider='Grokipedia', method='fetch_page' ),
+	CatalogEntry( name='who_list_indicators', category='health',
+		description='List WHO health indicators.', provider='GlobalHealthData',
+		method='fetch_indicator_registry' ),
+	CatalogEntry( name='un_list_datasets', category='demographics',
+		description='List United Nations datasets.', provider='UnitedNations',
+		method='fetch_datasets' ),
+	CatalogEntry( name='worldpop_list_catalog', category='demographics',
+		description='List WorldPop datasets.', provider='WorldPopulation',
+		method='fetch_catalog' ),
+	CatalogEntry( name='web_fetch', category='web',
+		description='Retrieve a public HTTP page using guarded retrieval.', provider='WebFetcher',
+		method='fetch' ),)

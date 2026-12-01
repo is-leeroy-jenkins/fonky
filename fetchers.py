@@ -5905,7 +5905,7 @@ class SpaceWeather( Fetcher ):
 			exception.method = "fetch_endpoint( self, **args ) -> Dict[ str, Any ] | None"
 			raise exception
 	
-	def fetch( self, start_date: str, end_date: str=, mode: str='cme',
+	def fetch( self, start_date: str, end_date: str, mode: str='cme',
 			time: int=20, location: str='ALL', catalog: str='ALL',
 			notification_type: str='all', most_accurate_only: bool=True,
 			complete_entry_only: bool=True, speed: int=0,
