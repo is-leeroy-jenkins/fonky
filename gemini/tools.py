@@ -30,60 +30,23 @@ from ..fetchers import (AirNow, ArXiv, AstroCatalog, AstroQuery, CensusData, Cli
 	EarthObservatory, EnviroFacts, EoNet, Firms, GlobalHealthData, GlobalImagery, GoogleDrive,
 	GoogleGeocoding, GoogleMaps, GoogleSearch, GoogleWeather, GovData, Grokipedia, HealthData,
 	HistoricalWeather, InternetArchive, NavalObservatory, NearbyObjects, OpenAQ, OpenScience,
-	OpenSky, OpenWeather, PurpleAir )
-from ..fetchers import SatelliteCenter
-from ..fetchers import Socrata
-from ..fetchers import SpaceWeather
-from ..fetchers import StarChart
-from ..fetchers import StarMap
-from ..fetchers import TheNews
-from ..fetchers import TidesAndCurrents
-from ..fetchers import USGSEarthquakes
-from ..fetchers import USGSScienceBase
-from ..fetchers import USGSTheNationalMap
-from ..fetchers import USGSWaterData
-from ..fetchers import UnitedNations
-from ..fetchers import UvIndex
-from ..fetchers import WebCrawler
-from ..fetchers import WebFetcher
-from ..fetchers import Wikipedia
-from ..fetchers import Wonder
-from ..fetchers import WorldPopulation
-from ..fetchers import encode_image as _encode_image
+	OpenSky, OpenWeather, PurpleAir, SatelliteCenter, Socrata, SpaceWeather, StarChart,
+	StarMap, TheNews, TidesAndCurrents, USGSEarthquakes, USGSScienceBase, USGSTheNationalMap,
+	USGSWaterData, UnitedNations, UvIndex, WebCrawler, WebFetcher, Wikipedia,
+	Wonder, WorldPopulation )
 
 # --------- LOADERS IMPORTS ---------
 
-from ..loaders import ArXivLoader
-from ..loaders import AwsBucketLoader
-from ..loaders import AwsFileLoader
-from ..loaders import CsvLoader
-from ..loaders import EmailLoader
-from ..loaders import ExcelLoader
-from ..loaders import GithubLoader
-from ..loaders import GoogleBucketLoader
-from ..loaders import GoogleCloudFileLoader
-from ..loaders import GoogleDriveLoader
-from ..loaders import GoogleSpeechToTextLoader
-from ..loaders import HtmlLoader
-from ..loaders import JsonLoader
-from ..loaders import JupyterNotebookLoader
-from ..loaders import MarkdownLoader
-from ..loaders import OneDriveDocLoader
-from ..loaders import OpenCityLoader
-from ..loaders import OutlookLoader
-from ..loaders import PdfLoader
-from ..loaders import PdfReader
-from ..loaders import PowerPointLoader
-from ..loaders import PubMedSearchLoader
-from ..loaders import SpfxLoader
-from ..loaders import TextLoader
-from ..loaders import WebLoader
-from ..loaders import WikiLoader
-from ..loaders import WordLoader
-from ..loaders import XmlLoader
+from ..loaders import (ArXivLoader, AwsBucketLoader, AwsFileLoader, CsvLoader, EmailLoader,
+	ExcelLoader, GithubLoader, GoogleBucketLoader, GoogleCloudFileLoader, GoogleDriveLoader,
+	GoogleSpeechToTextLoader, HtmlLoader, JsonLoader, JupyterNotebookLoader, MarkdownLoader,
+	OneDriveDocLoader, OpenCityLoader, OutlookLoader, PdfLoader, PdfReader, PowerPointLoader,
+	PubMedSearchLoader, SpfxLoader, TextLoader, WebLoader, WikiLoader, WordLoader, XmlLoader )
+
 from ..scrapers import WebExtractor
 from ..processors import NltkParser
 from ..processors import TextParser
+from ..fetchers import encode_image as _encode_image
 
 
 def fetch_arxiv( question: str, max_documents: int | None=None, full_documents: bool | None=None,
@@ -430,7 +393,8 @@ def load_arxiv( question: str ) -> Any:
     """Load ArXiv research documents.
 
         Purpose:
-            Load ArXiv research documents using the ArXiv loader. The query text determines the records or documents matched by the provider.
+            Load ArXiv research documents using the ArXiv loader. The query text determines the
+            records or documents matched by the provider.
 
         Args:
             question (str): Search query or prompt submitted to the backing loader.
@@ -3867,8 +3831,7 @@ __all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia',
 	'load_xml', 'load_xml_tree', 'load_jupyter_notebook', 'fetch_google_weather_current',
 	'fetch_google_weather_hourly_forecast', 'fetch_google_weather_daily_forecast',
 	'fetch_google_weather_hourly_history', 'fetch_google_weather_alerts',
-	'fetch_earth_observatory',
-	'fetch_open_weather', 'fetch_historical_weather', 'fetch_usgs_earthquakes',
+	'fetch_earth_observatory', 'fetch_open_weather', 'fetch_historical_weather', 'fetch_usgs_earthquakes',
 	'fetch_usgs_water_data', 'fetch_air_now', 'fetch_climate_data', 'fetch_eonet',
 	'fetch_envirofacts', 'fetch_tides_and_currents', 'fetch_uv_index', 'fetch_purple_air',
 	'fetch_open_aq', 'fetch_firms', 'geocode_location', 'geocode_coordinates', 'validate_address',
