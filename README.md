@@ -374,3 +374,13 @@ local Python callables for execution.
 See the [Local Automation Guide](docs/user-guide/Local-Automation.md) and
 [Local AI Tool API Reference](docs/api/loco-tools.md) for the complete tool list,
 limits, permissions, and examples.
+
+
+## 🍬 Skittles — Agent Skills
+
+Fonky includes six reusable [Agent Skills](https://agentskills.io/specification)
+under [`skittles/`](skittles/README.md). Each bundle provides domain instructions,
+a fixed-profile Python runner, and provider notes. The installed `fonky.skittles`
+package supports task-specific tool selections through `monky.Registry` without
+copying fetcher implementations. See the [Skittles guide](skittles/README.md) for
+installation, discovery, permissions, and native function-calling examples.
