@@ -77,10 +77,13 @@ def throw_if( name: str, value: Any ) -> None:
 	    ValueError: If a required value is missing, blank, or outside the supported range.
 	"""
 	if value is None:
-		raise ValueError( f'Argument "{name}" cannot be None.' )
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
 	
-	if isinstance( value, str ) and not value.strip( ):
-		raise ValueError( f'Argument "{name}" cannot be empty.' )
+	if isinstance( value, str ) and (not value.strip( )):
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	
+	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
 
 def clean_docstring( value: Optional[ str ] ) -> str:
 	"""Clean callable documentation.
@@ -572,22 +575,22 @@ class ToolDef( Function ):
 	"""
 	model_config = ConfigDict( arbitrary_types_allowed=True )
 	
-	name: Optional[ str ] = None
-	type: Optional[ str ] = None
-	description: Optional[ str ] = None
-	parameters: Optional[ Dict[ str, Any ] ] = None
-	strict: Optional[ bool ] = None
-	target: Optional[ Any ] = None
-	method: Optional[ str ] = None
-	handler: Optional[ Callable[ ..., Any ] ] = None
-	category: Optional[ str ] = None
-	source_module: Optional[ str ] = None
-	source_class: Optional[ str ] = None
-	callable_name: Optional[ str ] = None
+	name: Optional[ str ]=None
+	type: Optional[ str ]=None
+	description: Optional[ str ]=None
+	parameters: Optional[ Dict[ str, Any ] ]=None
+	strict: Optional[ bool ]=None
+	target: Optional[ Any ]=None
+	method: Optional[ str ]=None
+	handler: Optional[ Callable[ ..., Any ] ]=None
+	category: Optional[ str ]=None
+	source_module: Optional[ str ]=None
+	source_class: Optional[ str ]=None
+	callable_name: Optional[ str ]=None
 	
 	@classmethod
-	def from_callable( cls, function: Callable[ ..., Any ], name: Optional[ str ] = None,
-			description: Optional[ str ] = None, category: Optional[ str ] = None,
+	def from_callable( cls, function: Callable[ ..., Any ], name: Optional[ str ]=None,
+			description: Optional[ str ]=None, category: Optional[ str ]=None,
 			strict: bool = True ) -> 'ToolDef':
 		"""Create tool definition from callable.
 
@@ -608,14 +611,12 @@ class ToolDef( Function ):
 
 		Raises:
 		    TypeError: If a supplied value has an unsupported type.
-		    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
+		    Error: Raised after the underlying exception is wrapped with module, cause, and metadata.
 		"""
 		try:
 			throw_if( 'function', function )
-			
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
-			
 			return cls( name=name or callable_name, type='function',
 				description=description or clean_docstring( getattr( function, '__doc__', '' ) ),
 				parameters=build_parameter_schema( function ), strict=strict, target=None,
@@ -625,23 +626,19 @@ class ToolDef( Function ):
 			exception = Error( e )
 			exception.module = 'models'
 			exception.cause = 'ToolDef'
-			exception.method = (
-					'from_callable( cls, function: Callable[ ..., Any ], '
-					'name: Optional[ str ]=None, description: Optional[ str ]=None, '
-					'category: Optional[ str ]=None, strict: bool=True ) -> ToolDef'
-			)
+			exception.method = 'from_callable( cls, **args ) -> ToolDef'
 			raise exception
 	
 	@classmethod
-	def from_method( cls, target: Any, method: str, name: Optional[ str ] = None,
-			description: Optional[ str ] = None, category: Optional[ str ] = None,
+	def from_method( cls, target: Any, method: str, name: Optional[ str ]=None,
+			description: Optional[ str ]=None, category: Optional[ str ]=None,
 			strict: bool = True ) -> 'ToolDef':
 		"""Create tool definition from object method.
 
 		Purpose:
-		    Creates a provider-neutral tool definition from a method on an existing object instance. The
-		    method validates that the target member exists and is callable, then stores the target, method
-		    name, source class, source module, and generated parameter schema.
+		    Creates a provider-neutral tool definition from a method on an existing object instance.
+		    The method validates that the target member exists and is callable, then stores the
+		    target, method name, source class, source module, and generated parameter schema.
 
 		Args:
 		    target: Object instance that owns the method being exposed as a tool.
@@ -657,44 +654,28 @@ class ToolDef( Function ):
 		Raises:
 		    AttributeError: If a requested object member or method does not exist.
 		    TypeError: If a supplied value has an unsupported type.
-		    Error: Raised after the underlying exception is wrapped with module, cause, and method metadata.
+		    Error: Raised after the underlying exception is wrapped with module, cause, and metadata.
 		"""
 		try:
 			throw_if( 'target', target )
 			throw_if( 'method', method )
-			
 			handler = getattr( target, method )
-			
 			if not callable( handler ):
 				target_name = type( target ).__name__
 				raise TypeError( f'Target "{target_name}.{method}" is not callable.' )
 			
 			source_class = type( target ).__name__
 			source_module = type( target ).__module__
-			
-			return cls(
-				name=name or f'{source_class}_{method}',
-				type='function',
+			return cls( name=name or f'{source_class}_{method}', type='function',
 				description=description or clean_docstring( getattr( handler, '__doc__', '' ) ),
-				parameters=build_parameter_schema( handler ),
-				strict=strict,
-				target=target,
-				method=method,
-				handler=None,
-				category=category,
-				source_module=source_module,
-				source_class=source_class,
-				callable_name=method
-			)
+				parameters=build_parameter_schema( handler ), strict=strict, target=target,
+				method=method, handler=None, category=category, source_module=source_module,
+				source_class=source_class, callable_name=method )
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'models'
 			exception.cause = 'ToolDef'
-			exception.method = (
-					'from_method( cls, target: Any, method: str, name: Optional[ str ]=None, '
-					'description: Optional[ str ]=None, category: Optional[ str ]=None, '
-					'strict: bool=True ) -> ToolDef'
-			)
+			exception.method = 'from_method( cls, **args ) -> ToolDef'
 			raise exception
 	
 	def resolve_callable( self ) -> Callable[ ..., Any ]:
@@ -720,11 +701,8 @@ class ToolDef( Function ):
 			
 			if self.target is None:
 				raise ValueError( 'ToolDef target cannot be None when handler is not supplied.' )
-			
 			throw_if( 'method', self.method )
-			
 			handler = getattr( self.target, self.method )
-			
 			if not callable( handler ):
 				target_name = type( self.target ).__name__
 				raise TypeError( f'Target "{target_name}.{self.method}" is not callable.' )
@@ -737,7 +715,7 @@ class ToolDef( Function ):
 			exception.method = 'resolve_callable( self ) -> Callable[ ..., Any ]'
 			raise exception
 	
-	def call( self, arguments: Optional[ Dict[ str, Any ] ] = None ) -> Dict[ str, Any ]:
+	def call( self, arguments: Optional[ Dict[ str, Any ] ]=None ) -> Dict[ str, Any ]:
 		"""Execute bound tool callable.
 
 		Purpose:
@@ -918,10 +896,6 @@ class ToolDef( Function ):
 			exception.method = 'to_gemini( self ) -> Dict[ str, Any ]'
 			raise exception
 
-# ==========================================================================================
-# HTTP RESULT MODEL
-# ==========================================================================================
-
 class Result( ):
 	"""Represent the result of an HTTP response.
 
@@ -964,7 +938,7 @@ class Result( ):
 		self.encoding = response.encoding
 		self.headers = response.headers
 	
-	def __dir__( self ) -> list[ str ]:
+	def __dir__( self ) -> List[ str ]:
 		"""Return inspectable member names.
 
 		Purpose:
@@ -1017,7 +991,6 @@ class Result( ):
 					'headers': dict( self.headers ),
 			}
 	
-
 	def to_tool_dict( self ) -> Dict[ str, Any ]:
 		"""Serialize a response for an AI tool result.
 
