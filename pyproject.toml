@@ -118,11 +118,7 @@ packages = [
     "fonky.grok",
     "fonky.langchain",
     "fonky.mistral",
-    "fonky.skittles",
 ]
-
-[tool.setuptools.package-data]
-"fonky.skittles" = ["README.md", "*/SKILL.md", "*/scripts/*.py", "*/references/*.md"]
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]
