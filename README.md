@@ -26,13 +26,14 @@ Fonky is a Python library that provides a unified collection of reusable tools f
 
 ## 🛠️ Architecture
 
-![Fonky provider-native architecture](https://github.com/is-leeroy-jenkins/Fonky/blob/main/resources/images/fonky-architecture.png)
+[Fonky provider-native architecture](https://github.com/is-leeroy-jenkins/Fonky/blob/main/resources/images/fonky-architecture.png)
 
 ## 🔁 Workflow
+___
 
 ![Fonky dark workflow infographic showing provider adapters, local automation, host controls, and Skittles agent skills](resources/images/fonky-workflows-dark.svg)
 
-Fonky supports three complementary execution paths:
+- Fonky supports three complementary execution paths:
 
 | Workflow | Entry point | Execution model |
 |---|---|---|
@@ -90,7 +91,7 @@ python -m pip install fonky
 python -m pip check
 ```
 
-For an editable development installation from a repository checkout:
+- For an editable development installation from a repository checkout:
 
 ```powershell
 python -m pip install -e .
@@ -196,7 +197,8 @@ print( result.final_output )
 
 ### Anthropic Claude
 
-Fonky exposes a direct Anthropic integration through `fonky.claude.tools`. Each public Claude tool is decorated with Anthropic's `@beta_tool` and delegates directly to the canonical Fonky implementation in `fetchers.py`, `loaders.py`, `scrapers.py`, or `processors.py`.
+- Fonky exposes a direct Anthropic integration through `fonky.claude.tools`. 
+- Each public Claude tool is decorated with Anthropic's `@beta_tool` and delegates directly to the canonical Fonky implementation in `fetchers.py`, `loaders.py`, `scrapers.py`, or `processors.py`.
 
 ```python
 from anthropic import Anthropic
