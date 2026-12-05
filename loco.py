@@ -63,67 +63,27 @@ from typing import Any, Callable, ClassVar, Optional, Sequence, Union, get_type_
 
 from .boogr import Error, Logger
 
-def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=False, types: tuple[type, ...]=(), minimum: Optional[float]=None, maximum: Optional[float]=None, choices: tuple[Any, ...]=(), allow_none: bool=False, item_types: tuple[type, ...]=(), min_length: int=0, max_length: int=0 ) -> None:
-    """Validate a local-operation argument.
+def throw_if( name: str, value: object ) -> None:
+    """Validate a required argument.
 
     Purpose:
-        Centralizes presence, runtime type, numeric range, permitted-value and
-        collection validation without converting or modifying the supplied value.
+        Reject missing or empty mandatory arguments without converting their values.
 
     Args:
-        name (str): Argument name reported when validation fails.
-        value (object): Runtime argument.
-        valid (bool): Legacy validation result; retained for existing callers.
-        allow_empty (bool): Permit blank strings and empty containers.
-        types (tuple[type, ...]): Permitted runtime types; empty disables type checking.
-            Numeric types exclude Boolean values unless bool is explicitly permitted.
-            Sequence excludes text and binary scalar values.
-        minimum (Optional[float]): Inclusive lower numeric bound, if supplied.
-        maximum (Optional[float]): Inclusive upper numeric bound, if supplied.
-        choices (tuple[Any, ...]): Permitted values; empty disables membership checking.
-        allow_none (bool): Permit an explicitly supplied None.
-        item_types (tuple[type, ...]): Permitted element types for a sequence.
-        min_length (int): Minimum sequence length, zero by default.
-        max_length (int): Maximum sequence length; zero disables the upper bound.
+        name (str): Argument name.
+        value (object): Argument value.
 
     Returns:
-        None: Completes without modifying a valid argument.
+        None: Completes when the argument is present.
 
     Raises:
-        ValueError: If an argument violates its declared contract.
+        ValueError: If the argument is missing or empty.
     """
-    if not valid:
-        raise ValueError( f'Argument "{name}" contains an invalid value!' )
-    if value is None:
-        if allow_none:
-            return
+    if value is None or (isinstance( value, str ) and not value.strip( )):
         raise ValueError( f'Argument "{name}" cannot be empty!' )
-    if types:
-        if not isinstance( value, types ):
-            raise ValueError( f'Argument "{name}" has an invalid type!' )
-        if isinstance( value, bool ) and bool not in types and (int in types or float in types):
-            raise ValueError( f'Argument "{name}" has an invalid type!' )
-        if Sequence in types and isinstance( value, (str, bytes, bytearray) ) and not isinstance( value, tuple( t for t in types if t is not Sequence ) ):
-            raise ValueError( f'Argument "{name}" must be a sequence of values!' )
-    if not allow_empty:
-        if isinstance( value, str ) and not value.strip( ):
-            raise ValueError( f'Argument "{name}" cannot be empty!' )
-        if isinstance( value, (list, tuple, dict, set, bytes, bytearray) ) and len( value ) == 0:
-            raise ValueError( f'Argument "{name}" cannot be empty!' )
-    if minimum is not None or maximum is not None:
-        if isinstance( value, bool ) or not isinstance( value, (int, float, Decimal) ):
-            raise ValueError( f'Argument "{name}" must be numeric!' )
-        if (isinstance( value, float ) and not math.isfinite( value )) or (isinstance( value, Decimal ) and not value.is_finite( )) or (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
-            raise ValueError( f'Argument "{name}" is outside the permitted range!' )
-    if choices and value not in choices:
-        raise ValueError( f'Argument "{name}" is not a permitted value!' )
-    if min_length or max_length:
-        if len( value ) < min_length or (max_length and len( value ) > max_length):
-            raise ValueError( f'Argument "{name}" has an invalid length!' )
-    if item_types:
-        for item in value:
-            if not isinstance( item, item_types ) or (isinstance( item, bool ) and bool not in item_types and (int in item_types or float in item_types)) or (Sequence in item_types and isinstance( item, (str, bytes, bytearray) ) and not isinstance( item, tuple( t for t in item_types if t is not Sequence ) )):
-                raise ValueError( f'Argument "{name}" contains an invalid element!' )
+
+    if isinstance( value, (list, tuple, dict, set) ) and not value:
+        raise ValueError( f'Argument "{name}" cannot be empty!' )
 
 
 def sql_identifier( name: str ) -> str:
@@ -286,7 +246,7 @@ class File( ):
             ValueError: If the path is missing or outside the permitted root.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = Path( path )
             if self.root is not None and not self.path.is_absolute( ):
                 self.path = self.root / self.path
@@ -404,8 +364,6 @@ class File( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'content', content, types=(str,), allow_empty=True )
-            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.path = self.resolve( path )
             self.content = content
             self.overwrite = overwrite
@@ -436,11 +394,10 @@ class File( ):
         try:
             throw_if( 'source', source )
             throw_if( 'destination', destination )
-            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
             self.overwrite = overwrite
-            if not self.overwrite and self.destination.exists( ):
+            if self.overwrite is not True and self.destination.exists( ):
                 raise FileExistsError( str( self.destination ) )
             shutil.copy2( self.source, self.destination )
             return str( self.destination )
@@ -468,11 +425,10 @@ class File( ):
         try:
             throw_if( 'source', source )
             throw_if( 'destination', destination )
-            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
             self.overwrite = overwrite
-            if self.destination.exists( ) and not self.overwrite:
+            if self.destination.exists( ) and self.overwrite is not True:
                 raise FileExistsError( str( self.destination ) )
             if self.destination.exists( ):
                 self.destination.unlink( )
@@ -693,8 +649,6 @@ class File( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'content', content, types=(bytes,), allow_empty=True )
-            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.path = self.resolve( path )
             self.content = content
             self.overwrite = overwrite
@@ -779,12 +733,11 @@ class File( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'recursive', recursive, types=(bool,) )
             self.path = self.resolve( path )
             self.recursive = recursive
             if self.root is not None and self.path == self.root:
                 raise PermissionError( 'Cannot delete the configured filesystem root.' )
-            if self.recursive:
+            if self.recursive is True:
                 shutil.rmtree( self.path )
             else:
                 self.path.rmdir( )
@@ -910,7 +863,6 @@ class Data( ):
         """
         if self.connection is not None:
             return
-        throw_if( 'read_only', self.read_only, types=(bool,) )
         if self.read_only:
             self.uri = Path( self.path ).resolve( ).as_uri( ) + '?mode=ro'
             self.connection = sqlite3.connect( self.uri, uri=True )
@@ -946,8 +898,9 @@ class Data( ):
             list[dict[str, Any]]: Query rows.
         """
         try:
-            throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'max_rows', max_rows, types=(int,), minimum=0 )
+            throw_if( 'sql', sql )
+            if max_rows < 0:
+                raise ValueError( 'Invalid query row limit.' )
             self.max_rows = max_rows
             self.sql = sql
             self.parameters = parameters
@@ -983,7 +936,7 @@ class Data( ):
             int: Number of affected rows.
         """
         try:
-            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'sql', sql )
             self.sql = sql
             self.parameters = parameters
             if self.read_only:
@@ -1013,7 +966,6 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql )
-            throw_if( 'rows', rows, types=(Sequence,), allow_empty=True, item_types=(Sequence, dict) )
             self.sql = sql
             self.rows = rows
             if self.read_only:
@@ -1150,7 +1102,7 @@ class Data( ):
             pandas.DataFrame: Query results.
         """
         try:
-            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'sql', sql )
             self.sql = sql
             self.parameters = parameters
             import pandas as pd
@@ -1177,7 +1129,7 @@ class Data( ):
         """
         try:
             throw_if( 'table', table )
-            throw_if( 'columns', columns, types=(dict,) )
+            throw_if( 'columns', columns )
             self.table = table
             self.columns = columns
             allowed = { 'INTEGER', 'REAL', 'TEXT', 'BLOB', 'NUMERIC',
@@ -1209,10 +1161,9 @@ class Data( ):
         """
         try:
             throw_if( 'table', table )
-            throw_if( 'approved', approved, types=(bool,) )
             self.table = table
             self.approved = approved
-            if not self.approved:
+            if self.approved is not True:
                 raise PermissionError( 'Dropping a table requires approved=True.' )
             self.execute_nonquery( 'DROP TABLE ' + sql_identifier( self.table ) )
         except Exception as exc:
@@ -1237,7 +1188,7 @@ class Data( ):
         """
         try:
             throw_if( 'table', table )
-            throw_if( 'values', values, types=(dict,) )
+            throw_if( 'values', values )
             self.table = table
             self.values = values
             names = ', '.join( sql_identifier( name ) for name in self.values )
@@ -1268,9 +1219,8 @@ class Data( ):
         """
         try:
             throw_if( 'table', table )
-            throw_if( 'values', values, types=(dict,) )
+            throw_if( 'values', values )
             throw_if( 'where', where )
-            throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
             self.table = table
             self.values = values
             self.where = where
@@ -1303,13 +1253,11 @@ class Data( ):
         try:
             throw_if( 'table', table )
             throw_if( 'where', where )
-            throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
-            throw_if( 'approved', approved, types=(bool,) )
             self.table = table
             self.where = where
             self.where_parameters = where_parameters
             self.approved = approved
-            if not self.approved:
+            if self.approved is not True:
                 raise PermissionError( 'Record deletion requires approved=True.' )
             return self.execute_nonquery( f'DELETE FROM {sql_identifier( self.table )} WHERE {self.where}',
                 self.where_parameters )
@@ -1337,7 +1285,6 @@ class Data( ):
         try:
             throw_if( 'table', table )
             throw_if( 'df_data', df_data )
-            throw_if( 'if_exists', if_exists, types=(str,), choices=('fail', 'append', 'replace') )
             self.table = table
             self.df_data = df_data
             self.if_exists = if_exists
@@ -1438,8 +1385,8 @@ class Calculator( ):
             float: Sum.
         """
         try:
-            throw_if( 'left', left, types=(int, float, Decimal) )
-            throw_if( 'right', right, types=(int, float, Decimal) )
+            throw_if( 'left', left )
+            throw_if( 'right', right )
             self.left = left
             self.right = right
             return self.left + self.right
@@ -1464,8 +1411,8 @@ class Calculator( ):
             float: Difference.
         """
         try:
-            throw_if( 'left', left, types=(int, float, Decimal) )
-            throw_if( 'right', right, types=(int, float, Decimal) )
+            throw_if( 'left', left )
+            throw_if( 'right', right )
             self.left = left
             self.right = right
             return self.left - self.right
@@ -1490,8 +1437,8 @@ class Calculator( ):
             float: Product.
         """
         try:
-            throw_if( 'left', left, types=(int, float, Decimal) )
-            throw_if( 'right', right, types=(int, float, Decimal) )
+            throw_if( 'left', left )
+            throw_if( 'right', right )
             self.left = left
             self.right = right
             return self.left * self.right
@@ -1516,8 +1463,8 @@ class Calculator( ):
             float: Quotient.
         """
         try:
-            throw_if( 'left', left, types=(int, float, Decimal) )
-            throw_if( 'right', right, types=(int, float, Decimal) )
+            throw_if( 'left', left )
+            throw_if( 'right', right )
             self.left = left
             self.right = right
             return self.left / self.right
@@ -1541,7 +1488,7 @@ class Calculator( ):
             float: Square root.
         """
         try:
-            throw_if( 'value', value, types=(int, float, Decimal) )
+            throw_if( 'value', value )
             self.value = value
             return math.sqrt( self.value )
         except Exception as exc:
@@ -1565,8 +1512,8 @@ class Calculator( ):
             float: Percentage result.
         """
         try:
-            throw_if( 'value', value, types=(int, float, Decimal) )
-            throw_if( 'percent', percent, types=(int, float, Decimal) )
+            throw_if( 'value', value )
+            throw_if( 'percent', percent )
             self.value = value
             self.percent = percent
             return self.value * self.percent / 100
@@ -1617,7 +1564,7 @@ class Calculator( ):
             float: Calculated value.
         """
         try:
-            throw_if( 'node', node, types=(ast.AST,) )
+            throw_if( 'node', node )
             self.node = node
             if isinstance( node, ast.Constant ) and type( node.value ) in (int, float):
                 return node.value
@@ -1663,8 +1610,8 @@ class Calculator( ):
             float: Exponentiation result.
         """
         try:
-            throw_if( 'base', base, types=(int, float, Decimal) )
-            throw_if( 'exponent', exponent, types=(int, float, Decimal) )
+            throw_if( 'base', base )
+            throw_if( 'exponent', exponent )
             self.base = base
             self.exponent = exponent
             return math.pow( self.base, self.exponent )
@@ -1689,7 +1636,7 @@ class Calculator( ):
             float: Rounded value.
         """
         try:
-            throw_if( 'value', value, types=(int, float, Decimal) )
+            throw_if( 'value', value )
             self.value = value
             self.digits = digits
             return round( self.value, self.digits )
@@ -1791,8 +1738,7 @@ class Shell( ):
             PermissionError: If the executable is not on the allowlist.
         """
         try:
-            throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
-            throw_if( 'timeout', timeout, types=(int,), minimum=1 )
+            throw_if( 'command', command )
             self.command = command
             self.timeout = timeout
             self.cwd = cwd
@@ -1828,7 +1774,6 @@ class Shell( ):
         """
         try:
             throw_if( 'script', script )
-            throw_if( 'timeout', timeout, types=(int,), minimum=1 )
             self.script = script
             self.timeout = timeout
             require_windows( )
@@ -1854,7 +1799,7 @@ class Shell( ):
             str | None: Resolved path, if present.
         """
         try:
-            throw_if( 'command', command, types=(str,) )
+            throw_if( 'command', command )
             self.command = command
             return shutil.which( self.command )
         except Exception as exc:
@@ -1907,7 +1852,7 @@ class Shell( ):
             int: New process identifier.
         """
         try:
-            throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
+            throw_if( 'command', command )
             self.command = command
             self.cwd = cwd
             self.executable = shutil.which( self.command[ 0 ] )
@@ -1964,7 +1909,6 @@ class Shell( ):
         Returns:
             float: CPU utilization percentage.
         """
-        throw_if( 'interval', interval, types=(int, float), minimum=0 )
         self.interval = interval
         import psutil
         return float( psutil.cpu_percent( interval=self.interval ) )
@@ -2095,7 +2039,6 @@ class Excel( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
@@ -2123,7 +2066,6 @@ class Excel( ):
         Returns:
             None: Holds the new workbook.
         """
-        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
             self.application = office_application( 'Excel.Application', self.visible )
@@ -2303,7 +2245,7 @@ class Excel( ):
         try:
             throw_if( 'sheet', sheet )
             throw_if( 'start_cell', start_cell )
-            throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
+            throw_if( 'rows', rows )
             self.sheet = sheet
             self.start_cell = start_cell
             self.rows = [ list( row ) for row in rows ]
@@ -2361,7 +2303,8 @@ class Excel( ):
         """
         self.ensure_open( )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        throw_if( 'path', self.path )
+        if not self.path:
+            raise ValueError( 'A save destination is required.' )
         if self.backend == 'com':
             self.workbook.SaveAs( self.path ) if path else self.workbook.Save( )
         else:
@@ -2380,13 +2323,12 @@ class Excel( ):
         Returns:
             None: Clears instance references.
         """
-        throw_if( 'save_changes', save_changes, types=(bool,) )
         self.ensure_open( )
         self.save_changes = save_changes
         try:
             if self.backend == 'com':
-                self.workbook.Close( SaveChanges=self.save_changes )
-            elif self.save_changes:
+                self.workbook.Close( SaveChanges=self.save_changes is True )
+            elif self.save_changes is True:
                 self.save_workbook( )
         finally:
             self.workbook = None
@@ -2523,11 +2465,10 @@ class Excel( ):
         """
         try:
             throw_if( 'name', name )
-            throw_if( 'approved', approved, types=(bool,) )
             self.name = name
             self.approved = approved
             self.ensure_open( )
-            if not self.approved:
+            if self.approved is not True:
                 raise PermissionError( 'Macro execution requires approved=True.' )
             if self.backend != 'com':
                 raise NotImplementedError( 'VBA execution requires Excel COM.' )
@@ -2801,7 +2742,6 @@ class Word( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
@@ -2829,7 +2769,6 @@ class Word( ):
         Returns:
             None: Holds the new document.
         """
-        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
             self.application = office_application( 'Word.Application', self.visible )
@@ -2898,7 +2837,6 @@ class Word( ):
         """
         try:
             throw_if( 'old', old )
-            throw_if( 'new', new, types=(str,), allow_empty=True )
             self.old = old
             self.new = new
             if self.document is None:
@@ -2938,7 +2876,8 @@ class Word( ):
         if self.document is None:
             raise RuntimeError( 'No document is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        throw_if( 'path', self.path )
+        if not self.path:
+            raise ValueError( 'A save destination is required.' )
         if self.backend == 'com':
             self.document.SaveAs2( self.path ) if path else self.document.Save( )
         else:
@@ -2986,14 +2925,13 @@ class Word( ):
         Returns:
             None: Releases document state.
         """
-        throw_if( 'save_changes', save_changes, types=(bool,) )
         if self.document is None:
             return
         self.save_changes = save_changes
         try:
             if self.backend == 'com':
-                self.document.Close( SaveChanges=self.save_changes )
-            elif self.save_changes:
+                self.document.Close( SaveChanges=self.save_changes is True )
+            elif self.save_changes is True:
                 self.save_document( )
         finally:
             self.document = None
@@ -3017,8 +2955,12 @@ class Word( ):
             None: Inserts a table.
         """
         try:
-            throw_if( 'rows', rows, types=(int,), minimum=1 )
-            throw_if( 'columns', columns, types=(int,), minimum=1 )
+            throw_if( 'rows', rows )
+            if rows < 1:
+                raise ValueError( 'Dimensions must be positive.' )
+            throw_if( 'columns', columns )
+            if columns < 1:
+                raise ValueError( 'Dimensions must be positive.' )
             self.rows = rows
             self.columns = columns
             if self.document is None:
@@ -3249,7 +3191,6 @@ class PowerPoint( ):
         Returns:
             None: Holds the presentation.
         """
-        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
             self.application = office_application( 'PowerPoint.Application', self.visible )
@@ -3273,7 +3214,6 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'path', path )
-            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
@@ -3318,7 +3258,8 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'title', title )
-            throw_if( 'layout', layout, types=(int,), minimum=0 )
+            if layout < 0:
+                raise ValueError( 'Slide layout must be nonnegative.' )
             self.title = title
             self.layout = layout
             if self.presentation is None:
@@ -3352,7 +3293,8 @@ class PowerPoint( ):
         if self.presentation is None:
             raise RuntimeError( 'No presentation is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        throw_if( 'path', self.path )
+        if not self.path:
+            raise ValueError( 'A save destination is required.' )
         if self.backend == 'com':
             self.presentation.SaveAs( self.path ) if path else self.presentation.Save( )
         else:
@@ -3423,7 +3365,9 @@ class PowerPoint( ):
             None: Adds a text box.
         """
         try:
-            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'slide_number', slide_number )
+            if slide_number < 1:
+                raise ValueError( 'Slide number must be positive.' )
             throw_if( 'text', text )
             self.left = left
             self.top = top
@@ -3467,7 +3411,9 @@ class PowerPoint( ):
             None: Adds the image.
         """
         try:
-            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'slide_number', slide_number )
+            if slide_number < 1:
+                raise ValueError( 'Slide number must be positive.' )
             throw_if( 'path', path )
             self.slide_number = slide_number
             self.image_path = str( Path( path ).resolve( ) )
@@ -3505,7 +3451,9 @@ class PowerPoint( ):
             None: Removes the selected slide.
         """
         try:
-            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'slide_number', slide_number )
+            if slide_number < 1:
+                raise ValueError( 'Slide number must be positive.' )
             self.slide_number = slide_number
             if self.presentation is None:
                 raise RuntimeError( 'No presentation is open.' )
@@ -3542,8 +3490,10 @@ class PowerPoint( ):
             None: Adds the table.
         """
         try:
-            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
-            throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
+            throw_if( 'slide_number', slide_number )
+            if slide_number < 1:
+                raise ValueError( 'Slide number must be positive.' )
+            throw_if( 'rows', rows )
             self.slide_number = slide_number
             self.rows = [ list( row ) for row in rows ]
             self.left = left
@@ -3677,7 +3627,6 @@ class Outlook( ):
         Returns:
             list[str]: Folder names.
         """
-        throw_if( 'folder', folder, types=(str,), choices=('Inbox', 'Sent', 'Drafts', 'Calendar') )
         self.folder = folder
         if self.namespace is None:
             self.connect( )
@@ -3699,7 +3648,8 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Message summaries.
         """
-        throw_if( 'limit', limit, types=(int,), minimum=1 )
+        if limit < 1:
+            raise ValueError( 'Message limit must be positive.' )
         self.limit = limit
         if self.namespace is None:
             self.connect( )
@@ -3760,7 +3710,6 @@ class Outlook( ):
         try:
             throw_if( 'recipient', recipient )
             throw_if( 'subject', subject )
-            throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
             self.body = body
@@ -3797,10 +3746,9 @@ class Outlook( ):
         """
         try:
             throw_if( 'entry_id', entry_id )
-            throw_if( 'approved', approved, types=(bool,) )
             self.entry_id = entry_id
             self.approved = approved
-            if not self.approved:
+            if self.approved is not True:
                 raise PermissionError( 'Sending Outlook mail requires approved=True.' )
             if self.namespace is None:
                 self.connect( )
@@ -3869,7 +3817,8 @@ class Outlook( ):
         """
         try:
             throw_if( 'phrase', phrase )
-            throw_if( 'limit', limit, types=(int,), minimum=1 )
+            if limit < 1:
+                raise ValueError( 'Message limit must be positive.' )
             self.phrase = phrase
             self.limit = limit
             messages = self.list_messages( self.limit )
@@ -3894,7 +3843,8 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Calendar appointment summaries.
         """
-        throw_if( 'limit', limit, types=(int,), minimum=1 )
+        if limit < 1:
+            raise ValueError( 'Message limit must be positive.' )
         self.limit = limit
         if self.namespace is None:
             self.connect( )
@@ -4027,7 +3977,6 @@ class Windows( ):
         Returns:
             list[str]: Window captions.
         """
-        throw_if( 'backend', self.backend, types=(str,), choices=('uia', 'win32') )
         require_windows( )
         from pywinauto import Desktop
         return [ item.window_text( ) for item in Desktop( backend=self.backend ).windows( )
@@ -4047,7 +3996,6 @@ class Windows( ):
         """
         try:
             throw_if( 'title', title )
-            throw_if( 'backend', self.backend, types=(str,), choices=('uia', 'win32') )
             self.title = title
             require_windows( )
             from pywinauto import Desktop
@@ -4115,7 +4063,6 @@ class Windows( ):
         """
         try:
             throw_if( 'title', title )
-            throw_if( 'text', text, types=(str,), allow_empty=True )
             self.title = title
             self.text = text
             if self.window is None:
@@ -4236,8 +4183,12 @@ class Windows( ):
             None: Resizes the window.
         """
         try:
-            throw_if( 'width', width, types=(int,), minimum=1 )
-            throw_if( 'height', height, types=(int,), minimum=1 )
+            throw_if( 'width', width )
+            if width < 1:
+                raise ValueError( 'Dimensions must be positive.' )
+            throw_if( 'height', height )
+            if height < 1:
+                raise ValueError( 'Dimensions must be positive.' )
             self.width = width
             self.height = height
             if self.window is None:
@@ -4559,7 +4510,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'expression', expression, types=(str,) )
+            throw_if( 'expression', expression )
             self.expression = expression
             return Calculator( ).evaluate_expression( self.expression )
         except (ValueError, TypeError, OSError, Error):
@@ -4590,8 +4541,8 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'value', value, types=(int, float) )
-            throw_if( 'percent', percent, types=(int, float) )
+            throw_if( 'value', value )
+            throw_if( 'percent', percent )
             self.value = value
             self.percent = percent
             return Calculator( ).percentage( self.value, self.percent )
@@ -4661,7 +4612,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             resolved = self.resolve_path( )
             if Path( resolved ).stat( ).st_size > 1048576:
@@ -4696,7 +4647,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             resolved = self.resolve_path( )
             return self.files.exists( resolved )
@@ -4729,7 +4680,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             resolved = self.resolve_path( )
             return json.dumps( self.files.get_info( resolved ), default=str )
@@ -4762,7 +4713,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             resolved = self.resolve_path( )
             return self.files.calculate_hash( resolved )
@@ -4795,7 +4746,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             database = Data( self.resolve_existing_path( ), read_only=True )
             try:
@@ -4832,7 +4783,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'table', table )
             self.path = path
             self.table = table
@@ -4873,15 +4824,17 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
-            throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'max_rows', max_rows, types=(int,), minimum=1, maximum=200 )
+            throw_if( 'path', path )
+            throw_if( 'sql', sql )
+            if type( max_rows ) is not int or not 1 <= max_rows <= 200:
+                raise ValueError( 'Invalid query row limit.' )
             self.path = path
             self.sql = sql
             self.parameters_json = parameters_json
             self.max_rows = max_rows
             self.parameters = json.loads( self.parameters_json )
-            throw_if( 'parameters_json', self.parameters, types=(list,), allow_empty=True )
+            if not isinstance( self.parameters, list ):
+                raise ValueError( 'parameters_json must be an array.' )
             database = Data( self.resolve_existing_path( ), read_only=True )
             try:
                 rows = database.execute_query( self.sql, self.parameters, max_rows=self.max_rows )
@@ -4917,7 +4870,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             excel = Excel( backend='file' )
             try:
@@ -4957,7 +4910,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'sheet', sheet )
             throw_if( 'cell', cell )
             self.path = path
@@ -5001,9 +4954,9 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'sheet', sheet )
-            throw_if( 'address', address, types=(str,) )
+            throw_if( 'address', address )
             from openpyxl.utils.cell import range_boundaries
             self.path = path
             self.sheet = sheet
@@ -5011,8 +4964,10 @@ class Tools( ):
             min_col, min_row, max_col, max_row = range_boundaries( self.address )
             if None in (min_col, min_row, max_col, max_row) or not (1 <= min_col <= max_col <= 16384 and 1 <= min_row <= max_row <= 1048576):
                 raise ValueError( 'Use a valid rectangular Excel A1 address.' )
-            throw_if( 'range rows', max_row - min_row + 1, maximum=500 )
-            throw_if( 'range columns', max_col - min_col + 1, maximum=50 )
+            if max_row - min_row + 1 > 500:
+                raise ValueError( 'Excel range exceeds 500 rows.' )
+            if max_col - min_col + 1 > 50:
+                raise ValueError( 'Excel range exceeds 50 columns.' )
             excel = Excel( backend='file' )
             try:
                 excel.open_workbook( self.resolve_existing_path( ) )
@@ -5053,13 +5008,17 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'sheet', sheet )
             throw_if( 'start_cell', start_cell )
-            throw_if( 'rows', rows, types=(list,), max_length=500, item_types=(list,) )
-            throw_if( 'columns', rows[ 0 ], types=(list,), max_length=50 )
+            throw_if( 'rows', rows )
+            if len( rows ) > 500:
+                raise ValueError( 'Excel range exceeds 500 rows.' )
+            if not rows[ 0 ] or len( rows[ 0 ] ) > 50:
+                raise ValueError( 'Excel range must contain 1 to 50 columns.' )
             for row in rows:
-                throw_if( 'row', row, types=(list,), min_length=len( rows[ 0 ] ), max_length=len( rows[ 0 ] ), item_types=(str, int, float, bool, type( None )) )
+                if len( row ) != len( rows[ 0 ] ):
+                    raise ValueError( 'Excel rows must form a rectangle.' )
             self.path = path
             self.sheet = sheet
             self.start_cell = start_cell
@@ -5102,7 +5061,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             word = Word( backend='file' )
             try:
@@ -5141,7 +5100,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'text', text )
             self.path = path
             self.text = text
@@ -5185,7 +5144,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'text', text )
             self.path = path
             self.text = text
@@ -5229,9 +5188,8 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'old', old )
-            throw_if( 'new', new, types=(str,), allow_empty=True )
             self.path = path
             self.old = old
             self.new = new
@@ -5275,7 +5233,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             self.require_write( )
             destination = self.resolve_new_path( )
@@ -5316,7 +5274,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             throw_if( 'title', title )
             self.path = path
             self.title = title
@@ -5361,8 +5319,10 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
-            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'path', path )
+            throw_if( 'slide_number', slide_number )
+            if slide_number < 1:
+                raise ValueError( 'Slide number must be positive.' )
             throw_if( 'text', text )
             self.path = path
             self.slide_number = slide_number
@@ -5405,7 +5365,8 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'limit', limit, types=(int,), minimum=1, maximum=50 )
+            if type( limit ) is not int or not 1 <= limit <= 50:
+                raise ValueError( 'Invalid Outlook message limit.' )
             self.limit = limit
             self.require_outlook( )
             outlook = Outlook( )
@@ -5442,7 +5403,8 @@ class Tools( ):
         """
         try:
             throw_if( 'phrase', phrase )
-            throw_if( 'limit', limit, types=(int,), minimum=1, maximum=100 )
+            if type( limit ) is not int or not 1 <= limit <= 100:
+                raise ValueError( 'Invalid Outlook message limit.' )
             self.phrase = phrase
             self.limit = limit
             self.require_outlook( )
@@ -5517,7 +5479,6 @@ class Tools( ):
         try:
             throw_if( 'recipient', recipient )
             throw_if( 'subject', subject )
-            throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
             self.body = body
@@ -5643,7 +5604,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             return json.dumps( Shell( ).get_disk_usage( self.resolve_path( ) ), default=str )
         except (ValueError, TypeError, OSError, Error):
@@ -5673,7 +5634,7 @@ class Tools( ):
             Error: If schema construction fails unexpectedly.
         """
         try:
-            throw_if( 'operation', operation, types=(Callable,) )
+            throw_if( 'operation', operation )
             self.operation = operation
             from pydantic import TypeAdapter
             properties = {}
