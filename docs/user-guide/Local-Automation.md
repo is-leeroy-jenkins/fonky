@@ -166,3 +166,13 @@ python -m unittest discover -s tests -p test_loco_tools.py -v
 CI runs these tests alongside the existing `loco.py` regression suite under
 Python 3.11 and 3.13 on Windows and Ubuntu. Live classic Outlook and desktop UI
 interactions still require separate workstation-based integration testing.
+
+### Local input validation
+
+The local classes initialize all declared instance fields. The shared `throw_if()` guard
+validates runtime types and ranges without coercing caller-supplied arguments. Explicit
+Boolean approval is required for destructive database operations, macro execution and
+mail sending. Shell execution resolves the requested executable against configured names
+or paths and invokes the resolved executable, not an arbitrary matching filename.
+SQLite tool queries fetch at most their requested row count; Excel tool ranges are checked
+before opening the workbook. These limits do not impose a database query execution deadline.
