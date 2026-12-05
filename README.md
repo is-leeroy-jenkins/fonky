@@ -3,8 +3,7 @@
 ![Fonky project](resources/images/fonky-project.png)
 
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-0078FC?style=for-the-badge&logo=github)](https://is-leeroy-jenkins.github.io/fonky/)
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE.txt)
+
 
 <p align="center">
   <a href="#purpose">Purpose</a> &nbsp;|&nbsp;
@@ -733,5 +732,9 @@ Live desktop and Office automation must be verified on a suitably configured Win
 ## :scroll: License
 
 Fonky is distributed under the [MIT License](LICENSE.txt).
+
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE.txt)
 
 Copyright © 2026 Terry D. Eppler.
