@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import importlib
 import importlib.util
+import inspect
 import os
 import sqlite3
 import sys
@@ -25,6 +26,7 @@ package = importlib.util.module_from_spec( PACKAGE_SPEC )
 sys.modules[ 'fonky' ] = package
 PACKAGE_SPEC.loader.exec_module( package )
 local = importlib.import_module( 'fonky.loco_tools' )
+loco = importlib.import_module( 'fonky.loco' )
 
 
 class LocalToolTests( unittest.TestCase ):
@@ -139,6 +141,91 @@ class LocalToolTests( unittest.TestCase ):
             local.local_file_list( )
 
 
+    def test_consolidated_class_and_legacy_callables( self ) -> None:
+        """Preserve all public callables and schemas without exposing instance state."""
+        tools = loco.Tools( )
+        self.assertEqual( set( tools.__annotations__ ), set( vars( tools ) ) )
+        self.assertTrue( all( value is None for value in vars( tools ).values( ) ) )
+        for name in local.__all__:
+            with self.subTest( name=name ):
+                legacy = vars( local )[ name ]
+                canonical = vars( loco )[ name ]
+                method = dict( inspect.getmembers( tools, inspect.ismethod ) )[ name ]
+                self.assertIs( legacy, canonical )
+                self.assertEqual( inspect.signature( canonical ), inspect.signature( method ) )
+                self.assertEqual( local.local_tool_schema( canonical ),
+                    tools.local_tool_schema( method ) )
+                self.assertNotIn( 'self', tools.local_tool_schema( method )[ 'properties' ] )
+        self.assertEqual( tools.local_calculate( '2 + 3' ), 5 )
+        self.assertEqual( tools.expression, '2 + 3' )
+        self.assertEqual( tools.local_percentage( 200, 10 ), 20 )
+
+    def test_constructor_and_permission_changes( self ) -> None:
+        """Defer configuration checks and enforce current host authorization."""
+        os.environ.pop( 'FONKY_LOCAL_ROOT', None )
+        tools = loco.Tools( )
+        self.assertEqual( tools.local_calculate( '2 + 3' ), 5 )
+        with self.assertRaises( PermissionError ):
+            tools.local_file_list( )
+        os.environ[ 'FONKY_LOCAL_ROOT' ] = str( self.workspace )
+        self.assertEqual( tools.local_file_list( ), [] )
+        with self.assertRaises( PermissionError ):
+            tools.local_word_create( 'report.docx', 'Budget' )
+        os.environ[ 'FONKY_LOCAL_WRITE_ENABLED' ] = '1'
+        try:
+            import docx
+        except ImportError:
+            self.skipTest( 'python-docx not installed' )
+        tools.local_word_create( 'report.docx', 'Budget' )
+        self.assertEqual( tools.local_word_replace( 'report.docx', 'Budget', '' ), 1 )
+        os.environ[ 'FONKY_LOCAL_WRITE_ENABLED' ] = '0'
+        with self.assertRaises( PermissionError ):
+            tools.local_word_append( 'report.docx', 'Denied' )
+
+    def test_argument_types_and_limits( self ) -> None:
+        """Reject invalid types and ranges while retaining valid zero and false values."""
+        tools = loco.Tools( )
+        self.assertEqual( tools.local_percentage( 0, 0 ), 0 )
+        self.assertEqual( tools.local_file_list( recursive=False ), [] )
+        for operation in (
+            lambda: tools.local_calculate( 42 ),
+            lambda: tools.local_percentage( True, 10 ),
+            lambda: tools.local_file_list( recursive=1 ),
+            lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=True ),
+            lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=201 ),
+            lambda: tools.local_slides_add_text( 'deck.pptx', 0, 'Text' ),
+            lambda: tools.local_excel_write_range( 'book.xlsx', 'Sheet', 'A1', [[]] ),
+        ):
+            with self.assertRaises( ValueError ):
+                operation( )
+
+    def test_all_workspace_paths_relative( self ) -> None:
+        """Reject absolute agent paths for every file inspection operation."""
+        path = self.workspace / 'readme.txt'
+        path.write_text( 'hello', encoding='utf-8' )
+        tools = loco.Tools( )
+        for operation in (tools.local_file_read, tools.local_file_exists,
+            tools.local_file_info, tools.local_file_hash, tools.local_disk_usage):
+            with self.subTest( name=operation.__name__ ):
+                with self.assertRaises( PermissionError ):
+                    operation( str( path ) )
+        with self.assertRaises( PermissionError ):
+            tools.local_file_list( str( self.workspace ) )
+
+    def test_standalone_calls_use_independent_instances( self ) -> None:
+        """Create a separate Tools instance for each standalone invocation."""
+        instances = []
+
+        def calculate( instance, expression ):
+            instances.append( instance )
+            return float( expression )
+
+        with patch.object( loco.Tools, 'local_calculate', calculate ):
+            self.assertEqual( local.local_calculate( '1' ), 1 )
+            self.assertEqual( loco.local_calculate( '2' ), 2 )
+        self.assertIsNot( instances[ 0 ], instances[ 1 ] )
+
+
 class ProviderRegistrationTests( unittest.TestCase ):
     """Check all six provider modules expose the same selected local operations."""
 
@@ -156,6 +243,10 @@ class ProviderRegistrationTests( unittest.TestCase ):
                 self.assertTrue( expected.issubset( assignments ) )
                 if provider in ('grok', 'mistral'):
                     self.assertIn( 'local_tool_definitions', assignments )
+                    definitions = assignments[ 'local_tool_definitions' ]
+                    registered = { item.attr for generator in definitions.generators
+                        for item in generator.iter.elts if isinstance( item, ast.Attribute ) }
+                    self.assertEqual( expected, registered )
                 for name in expected:
                     assignment = assignments[ name ]
                     if provider in ('gpt', 'claude', 'langchain'):

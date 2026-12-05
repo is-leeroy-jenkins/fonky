@@ -3860,7 +3860,7 @@ __all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia',
 	'nltk_pos_tagger', 'nltk_named_entity_recognition', 'nltk_chunk_words', 'nltk_chunk_sentences',
 	'preprocess_semantic_search', ]
 
-from .. import loco_tools as _loco_tools
+from .. import loco as _loco_tools
 local_calculate = _loco_tools.local_calculate
 local_percentage = _loco_tools.local_percentage
 local_file_list = _loco_tools.local_file_list

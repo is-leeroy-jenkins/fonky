@@ -3984,7 +3984,7 @@ __all__: List[ str ] = [
 # LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
 # ==========================================================================================
 
-from .. import loco_tools as _loco_tools
+from .. import loco as _loco_tools
 
 local_calculate = tool( parse_docstring=True )( _loco_tools.local_calculate )
 local_percentage = tool( parse_docstring=True )( _loco_tools.local_percentage )

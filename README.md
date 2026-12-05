@@ -36,8 +36,8 @@ Fonky is a Python library that provides a unified collection of reusable tools f
 fonky/
 ├── __init__.py
 ├── boogr.py
-├── loco.py                  # Standalone local Office / OS / SQLite automation
-├── loco_tools.py            # 29 one-call AI tool functions over loco.py
+├── loco.py                  # Local Office / OS / SQLite automation and Tools class
+├── loco_tools.py            # Compatibility exports for local AI tool callables
 ├── config.py
 ├── fetchers.py
 ├── loaders.py
@@ -340,7 +340,9 @@ Fonky now exposes **29 approved local operations** without modifying the standal
 `loco.py` automation classes. Each provider's existing `tools.py` module exports
 matching names such as `local_calculate`, `local_file_read`,
 `local_excel_cell`, and `local_sqlite_query`. Shared implementation and host
-permissions live in `fonky.loco_tools`, not in an additional agent framework.
+permissions live in `fonky.loco.Tools`, not in an additional agent framework.
+The standalone callables are exported by `fonky.loco` and remain available through
+`fonky.loco_tools` for backward compatibility.
 
 Configure a trusted local workspace before file-backed tool calls:
 
