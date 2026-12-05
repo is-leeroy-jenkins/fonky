@@ -113,7 +113,7 @@ def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=Fals
     if minimum is not None or maximum is not None:
         if isinstance( value, bool ) or not isinstance( value, (int, float, Decimal) ):
             raise ValueError( f'Argument "{name}" must be numeric!' )
-        if not math.isfinite( value ) or (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
+        if (isinstance( value, float ) and not math.isfinite( value )) or (isinstance( value, Decimal ) and not value.is_finite( )) or (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
             raise ValueError( f'Argument "{name}" is outside the permitted range!' )
     if choices and value not in choices:
         raise ValueError( f'Argument "{name}" is not a permitted value!' )
@@ -122,7 +122,7 @@ def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=Fals
             raise ValueError( f'Argument "{name}" has an invalid length!' )
     if item_types:
         for item in value:
-            if not isinstance( item, item_types ) or (isinstance( item, bool ) and bool not in item_types and (int in item_types or float in item_types)):
+            if not isinstance( item, item_types ) or (isinstance( item, bool ) and bool not in item_types and (int in item_types or float in item_types)) or (Sequence in item_types and isinstance( item, (str, bytes, bytearray) ) and not isinstance( item, tuple( t for t in item_types if t is not Sequence ) )):
                 raise ValueError( f'Argument "{name}" contains an invalid element!' )
 
 
@@ -817,7 +817,7 @@ class Data( ):
         connection (Optional[ sqlite3.Connection ]): Managed SQLite connection, initialized on demand.
         uri (Optional[ str ]): SQLite URI used for a read-only database connection.
         sql (Optional[ str ]): SQL statement supplied to the current operation.
-        parameters (Optional[ Sequence[Any] ]): Bound parameters for the active SQL statement.
+        parameters (Optional[ Union[ Sequence[ Any ], dict[ str, Any ] ] ]): Bound parameters for the active SQL statement.
         statement (Optional[ str ]): SQL statement prefix used to enforce read operations.
         cursor (Optional[ sqlite3.Cursor ]): Cursor for the most recent SQLite command.
         rows (Optional[ Any ]): Rows used for a database, spreadsheet, or presentation operation.
@@ -859,7 +859,7 @@ class Data( ):
     connection: Optional[ sqlite3.Connection ]
     uri: Optional[ str ]
     sql: Optional[ str ]
-    parameters: Optional[ Sequence[Any] ]
+    parameters: Optional[ Union[ Sequence[ Any ], dict[ str, Any ] ] ]
     statement: Optional[ str ]
     cursor: Optional[ sqlite3.Cursor ]
     rows: Optional[ Any ]
@@ -916,9 +916,9 @@ class Data( ):
         Returns:
             None: Creates a connection held on the instance.
         """
-        throw_if( 'read_only', self.read_only, types=(bool,) )
         if self.connection is not None:
             return
+        throw_if( 'read_only', self.read_only, types=(bool,) )
         if self.read_only:
             self.uri = Path( self.path ).resolve( ).as_uri( ) + '?mode=ro'
             self.connection = sqlite3.connect( self.uri, uri=True )
@@ -955,7 +955,7 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence,), allow_empty=True )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             throw_if( 'max_rows', max_rows, types=(int,), minimum=0 )
             self.max_rows = max_rows
             self.sql = sql
@@ -993,7 +993,7 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence,), allow_empty=True )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             if self.read_only:
@@ -1023,7 +1023,7 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
+            throw_if( 'rows', rows, types=(Sequence,), allow_empty=True, item_types=(Sequence, dict) )
             self.sql = sql
             self.rows = rows
             if self.read_only:
@@ -1161,7 +1161,7 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence,), allow_empty=True )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             import pandas as pd
@@ -1722,7 +1722,7 @@ class Shell( ):
 
     Attributes:
         allowed_commands (set[str]): Executable names explicitly permitted by the shell policy.
-        command (Optional[ list[str] | str ]): Executable command or program selected for execution.
+        command (Optional[ Union[ Sequence[ str ], str ] ]): Executable command or program selected for execution.
         timeout (Optional[ int ]): Maximum command execution duration in seconds.
         cwd (Optional[ str ]): Working directory for the launched process.
         result (Optional[ subprocess.CompletedProcess | Any ]): Most recent process execution result.
@@ -1748,7 +1748,7 @@ class Shell( ):
     """
 
     allowed_commands: set[str]
-    command: Optional[ list[str] | str ]
+    command: Optional[ Union[ Sequence[ str ], str ] ]
     timeout: Optional[ int ]
     cwd: Optional[ str ]
     result: Optional[ subprocess.CompletedProcess | Any ]
@@ -1806,7 +1806,7 @@ class Shell( ):
             throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
             throw_if( 'timeout', timeout, types=(int,), minimum=1 )
             throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
-            self.command = list( command )
+            self.command = command
             self.timeout = timeout
             self.cwd = cwd
             self.executable = shutil.which( self.command[ 0 ] )
@@ -1922,7 +1922,7 @@ class Shell( ):
         try:
             throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
             throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
-            self.command = list( command )
+            self.command = command
             self.cwd = cwd
             self.executable = shutil.which( self.command[ 0 ] )
             permitted = { Path( resolved ).resolve( ) for entry in self.allowed_commands
@@ -2108,7 +2108,7 @@ class Excel( ):
             None: Holds an open workbook.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             throw_if( 'visible', visible, types=(bool,) )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
@@ -2376,7 +2376,7 @@ class Excel( ):
         Returns:
             str: Saved file path.
         """
-        throw_if( 'path', path, types=(str,), allow_empty=True )
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         self.ensure_open( )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
         throw_if( 'path', self.path )
@@ -2571,7 +2571,7 @@ class Excel( ):
             str: PDF path.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             self.pdf_path = str( Path( path ).resolve( ) )
             self.ensure_open( )
             if self.backend != 'com':
@@ -2822,7 +2822,7 @@ class Word( ):
             None: Holds the opened document.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             throw_if( 'visible', visible, types=(bool,) )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
@@ -2960,7 +2960,7 @@ class Word( ):
         Returns:
             str: Saved path.
         """
-        throw_if( 'path', path, types=(str,), allow_empty=True )
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.document is None:
             raise RuntimeError( 'No document is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -2987,7 +2987,7 @@ class Word( ):
             NotImplementedError: If COM is not selected.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             self.path_pdf = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.document is None:
                 raise NotImplementedError( 'PDF export requires an open COM Word document.' )
@@ -3075,7 +3075,7 @@ class Word( ):
             None: Adds the image.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             self.image_path = str( Path( path ).resolve( ) )
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -3299,7 +3299,7 @@ class PowerPoint( ):
             None: Holds the presentation.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             throw_if( 'visible', visible, types=(bool,) )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
@@ -3377,7 +3377,7 @@ class PowerPoint( ):
         Returns:
             str: Saved path.
         """
-        throw_if( 'path', path, types=(str,), allow_empty=True )
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.presentation is None:
             raise RuntimeError( 'No presentation is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -3401,7 +3401,7 @@ class PowerPoint( ):
             str: Destination path.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             self.pdf_path = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.presentation is None:
                 raise NotImplementedError( 'PDF export requires an open COM PowerPoint presentation.' )
@@ -3501,7 +3501,7 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             throw_if( 'left', left, types=(int, float) )
             throw_if( 'top', top, types=(int, float) )
             throw_if( 'width', width, types=(int, float), minimum=0.000001 )
@@ -4034,8 +4034,8 @@ class Windows( ):
     control_type: Optional[ str ]
     text: Optional[ str ]
     path: Optional[ str | Path ]
-    width: Optional[ float ]
-    height: Optional[ float ]
+    width: Optional[ int ]
+    height: Optional[ int ]
 
     def __init__( self, backend: str='uia' ) -> None:
         """Select a pywinauto backend.
@@ -4183,7 +4183,7 @@ class Windows( ):
             str: Saved image path.
         """
         try:
-            throw_if( 'path', path, types=(str,) )
+            throw_if( 'path', path, types=(str, Path) )
             self.path = str( Path( path ).resolve( ) )
             if self.window is None:
                 raise RuntimeError( 'No window has been selected.' )
@@ -4664,7 +4664,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4702,7 +4702,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4737,7 +4737,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4770,7 +4770,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4803,7 +4803,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4836,7 +4836,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4873,7 +4873,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4914,7 +4914,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4959,7 +4959,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -4999,7 +4999,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5043,7 +5043,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5095,7 +5095,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5144,7 +5144,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5183,7 +5183,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5227,7 +5227,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5271,7 +5271,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5317,7 +5317,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5358,7 +5358,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5403,7 +5403,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If workspace access or host write authorization is absent.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """
@@ -5685,7 +5685,7 @@ class Tools( ):
 
         Raises:
             ValueError: If an argument violates its declared contract.
-            PermissionError: If the workspace or required host write permission is unavailable.
+            PermissionError: If the configured workspace does not permit the operation.
             OSError: If the requested filesystem operation fails.
             Error: If the underlying operation fails with contextual diagnostics.
         """

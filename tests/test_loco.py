@@ -143,7 +143,7 @@ class ShellTests( unittest.TestCase ):
         service = loco.Shell( )
         with self.assertRaises( Error ):
             service.run_command( [ sys.executable, '-V' ] )
-        service = loco.Shell( [ Path( sys.executable ).name ] )
+        service = loco.Shell( [ sys.executable ] )
         result = service.run_command( [ sys.executable, '-c', 'print(123)' ] )
         self.assertEqual( result[ 'returncode' ], 0 )
         self.assertEqual( result[ 'stdout' ].strip( ), '123' )
@@ -302,6 +302,8 @@ class PublicDocumentationTests( unittest.TestCase ):
                 loco.throw_if( 'operand', value, types=(int, float) )
         with self.assertRaises( ValueError ):
             loco.throw_if( 'limit', 201, types=(int,), minimum=1, maximum=200 )
+        with self.assertRaises( ValueError ):
+            loco.throw_if( 'rows', ['invalid'], types=(loco.Sequence,), item_types=(loco.Sequence,) )
         with self.assertRaises( Error ):
             loco.Calculator( ).add( '1', '2' )
         with self.assertRaises( Error ):
