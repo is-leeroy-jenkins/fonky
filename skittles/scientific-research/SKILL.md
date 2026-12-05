@@ -4,7 +4,7 @@ description: >-
   Discover scientific literature, NASA open science datasets, near-Earth object observations, fireballs, and earthquake records. Use for scientific evidence collection, literature reviews, dataset discovery, and research provenance.
 license: MIT
 compatibility: >-
-  Requires Python 3.11 or later, installed Skittles and compatible Fonky packages (Fonky 0.1.0 or later with the required registry and catalog),
+  Requires Python 3.11 or later, an installed Fonky distribution containing the Skittles subpackage,
   provider dependencies, and host-authorized network access. Some tools
   require credentials configured through Fonky.
 metadata:
@@ -43,11 +43,11 @@ the subset needed for the current task and permitted by the host.
 ## Execution
 
 For a native function-calling host, import `create_registry` from
-`skittles`. The trusted host supplies the authorized names and retains
+`fonky.skittles`. The trusted host supplies the authorized names and retains
 the registry to dispatch model function calls. For example:
 
 ```python
-from skittles import create_registry
+from fonky.skittles import create_registry
 
 registry = create_registry( 'scientific-research', [ 'arxiv_search' ] )
 tools = registry.to_openai_responses( )
@@ -57,21 +57,16 @@ tools = registry.to_openai_responses( )
 The same registry can export `to_openai( )`, `to_gemini( )`, or `to_grok( )`
 for the corresponding supported function-calling format.
 
-For a shell-enabled host with Skittles and Fonky installed, run from this
-skill directory:
+To execute the selected tool directly from Python:
 
-```text
-python scripts/run.py schema arxiv_search
-python scripts/run.py execute arxiv_search --arguments '{"question":"atmospheric aerosol remote sensing","max_documents":3,"full_documents":false,"include_metadata":true}'
+```python
+result = registry.execute( name='arxiv_search', arguments={'question':'atmospheric aerosol remote sensing', 'max_documents':3, 'full_documents': False, 'include_metadata': True} )
 ```
 
-The schema command gives the current callable contract. Use its exact
-parameter names and types. Omit optional arguments unless needed. The
-execute command returns a JSON envelope with `ok`, `data`, `error`, and
-`metadata` on standard output; an initialization or parsing failure can
-instead be reported on standard error. Check the exit status and `ok`
-before using the data. Treat null or empty data as missing evidence, not
-proof that a record or event does not exist.
+Use the exported schema's exact parameter names and types. Omit optional arguments
+unless needed. Inspect the returned envelope's `ok`, `data`, `error`, and
+`metadata` fields before using the data. Treat null or empty data as missing
+evidence, not proof that a record or event does not exist.
 
 Read [provider notes](references/providers.md) when choosing parameters or
 interpreting results.
@@ -92,9 +87,9 @@ interpreting results.
 The selected arXiv, NASA Open Science, JPL, USGS earthquake, and Wikipedia fetchers use their configured public services; respect provider access and rate limits.
 Credentials must be provided by the host through OS environment variables and
 Fonky configuration. Never include keys, tokens, or private data in tool
-arguments, command output, or citations. Do not enable tools outside this
+arguments, tool results, or citations. Do not enable tools outside this
 profile or bypass the host's authorization, filesystem, or network policy.
-The skill does not install dependencies, authorize access, or grant shell
+The skill does not install dependencies, authorize access, or grant
 permissions.
 
 ## Output

@@ -110,8 +110,8 @@ class AstroQueryTests( unittest.TestCase ):
         self.assertIn( 'User-Agent', self.query.headers )
         table = MagicMock( )
         table.colnames = [ 'main_id', 'ra' ]
-        table.__iter__.return_value = iter([
-            { 'main_id': 'M31', 'ra': 10.6847 } ])
+        table.__iter__.return_value = iter( [
+            { 'main_id': 'M31', 'ra': 10.6847 } ] )
         self.assertEqual( self.query.table_to_records( table ),
             [ { 'main_id': 'M31', 'ra': '10.6847' } ] )
         self.assertEqual( self.query.table_to_records( None ), [ ] )
@@ -120,8 +120,8 @@ class AstroQueryTests( unittest.TestCase ):
         """Verify SIMBAD object and identifier lookups preserve response schema."""
         table = MagicMock( )
         table.colnames = [ 'main_id' ]
-        table.__iter__.return_value = iter([
-            { 'main_id': 'M31' } ])
+        table.__iter__.return_value = iter( [
+            { 'main_id': 'M31' } ] )
         simbad = Mock( )
         simbad.query_object.return_value = table
         simbad.query_objectids.return_value = table

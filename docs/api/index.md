@@ -12,6 +12,8 @@ ___
 | [`fonky.scrapers`](scrapers.md) | Web extraction, rendering, and crawling. |
 | [`fonky.processors`](processors.md) | Text, NLP, chunking, vectorization, and semantic-search operations. |
 | [`fonky.models`](models.md) | Shared request and response structures. |
+| [`fonky.monky`](monky.md) | Tool discovery, selection, schema export and execution. |
+| [`fonky.skittles`](skittles.md) | Skill profiles and task-specific registries. |
 | [`fonky.config`](config.md) | Runtime configuration. |
 | [`fonky.boogr`](boogr.md) | Error wrapping and logging. |
 
