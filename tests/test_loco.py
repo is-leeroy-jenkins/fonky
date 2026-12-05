@@ -292,26 +292,28 @@ class PublicDocumentationTests( unittest.TestCase ):
                 self.assertEqual( fields, set( vars( instance ) ) )
 
     def test_centralized_argument_validation( self ) -> None:
-        """Reject invalid numeric and authorization values, preserving valid null and empty values."""
-        loco.throw_if( 'value', 0, types=(int, float) )
-        loco.throw_if( 'flag', False, types=(bool,) )
-        loco.throw_if( 'text', '', types=(str,), allow_empty=True )
-        loco.throw_if( 'value', None, allow_none=True )
-        for value in (True, '2', None):
+        """Verify required-value guards and explicit authorization."""
+        loco.throw_if( 'value', 0 )
+        loco.throw_if( 'flag', False )
+        for value in (None, '', [], {}):
             with self.assertRaises( ValueError ):
-                loco.throw_if( 'operand', value, types=(int, float) )
-        with self.assertRaises( ValueError ):
-            loco.throw_if( 'limit', 201, types=(int,), minimum=1, maximum=200 )
-        with self.assertRaises( ValueError ):
-            loco.throw_if( 'rows', ['invalid'], types=(loco.Sequence,), item_types=(loco.Sequence,) )
-        with self.assertRaises( Error ):
-            loco.Calculator( ).add( '1', '2' )
+                loco.throw_if( 'value', value )
         with self.assertRaises( Error ):
             loco.Data( ':memory:' ).drop_table( 'items', approved='False' )
         with self.assertRaises( Error ):
             loco.Excel( ).run_macro( 'Macro', approved='False' )
         with self.assertRaises( Error ):
             loco.Outlook( ).send_message( 'entry', approved='False' )
+
+    def test_two_argument_guard_convention( self ) -> None:
+        """Require every local guard to use only a mandatory argument name and value."""
+        import ast
+        tree = ast.parse( (PACKAGE_PATH / 'loco.py').read_text( encoding='utf-8' ) )
+        for call in ast.walk( tree ):
+            if isinstance( call, ast.Call ) and isinstance( call.func, ast.Name ) and call.func.id == 'throw_if':
+                self.assertEqual( len( call.args ), 2 )
+                self.assertFalse( call.keywords )
+                self.assertIsInstance( call.args[ 1 ], ast.Name )
 
     def test_bounded_query_and_slide_indices( self ) -> None:
         """Fetch bounded SQLite results and reject invalid slide numbers."""

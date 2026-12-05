@@ -170,8 +170,8 @@ interactions still require separate workstation-based integration testing.
 ### Local input validation
 
 The local classes initialize all declared instance fields. The shared `throw_if()` guard
-validates mandatory arguments and meaningful operational constraints without coercing caller-supplied arguments. Ordinary optional parameters with valid defaults are passed through to the wrapped API without redundant runtime checks. Explicit
-Boolean approval is required for destructive database operations, macro execution and
+uses the two-argument mandatory-value convention. Ordinary optional parameters and
+constructor-initialized members are not revalidated. Explicit Boolean approval is required for destructive database operations, macro execution and
 mail sending. Shell execution resolves the requested executable against configured names
 or paths and invokes the resolved executable, not an arbitrary matching filename.
 SQLite tool queries fetch at most their requested row count; Excel tool ranges are checked

@@ -182,14 +182,13 @@ class LocalToolTests( unittest.TestCase ):
         with self.assertRaises( PermissionError ):
             tools.local_word_append( 'report.docx', 'Denied' )
 
-    def test_argument_types_and_limits( self ) -> None:
-        """Reject invalid types and ranges while retaining valid zero and false values."""
+    def test_argument_presence_and_limits( self ) -> None:
+        """Reject missing mandatory arguments and excessive limits while retaining zero and false values."""
         tools = loco.Tools( )
         self.assertEqual( tools.local_percentage( 0, 0 ), 0 )
         self.assertEqual( tools.local_file_list( recursive=False ), [] )
         for operation in (
-            lambda: tools.local_calculate( 42 ),
-            lambda: tools.local_percentage( True, 10 ),
+            lambda: tools.local_calculate( '' ),
             lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=True ),
             lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=201 ),
             lambda: tools.local_slides_add_text( 'deck.pptx', 0, 'Text' ),
