@@ -380,7 +380,7 @@ limits, permissions, and examples.
 
 Fonky includes six reusable [Agent Skills](https://agentskills.io/specification)
 under [`skittles/`](skittles/README.md). Each skill has domain instructions,
-provider notes, and an importable native Python module. The installed `fonky.skittles`
+provider notes, and an importable native Python package initializer in its own directory. The installed `fonky.skittles`
 package supports task-specific tool selections through `monky.Registry` without
 copying fetcher implementations. See the [Skittles guide](skittles/README.md) for
 installation, discovery, permissions, and native function-calling examples.
