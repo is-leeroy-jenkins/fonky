@@ -80,8 +80,10 @@ def throw_if( name: str, value: object ) -> None:
 	"""
 	if value is None:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	
 	if isinstance( value, str ) and (not value.strip( )):
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	
 	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
 
@@ -1056,7 +1058,7 @@ class Data( ):
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'read_dataframe( self, sql: str, parameters: Sequence[Any] = () ) -> Any'
+            exception.method = 'read_dataframe( self, **args ) -> Any'
             raise exception
 
     def create_table( self, table: str, columns: dict[str, str] ) -> None:
@@ -1292,11 +1294,9 @@ class Calculator( ):
     base: float
     exponent: float
     digits: int
-
-    _binary: dict[type, Callable[[Any, Any], Any]] = {
-        ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-        ast.Div: operator.truediv, ast.Pow: operator.pow, ast.Mod: operator.mod
-    }
+    _binary: dict[ type, Callable[ [ Any, Any ], Any ] ] = { ast.Add: operator.add,
+	    ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+	    ast.Pow: operator.pow, ast.Mod: operator.mod }
     _unary: dict[type, Callable[[Any], Any]] = { ast.UAdd: operator.pos, ast.USub: operator.neg }
 
     def add( self, left: float, right: float ) -> float:
@@ -1732,8 +1732,6 @@ class Shell( ):
         self.path = path
         self.usage = shutil.disk_usage( self.path )
         return { 'total': self.usage.total, 'used': self.usage.used, 'free': self.usage.free }
-
-
 
     def launch_process( self, command: Sequence[str], cwd: str='' ) -> int:
         """Launch an allowlisted executable without a shell.
