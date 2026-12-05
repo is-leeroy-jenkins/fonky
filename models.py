@@ -59,7 +59,7 @@ from pydantic import BaseModel, ConfigDict
 from requests import Response
 from requests.structures import CaseInsensitiveDict
 
-def throw_if( name: str, value: Any ) -> None:
+def throw_if( name: str, value: object ) -> None:
 	"""Validate a required model argument.
 
 	Purpose:
@@ -68,13 +68,13 @@ def throw_if( name: str, value: Any ) -> None:
 
 	Args:
 	    name (str): Argument name included in the validation error message.
-	    value (Any): Candidate value checked for ``None`` or blank text.
+	    value (object): Candidate value checked for ``None``, blank text, or an empty collection.
 
 	Returns:
 	    None: Validation succeeds silently; invalid values raise ``ValueError``.
 
 	Raises:
-	    ValueError: If a required value is missing, blank, or outside the supported range.
+	    ValueError: If a required value is missing, blank, or an empty collection.
 	"""
 	if value is None:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )

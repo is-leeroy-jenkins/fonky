@@ -122,7 +122,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-"fonky.skittles" = ["README.md", "*/SKILL.md", "*/scripts/*.py", "*/references/*.md"]
+"fonky.skittles" = ["README.md", "*/SKILL.md", "*/references/*.md"]
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]

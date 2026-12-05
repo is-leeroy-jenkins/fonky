@@ -8,7 +8,7 @@
       Last Modified By:        Terry D. Eppler
       Last Modified On:        09-06-2026
     ******************************************************************************************
-    <copyright file="claude.py" company="Terry D. Eppler">
+    <copyright file="__init__.py" company="Terry D. Eppler">
 
          __init__.py
          Copyright © 2026 Terry D. Eppler
@@ -42,8 +42,8 @@ from __future__ import annotations
 
 from types import MappingProxyType
 from typing import List, Mapping
-from fonky.boogr import Error, Logger
-from fonky.monky import Registry, throw_if
+from ..boogr import Error, Logger
+from ..monky import Registry, throw_if
 
 
 
@@ -133,12 +133,17 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 			initialization fails.
 	"""
 	try:
-		throw_if( 'skill', skill, str )
-		throw_if( 'names', names, list, allow_empty=True )
+		if not isinstance( skill, str ):
+			raise TypeError( 'Argument "skill" must be str.' )
+		throw_if( 'skill', skill )
+		if not isinstance( names, list ):
+			raise TypeError( 'Argument "names" must be list.' )
 		if skill not in SKILL_TOOLS:
 			raise ValueError( 'Unknown skill.' )
 		for name in names:
-			throw_if( 'name', name, str )
+			if not isinstance( name, str ):
+				raise TypeError( 'Argument "name" must be str.' )
+			throw_if( 'name', name )
 			if name not in SKILL_TOOLS[ skill ]:
 				raise PermissionError( 'Tool is outside the skill profile.' )
 
@@ -151,7 +156,7 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 		raise
 	except Exception as e:
 		exception = Error( e )
-		exception.module = 'skittles'
+		exception.module = 'fonky.skittles'
 		exception.cause = 'create_registry'
 		exception.method = 'create_registry( skill: str, names: List[ str ] ) -> Registry'
 		Logger( ).write( exception )

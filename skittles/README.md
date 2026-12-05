@@ -1,12 +1,9 @@
 
-![](resources/images/skittles.png)
-
 ## Skittles — Agent Skills
 
-Skittles is an independent collection of reusable
+Skittles is Fonky's integrated collection of reusable
 [Agent Skills](https://agentskills.io/specification). Each directory is a
-standalone skill bundle with a `SKILL.md`, a fixed-profile Python entry point,
-and provider notes. The bundles reuse the installed Fonky package and do not
+skill bundle with a `SKILL.md` and provider notes. The bundles reuse the installed Fonky package and do not
 copy provider implementations.
 
 ## Skill collection
@@ -22,7 +19,7 @@ copy provider implementations.
 
 ## Install and discover
 
-Install a compatible Fonky checkout or distribution first (the required Registry and Catalog interfaces are present in Fonky's package-separation branch). From the Skittles checkout, install Skittles:
+Install the integrated Fonky distribution, or install from the Fonky checkout:
 
 ```powershell
 python -m pip install -e .
@@ -35,12 +32,12 @@ configured skills location. The directory name is intentionally `skittles`;
 hosts that conventionally search a directory named `skills` must be
 configured explicitly. The wheel also includes the skill bundles as package
 data; their installed location is available through
-`importlib.resources.files( 'skittles' )`.
+`importlib.resources.files( 'fonky.skittles' )`.
 
 ## Native tool calling
 
 ```python
-from skittles import SKILL_TOOLS, create_registry
+from fonky.skittles import SKILL_TOOLS, create_registry
 
 # The trusted host chooses the authorized subset.
 registry = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
@@ -59,25 +56,9 @@ model instructions or a skill file. This is a selection boundary, not a
 sandbox; trusted Python code can change its registry. Empty selections are
 valid, and unknown, duplicate, or out-of-profile tools are rejected.
 
-## Shell execution
-
-From an individual skill directory, use the included script. For example:
-
-```powershell
-Set-Location legislative-research
-python scripts/run.py --help
-python scripts/run.py schema congress_get_bill
-```
-
-Use `execute TOOL --arguments JSON` to call one authorized operation. The
-script accepts a JSON object of named arguments; quoting depends on the shell.
-Exit codes: 0 success, 1 provider/tool failure, 2 invalid command or setup
-failure. Check the JSON result envelope and the actual data. Detailed
-diagnostics are kept in Fonky's configured local exception log.
-
 ## License
 
-MIT. See [LICENSE.txt](LICENSE.txt).
+MIT. See [LICENSE.txt](../LICENSE.txt).
 
 ## Maintenance
 

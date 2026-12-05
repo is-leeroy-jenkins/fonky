@@ -89,6 +89,14 @@ nav:
       - Web Retrieval & Loading: user-guide/web-retrieval-loading.md
       - Web Scraping: user-guide/web-scraping.md
       - Processing & NLP: user-guide/processing-nlp.md
+  - Agent Skills:
+      - Overview: skittles/index.md
+      - Demographic Analysis: skittles/demographic-analysis.md
+      - Environmental Analysis: skittles/environmental-analysis.md
+      - Geospatial Research: skittles/geospatial-research.md
+      - Legislative Research: skittles/legislative-research.md
+      - Meteorological Analysis: skittles/meteorological-analysis.md
+      - Scientific Research: skittles/scientific-research.md
   - API Reference:
       - Overview: api/index.md
       - Fetchers: api/fetchers.md
@@ -96,6 +104,8 @@ nav:
       - Scrapers: api/scrapers.md
       - Processors: api/processors.md
       - Models: api/models.md
+      - Catalog and Registry: api/monky.md
+      - Agent Skills: api/skittles.md
       - Configuration: api/config.md
       - Error Handling: api/boogr.md
       - Local Automation: api/loco.md

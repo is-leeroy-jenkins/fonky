@@ -44,6 +44,12 @@ Each provider package exposes the same logical Fonky operations while preserving
 tool contract. Every provider integration is a peer adapter that delegates directly to the canonical
 to the canonical Fonky implementation modules rather than depending on another provider package.
 
+## Agent Skills
+
+[Skittles](skittles/index.md) provides six reusable domain profiles with 43 distinct
+Fonky tools. Hosts select authorized operations and execute them through native
+Python function calling.
+
 ## Documentation layout
 
 1. **Architecture** defines canonical modules, provider adapters, naming rules, and execution flow.
