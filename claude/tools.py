@@ -719,7 +719,7 @@ def fetch_astro_query( mode: str='object_search', query: str='', ra: str='', dec
     Raises:
         ValueError: If a required value is missing, blank, or outside the supported range.
         Error: If the implementation wraps a provider, parsing, filesystem, or processing 
-        failure in the project error type.
+            failure in the project error type.
     """
     _instance = AstroQuery( )
     return _instance.fetch( mode=mode, query=query, ra=ra, dec=dec, radius=radius,
@@ -757,7 +757,7 @@ def fetch_star_map( mode: str='object_link', query: str='', ra: float=0.0, dec: 
     Raises:
         ValueError: If a required value is missing, blank, or outside the supported range.
         Error: If the implementation wraps a provider, parsing, filesystem, or processing 
-        failure in the project error type.
+            failure in the project error type.
     """
     _instance = StarMap( )
     return _instance.fetch( mode=mode, query=query, ra=ra, dec=dec, zoom=zoom,
@@ -801,7 +801,7 @@ def fetch_star_chart( mode: str='object_chart', query: str='', ra: float=0.0,
     Raises:
         ValueError: If a required value is missing, blank, or outside the supported range.
         Error: If the implementation wraps a provider, parsing, filesystem, or processing 
-        failure in the project error type.
+            failure in the project error type.
     """
     _instance = StarChart( )
     return _instance.fetch( mode=mode, query=query, ra=ra, dec=dec, zoom=zoom,
@@ -1847,7 +1847,7 @@ def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start
     Raises:
         ValueError: If a required value is missing, blank, or outside the supported range.
         Error: If the implementation wraps a provider, parsing, filesystem, or processing failure
-        in the project error type.
+            in the project error type.
     """
     _instance = USGSEarthquakes( )
     return _instance.fetch( mode=mode, feed=feed, start_date=start_date, end_date=end_date,
@@ -2592,7 +2592,7 @@ def fetch_web_page( url: str, time: int=10 ) -> Dict[ str, Any ] | None:
 
     Returns:
         Dict[str, Any] | None: Serializable response metadata and body, or None if no
-         result is returned.
+            result is returned.
     """
     _instance = WebFetcher( )
     result = _instance.fetch( url=url, time=time )

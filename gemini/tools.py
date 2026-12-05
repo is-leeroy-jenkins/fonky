@@ -264,7 +264,7 @@ def fetch_gov_data( mode: str='search', query: str='', page_size: int=10, offset
             package_id (str): Provider identifier for the selected package.
             collection (str): Provider collection identifier used to restrict results.
             start_date (str): Inclusive start date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -508,9 +508,9 @@ def fetch_nearby_objects( mode: str='close_approaches', start_date: str='', end_
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
             start_date (str): Inclusive start date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             end_date (str): Inclusive end date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             query_type (str): Provider type selector for query.
             dist_max (str): Maximum close-approach distance expression accepted by the JPL service.
@@ -520,9 +520,9 @@ def fetch_nearby_objects( mode: str='close_approaches', start_date: str='', end_
             dv (float): Delta-v threshold or mission constraint used by the near-Earth object query.
             dur (int): Mission duration constraint, in days, used by the near-Earth object query.
             stay (int): Target stay-duration constraint, in days, used by the near-Earth object
-            query.
+                query.
             launch (str): Launch-year or launch-window expression used by the near-Earth object
-            query.
+                query.
             h (float): Absolute-magnitude threshold used by the near-Earth object query.
             occ (int): Opportunity-count or occurrence constraint used by the mission query.
             include_physical (bool): Whether to include physical in the result.
@@ -559,7 +559,7 @@ def fetch_open_science( mode: str='dataset', query: str='', accession: str='',
             mode (str): Operation mode used to select the provider or processing workflow.
             query (str): Search text, lookup value, or provider query submitted by the caller.
             accession (str): Dataset accession identifier used to retrieve a specific Open
-            Science resource.
+                Science resource.
             format_value (str): Provider output format.
             time (int): Request timeout in seconds.
 
@@ -589,15 +589,15 @@ def fetch_space_weather( mode: str='cme', start_date: str='', end_date: str='', 
         Args:
             mode (str): Operation mode used to select the provider or processing workflow.
             start_date (str): Inclusive start date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             end_date (str): Inclusive end date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             time (int): Request timeout in seconds.
             location (str): Place name, address, or location description resolved by the provider.
             catalog (str): Provider catalog filter.
             notification_type (str): Provider type selector for notification.
             most_accurate_only (bool): Whether to restrict results to the provider-designated
-            most accurate analyses.
+                most accurate analyses.
             complete_entry_only (bool): Whether to restrict results to complete provider entries.
             speed (int): Minimum or target speed constraint used by the space-weather query.
             half_angle (int): Half-angle constraint used by the space-weather query.
@@ -788,7 +788,7 @@ def fetch_open_sky( mode: str='states_bbox', icao24: str='', airport: str='', be
             begin (int | None): Beginning Unix timestamp for the requested aviation interval.
             end (int | None): Ending Unix timestamp for the requested aviation interval.
             time_value (int | None): Clock time or timestamp used by the selected provider
-            operation.
+                operation.
             lamin (float | None): Bounding-box minimum latitude in decimal degrees.
             lomin (float | None): Bounding-box minimum longitude in decimal degrees.
             lamax (float | None): Bounding-box maximum latitude in decimal degrees.
@@ -1139,7 +1139,7 @@ def load_open_city( city_id: str, dataset_id: str, limit: int=100 ) -> Any:
 
         Raises:
             ValueError: Raised when a required value is missing, blank, or outside the supported
-            range.
+                range.
             Error: If the implementation wraps a provider, parsing, filesystem, or error type.
         
     """
@@ -1517,7 +1517,7 @@ def load_jupyter_notebook( path: str, include_outputs: bool=False, max_output_le
             include_outputs (bool): Whether notebook cell outputs should be included.
             max_output_length (int): Maximum notebook cell output length to retain.
             remove_newline (bool): Whether newline characters should be removed from notebook
-            output.
+                output.
             traceback (bool): Whether notebook traceback output should be included.
 
         Returns:
@@ -1761,12 +1761,12 @@ def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start
 
         Args:
             mode (str): Operation selector. Supported values detected in the implementation
-            include ``feed``, ``search``.
+                include ``feed``, ``search``.
             feed (str): Predefined USGS earthquake feed name used when feed mode is selected.
             start_date (str): Inclusive start date for the requested time range, in the
                 provider-supported format.
             end_date (str): Inclusive end date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             min_magnitude (float): Minimum earthquake magnitude to include in the result set.
             max_magnitude (float): Maximum earthquake magnitude to include in the result set.
             limit (int): Maximum number of records or items to return.
@@ -1845,7 +1845,7 @@ def fetch_air_now( mode: str='current-zip', zip_code: str='', latitude: float | 
             longitude (float | None): Longitude in decimal degrees.
             date (str): Date used by the provider or processing operation.
             distance (int): Maximum provider search distance, using the units defined by that
-            service.
+                service.
             time (int): Request timeout in seconds.
 
         Returns:
@@ -1874,13 +1874,13 @@ def fetch_climate_data( mode: str='datasets', keyword: str='', dataset: str='', 
 
         Args:
             mode (str): Operation selector. Supported values detected in the implementation
-            include ``data``, ``datasets``.
+                include ``data``, ``datasets``.
             keyword (str): Keyword used to filter provider records.
             dataset (str): Provider dataset name or identifier.
             start_date (str): Inclusive start date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             end_date (str): Inclusive end date for the requested time range,
-            in the provider-supported format.
+                in the provider-supported format.
             stations (str): Station identifiers used to restrict climate observations.
             data_types (str): Climate data-type identifiers requested from the provider.
             limit (int): Maximum number of records or items to return.
@@ -1915,14 +1915,14 @@ def fetch_eonet( mode: str='events', source: str='', category: str='', status: s
 
         Args:
             mode (str): Operation selector. Supported values detected in the implementation
-            include ``categories``, ``events``.
+                include ``categories``, ``events``.
             source (str): Provider source identifier used to restrict or classify results.
             category (str): Optional logical category retained in tool metadata.
             status (str): Provider status filter applied to returned records.
             limit (int): Maximum number of records or items to return.
             days (int): Number of calendar days included in the requested interval.
             start_date (str): Inclusive start date for the requested time range, in the provider
-            format.
+                format.
             end_date (str): Inclusive end date for the requested time range, in the provider format.
             bbox (str): Bounding box defining the geographic extent of the request.
             time (int): Request timeout in seconds.
@@ -1979,7 +1979,7 @@ def fetch_tides_and_currents( mode: str='water-level', station_id: str='', begin
 
         Args:
             mode (str): Operation selector. Supported values detected in the implementation
-            include ``station``, ``tide-predictions``, ``water-level``.
+                include ``station``, ``tide-predictions``, ``water-level``.
             station_id (str): Provider identifier for the selected station.
             begin_date (str): Beginning date for the requested interval, in the provider format.
             end_date (str): Inclusive end date for the requested time range, in the provider format.
@@ -2241,7 +2241,7 @@ def fetch_global_imagery_wms_map( layer: str,
             layer (str): Map or imagery layer identifier.
             image_date (str): Observation date used to select imagery.
             bbox (Tuple[float, float, float, float]): Bounding box defining the geographic extent
-            of the request.
+                of the request.
             width (int): Output image or chart width in pixels.
             height (int): Output image or chart height in pixels.
             projection (str): Coordinate reference system used for rendered imagery.
@@ -2497,7 +2497,7 @@ def load_pubmed( query: str, max_docs: int=5 ) -> Any:
 
         Args:
             query (str): Search query or natural-language request submitted to the backing 
-            operation.
+                operation.
             max_docs (int): Max docs value used by the operation.
 
         Returns:

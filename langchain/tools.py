@@ -1048,7 +1048,7 @@ def load_aws_bucket( bucket: str, prefix: Optional[str]=None, aws_access_key_id:
 
         Raises:
             Error: If the implementation wraps a provider, parsing, filesystem, or processing
-            failure in the project error type.
+                failure in the project error type.
         
     """
     _instance = AwsBucketLoader( )

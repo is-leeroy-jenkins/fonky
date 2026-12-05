@@ -1,6 +1,6 @@
 # Local AI Tool Functions — API Reference
 
-This GitHub-readable reference documents the **29 public local AI tool operations** implemented in [`loco_tools.py`](../../loco_tools.py). It includes their Python signatures and purpose statements. For the operational setup, provider integration, and permission controls, consult the [Local Automation guide](../user-guide/Local-Automation.md) or the [tool index](loco-tools.md).
+This GitHub-readable reference documents the **29 public local AI tool operations** implemented in [`loco_tools.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py). It includes their Python signatures and purpose statements. For the operational setup, provider integration, and permission controls, consult the [`loco.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco.py)or the [Python implementation on GitHub](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py).
 
 > This is a Markdown snapshot of the Python API. Check the linked source for subsequent signature changes.
 

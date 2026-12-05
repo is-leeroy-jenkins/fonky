@@ -139,8 +139,6 @@ class Catalog( ):
 		"""
 		try:
 			throw_if( 'entry', entry )
-			if not isinstance( entry, Entry ):
-				raise TypeError( 'Argument "entry" must be Entry.' )
 			throw_if( 'category', entry.category )
 			throw_if( 'description', entry.description )
 			if not re.fullmatch( r'[A-Za-z0-9_-]{1,64}', entry.name ) or entry.name in self.entries:
