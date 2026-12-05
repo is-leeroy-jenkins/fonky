@@ -569,7 +569,6 @@ class File( ):
             exception.method = 'extract( self, archive: str, destination: str ) -> str'
             raise exception
 
-
     def get_info( self, path: str ) -> dict[str, Any]:
         """Return filesystem metadata.
 
