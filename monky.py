@@ -141,7 +141,6 @@ class Catalog( ):
 			throw_if( 'entry', entry )
 			if not isinstance( entry, Entry ):
 				raise TypeError( 'Argument "entry" must be Entry.' )
-			throw_if( 'name', entry.name )
 			throw_if( 'category', entry.category )
 			throw_if( 'description', entry.description )
 			if not re.fullmatch( r'[A-Za-z0-9_-]{1,64}', entry.name ) or entry.name in self.entries:
@@ -151,8 +150,6 @@ class Catalog( ):
 					'Custom tools require a trusted factory and no provider binding.' )
 			self.entries[ entry.name ] = entry
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -179,8 +176,6 @@ class Catalog( ):
 			throw_if( 'name', name )
 			return self.entries[ name ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -203,8 +198,6 @@ class Catalog( ):
 		try:
 			return [ entry.model_dump( exclude={ 'factory' } ) for entry in self.entries.values( ) ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -227,8 +220,6 @@ class Catalog( ):
 		try:
 			return sorted( { entry.category for entry in self.entries.values( ) } )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -412,8 +403,6 @@ class Registry( ):
 			throw_if( 'name', name )
 			self.names.remove( name )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -428,14 +417,17 @@ class Registry( ):
 		    Validates all names before replacing the allowlist. An empty list disables all tools.
 
 		Args:
-		    names (List[str]): Ordered unique catalog names.
+		    names (List[str]): Ordered unique catalog names; an empty list clears the selection.
 
 		Raises:
 		    Error: If validation or the operation fails.
 		"""
 		try:
+			if names != [ ]:
+				throw_if( 'names', names )
 			if not isinstance( names, list ):
 				raise TypeError( 'Argument "names" must be list.' )
+			
 			for name in names:
 				self.catalog.get_entry( name )
 			if len( set( names ) ) != len( names ):
@@ -643,8 +635,11 @@ class Registry( ):
 		    Dict[str, Any]: Success or failure envelope without diagnostic traces.
 		"""
 		try:
+			if arguments != { }:
+				throw_if( 'arguments', arguments )
 			if not isinstance( arguments, dict ):
 				raise TypeError( 'Argument "arguments" must be dict.' )
+			
 			tool = self.get_tool( name )
 			handler = tool.resolve_callable( )
 			bound = inspect.signature( handler ).bind( **arguments )
