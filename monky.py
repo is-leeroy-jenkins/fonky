@@ -53,27 +53,29 @@ from .boogr import Error, Logger, redact_credentials
 from .models import Result, ToolDef, serialize_value
 
 
-def throw_if( name: str, value: object, expected: type, allow_empty: bool=False ) -> None:
-	"""Validate a public argument.
+def throw_if( name: str, value: object ) -> None:
+	"""Validate that a required argument has a usable value.
 
 	Purpose:
-	    Rejects incorrect types and missing or empty required values without coercion.
+	    Rejects missing values, blank text, and empty required collections.
 
 	Args:
 	    name (str): Argument name.
-	    value (object): Argument value.
-	    expected (type): Required runtime type.
-	    allow_empty (bool): Permit empty strings and collections; defaults to False.
+	    value (object): Runtime value to validate.
+
+	Returns:
+	    None: Validation succeeds silently.
 
 	Raises:
-	    ValueError: If a required value is empty.
-	    TypeError: If the value has an incorrect type.
+	    ValueError: If the value is missing, blank, or an empty collection.
 	"""
-	if not isinstance( value, expected ) or (expected is int and isinstance( value, bool )):
-		raise TypeError( f'Argument "{name}" must be {expected.__name__}.' )
-	
-	if not allow_empty and ((isinstance( value, str ) and not value.strip( )) or
-			(isinstance( value, (list, tuple, dict, set) ) and not value)):
+	if value is None:
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
+
+	if isinstance( value, str ) and not value.strip( ):
+		raise ValueError( f'Argument "{name}" cannot be empty!' )
+
+	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
 
 
@@ -137,10 +139,18 @@ class Catalog( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'entry', entry, Entry )
-			throw_if( 'name', entry.name, str )
-			throw_if( 'category', entry.category, str )
-			throw_if( 'description', entry.description, str )
+			if not isinstance( entry, Entry ):
+				raise TypeError( 'Argument "entry" must be Entry.' )
+			throw_if( 'entry', entry )
+			if not isinstance( entry.name, str ):
+				raise TypeError( 'Argument "name" must be str.' )
+			throw_if( 'name', entry.name )
+			if not isinstance( entry.category, str ):
+				raise TypeError( 'Argument "category" must be str.' )
+			throw_if( 'category', entry.category )
+			if not isinstance( entry.description, str ):
+				raise TypeError( 'Argument "description" must be str.' )
+			throw_if( 'description', entry.description )
 			if not re.fullmatch( r'[A-Za-z0-9_-]{1,64}', entry.name ) or entry.name in self.entries:
 				raise ValueError( 'Invalid or duplicate tool name.' )
 			if entry.factory is None or not callable(
@@ -148,11 +158,13 @@ class Catalog( ):
 				raise ValueError(
 					'Custom tools require a trusted factory and no provider binding.' )
 			self.entries[ entry.name ] = entry
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
-			exception.method = 'register( self, entry: CatalogEntry ) -> None'
+			exception.method = 'register( self, entry: Entry ) -> None'
 			Logger( ).write( exception )
 			raise exception from None
 
@@ -172,13 +184,17 @@ class Catalog( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'name', name, str )
+			if not isinstance( name, str ):
+				raise TypeError( 'Argument "name" must be str.' )
+			throw_if( 'name', name )
 			return self.entries[ name ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
-			exception.method = 'get_entry( self, name: str ) -> CatalogEntry'
+			exception.method = 'get_entry( self, name: str ) -> Entry'
 			Logger( ).write( exception )
 			raise exception from None
 
@@ -196,6 +212,8 @@ class Catalog( ):
 		"""
 		try:
 			return [ entry.model_dump( exclude={ 'factory' } ) for entry in self.entries.values( ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -218,6 +236,8 @@ class Catalog( ):
 		"""
 		try:
 			return sorted( { entry.category for entry in self.entries.values( ) } )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -242,8 +262,12 @@ class Catalog( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'category', category, str )
+			if not isinstance( category, str ):
+				raise TypeError( 'Argument "category" must be str.' )
+			throw_if( 'category', category )
 			return [ entry for entry in self.list_tools( ) if entry[ 'category' ] == category ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -268,9 +292,13 @@ class Catalog( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'query', query, str )
+			if not isinstance( query, str ):
+				raise TypeError( 'Argument "query" must be str.' )
+			throw_if( 'query', query )
 			return [ entry for entry in self.list_tools( ) if any( query.casefold( ) in
 				value.casefold( ) for value in entry.values( ) ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -298,7 +326,9 @@ class Catalog( ):
 			entry = self.get_entry( name )
 			if entry.factory is not None:
 				tool = entry.factory( )
-				throw_if( 'tool', tool, ToolDef )
+				if not isinstance( tool, ToolDef ):
+					raise TypeError( 'Argument "tool" must be ToolDef.' )
+				throw_if( 'tool', tool )
 				if tool.name != entry.name or tool.category != entry.category:
 					raise ValueError( 'Factory tool metadata does not match the catalog.' )
 			else:
@@ -314,6 +344,8 @@ class Catalog( ):
 					tool.parameters[ 'properties' ][ parameter ] = { 'type': 'string',
 						'format': 'date' }
 			return tool
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
@@ -366,10 +398,12 @@ class Registry( ):
 			if name in self.names:
 				raise ValueError( 'Tool is already enabled.' )
 			self.names.append( name )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'register( self, name: str ) -> None'
 			Logger( ).write( exception )
 			raise exception from None
@@ -387,12 +421,16 @@ class Registry( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'name', name, str )
+			if not isinstance( name, str ):
+				raise TypeError( 'Argument "name" must be str.' )
+			throw_if( 'name', name )
 			self.names.remove( name )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'unregister( self, name: str ) -> None'
 			Logger( ).write( exception )
 			raise exception from None
@@ -410,16 +448,19 @@ class Registry( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'names', names, list, allow_empty=True )
+			if not isinstance( names, list ):
+				raise TypeError( 'Argument "names" must be list.' )
 			for name in names:
 				self.catalog.get_entry( name )
 			if len( set( names ) ) != len( names ):
 				raise ValueError( 'Duplicate tool names are not permitted.' )
 			self.names = names.copy( )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'select( self, names: List[ str ] ) -> None'
 			Logger( ).write( exception )
 			raise exception from None
@@ -439,10 +480,12 @@ class Registry( ):
 		try:
 			return [ self.catalog.get_entry( name ).model_dump( exclude={ 'factory' } )
 				for name in self.names ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'list_tools( self ) -> List[ Dict[ str, str ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -463,14 +506,18 @@ class Registry( ):
 		    Error: If validation or the operation fails.
 		"""
 		try:
-			throw_if( 'name', name, str )
+			if not isinstance( name, str ):
+				raise TypeError( 'Argument "name" must be str.' )
+			throw_if( 'name', name )
 			if name not in self.names:
 				raise PermissionError( 'Tool is not enabled for this registry.' )
 			return self.catalog.get_tool( name )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'get_tool( self, name: str ) -> ToolDef'
 			Logger( ).write( exception )
 			raise exception from None
@@ -489,10 +536,12 @@ class Registry( ):
 		"""
 		try:
 			return [ self.get_tool( name ) for name in self.names ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'get_tools( self ) -> List[ ToolDef ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -511,10 +560,12 @@ class Registry( ):
 		"""
 		try:
 			return [ tool.to_openai( ) for tool in self.get_tools( ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'to_openai( self ) -> List[ Dict[ str, Any ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -534,10 +585,12 @@ class Registry( ):
 		try:
 			return [ { 'type': 'function', **tool.to_openai( )[ 'function' ] }
 				for tool in self.get_tools( ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'to_openai_responses( self ) -> List[ Dict[ str, Any ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -556,10 +609,12 @@ class Registry( ):
 		"""
 		try:
 			return [ tool.to_grok( ) for tool in self.get_tools( ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'to_grok( self ) -> List[ Dict[ str, Any ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -578,10 +633,12 @@ class Registry( ):
 		"""
 		try:
 			return [ tool.to_gemini( ) for tool in self.get_tools( ) ]
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'to_gemini( self ) -> List[ Dict[ str, Any ] ]'
 			Logger( ).write( exception )
 			raise exception from None
@@ -600,10 +657,10 @@ class Registry( ):
 		Returns:
 		    Dict[str, Any]: Success or failure envelope without diagnostic traces.
 
-		
 		"""
 		try:
-			throw_if( 'arguments', arguments, dict, allow_empty=True )
+			if not isinstance( arguments, dict ):
+				raise TypeError( 'Argument "arguments" must be dict.' )
 			tool = self.get_tool( name )
 			handler = tool.resolve_callable( )
 			bound = inspect.signature( handler ).bind( **arguments )
@@ -622,10 +679,12 @@ class Registry( ):
 					'callable_name': tool.callable_name } }
 		except Exception as e:
 			exception = e if isinstance( e, Error ) else Error( e )
-			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
-			exception.method = 'execute( self, name: str, arguments: Dict[ str, Any ] ) -> Dict[ str, Any ]'
-			Logger( ).write( exception )
+			if not isinstance( e, Error ):
+				exception.module = 'monky'
+				exception.cause = 'Registry'
+				exception.method = 'execute( self, name: str, arguments: Dict[ str, Any ] ) -> Dict[ str, Any ]'
+			if not exception.logged:
+				Logger( ).write( exception )
 			return { 'ok': False, 'name': redact_credentials( name ) if isinstance( name, str ) else None,
 				'data': None, 'error': { 'type': exception.type.__name__,
 					'message': 'Tool execution failed. See the local exception log.' }, 'metadata': { } }
@@ -662,10 +721,12 @@ class Registry( ):
 				json.dumps( value, allow_nan=False )
 				return value
 			return self.serialize_result( serialize_value( value ) )
+		except Error:
+			raise
 		except Exception as e:
 			exception = Error( e )
 			exception.module = 'monky'
-			exception.cause = 'ToolRegistry'
+			exception.cause = 'Registry'
 			exception.method = 'serialize_result( self, value: Any ) -> Any'
 			Logger( ).write( exception )
 			raise exception from None

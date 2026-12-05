@@ -4,7 +4,7 @@ description: >-
   Retrieve and interpret current weather, hourly and daily forecasts, weather alerts, and historical weather observations. Use for meteorological conditions, weather-event context, and comparisons by location and date.
 license: MIT
 compatibility: >-
-  Requires Python 3.11 or later, installed Skittles and compatible Fonky packages (Fonky 0.1.0 or later with the required registry and catalog),
+  Requires Python 3.11 or later, an installed Fonky distribution containing the Skittles subpackage,
   provider dependencies, and host-authorized network access. Some tools
   require credentials configured through Fonky.
 metadata:
@@ -42,11 +42,11 @@ the subset needed for the current task and permitted by the host.
 ## Execution
 
 For a native function-calling host, import `create_registry` from
-`skittles`. The trusted host supplies the authorized names and retains
+`fonky.skittles`. The trusted host supplies the authorized names and retains
 the registry to dispatch model function calls. For example:
 
 ```python
-from skittles import create_registry
+from fonky.skittles import create_registry
 
 registry = create_registry( 'meteorological-analysis', [ 'weather_historical' ] )
 tools = registry.to_openai_responses( )
@@ -56,21 +56,16 @@ tools = registry.to_openai_responses( )
 The same registry can export `to_openai( )`, `to_gemini( )`, or `to_grok( )`
 for the corresponding supported function-calling format.
 
-For a shell-enabled host with Skittles and Fonky installed, run from this
-skill directory:
+To execute the selected tool directly from Python:
 
-```text
-python scripts/run.py schema weather_historical
-python scripts/run.py execute weather_historical --arguments '{"location":"Arlington, Virginia, USA","date":"2025-11-01"}'
+```python
+result = registry.execute( name='weather_historical', arguments={'location':'Arlington,  Virginia,  USA', 'date':'2025-11-01'} )
 ```
 
-The schema command gives the current callable contract. Use its exact
-parameter names and types. Omit optional arguments unless needed. The
-execute command returns a JSON envelope with `ok`, `data`, `error`, and
-`metadata` on standard output; an initialization or parsing failure can
-instead be reported on standard error. Check the exit status and `ok`
-before using the data. Treat null or empty data as missing evidence, not
-proof that a record or event does not exist.
+Use the exported schema's exact parameter names and types. Omit optional arguments
+unless needed. Inspect the returned envelope's `ok`, `data`, `error`, and
+`metadata` fields before using the data. Treat null or empty data as missing
+evidence, not proof that a record or event does not exist.
 
 Read [provider notes](references/providers.md) when choosing parameters or
 interpreting results.
@@ -91,9 +86,9 @@ interpreting results.
 GOOGLE_WEATHER_API_KEY for Google Weather; Open-Meteo fetchers use their configured public endpoints.
 Credentials must be provided by the host through OS environment variables and
 Fonky configuration. Never include keys, tokens, or private data in tool
-arguments, command output, or citations. Do not enable tools outside this
+arguments, tool results, or citations. Do not enable tools outside this
 profile or bypass the host's authorization, filesystem, or network policy.
-The skill does not install dependencies, authorize access, or grant shell
+The skill does not install dependencies, authorize access, or grant
 permissions.
 
 ## Output

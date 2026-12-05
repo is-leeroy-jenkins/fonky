@@ -1,7 +1,7 @@
 """Regression coverage for Fonky's reusable Agent Skills.
 
 Purpose:
-    Verifies skill profile integrity, explicit selection, CLI dispatch, and
+    Verifies skill profile integrity, explicit selection, native dispatch, and
     provider mappings without making live provider requests.
 
 Copyright (c) 2026 Terry Eppler.
@@ -10,20 +10,16 @@ Licensed under the MIT License. See LICENSE.txt in the Fonky repository.
 from __future__ import annotations
 
 import ast
-import io
-import json
-import sys
+import datetime as dt
+import inspect
 import unittest
-from contextlib import redirect_stdout, redirect_stderr
 from importlib.resources import files
-from pathlib import Path
 from unittest.mock import patch
 
 from fonky.boogr import Error, Logger
 from fonky.models import ToolDef
-from fonky.monky import Catalog, Registry
+from fonky.monky import Catalog, Entry, Registry, throw_if
 from fonky.skittles import SKILL_TOOLS, create_registry
-from fonky.skittles.runner import main
 
 
 class SkittlesTests( unittest.TestCase ):
@@ -41,6 +37,8 @@ class SkittlesTests( unittest.TestCase ):
 			'meteorological-analysis', 'geospatial-research',
 			'scientific-research', 'demographic-analysis' }
 		self.assertEqual( set( SKILL_TOOLS ), expected )
+		self.assertEqual( sum( len( names ) for names in SKILL_TOOLS.values( ) ), 46 )
+		self.assertEqual( len( { name for names in SKILL_TOOLS.values( ) for name in names } ), 43 )
 		for skill, names in SKILL_TOOLS.items( ):
 			with self.subTest( skill=skill ):
 				self.assertTrue( names )
@@ -52,15 +50,13 @@ class SkittlesTests( unittest.TestCase ):
 					if line.startswith( '- `' ) ]
 				self.assertEqual( listed, list( names ) )
 				self.assertTrue( bundle.joinpath( 'references', 'providers.md' ).is_file( ) )
-				script = bundle.joinpath( 'scripts', 'run.py' ).read_text( encoding='utf-8' )
-				ast.parse( script )
-				self.assertIn( f"main( '{skill}' )", script )
+				self.assertFalse( bundle.joinpath( 'scripts', 'run.py' ).is_file( ) )
 				for name in names:
 					self.assertEqual( catalog.get_entry( name ).name, name )
 
 	def test_provider_bindings( self ) -> None:
 		"""Verify every bundled tool resolves to a declared fetcher method."""
-		source = Path( __file__ ).resolve( ).parents[ 1 ] / 'fetchers.py'
+		source = files( 'fonky' ).joinpath( 'fetchers.py' )
 		tree = ast.parse( source.read_text( encoding='utf-8-sig' ) )
 		classes = { node.name: { member.name for member in node.body
 			if isinstance( member, ast.FunctionDef ) } for node in tree.body
@@ -117,33 +113,79 @@ class SkittlesTests( unittest.TestCase ):
 			self.assertEqual( result[ 'data' ][ 'congress' ], 119 )
 			self.assertFalse( registry.execute( 'congress_get_bill', { } )[ 'ok' ] )
 
-	def test_cli_dispatch( self ) -> None:
-		"""Verify CLI dispatch, error status, and out-of-profile rejection."""
-		skill = 'legislative-research'
-		tool = 'congress_get_bill'
-		arguments = { 'congress': 119, 'bill_type': 'hr', 'bill_number': 1 }
-		argv = [ 'run.py', 'execute', tool, '--arguments', json.dumps( arguments ) ]
-		envelope = { 'ok': True, 'data': { 'bill': 1 }, 'error': None, 'metadata': { } }
-		with patch.object( sys, 'argv', argv ), patch.object( Registry, 'execute',
-				return_value=envelope ) as execute, redirect_stdout( io.StringIO( ) ) as output:
-			self.assertEqual( main( skill ), 0 )
-			self.assertEqual( json.loads( output.getvalue( ) ), envelope )
-			execute.assert_called_once_with( name=tool, arguments=arguments )
-		with patch.object( sys, 'argv', argv ), patch.object( Registry, 'execute',
-				return_value={ 'ok': False, 'data': None } ), redirect_stdout( io.StringIO( ) ):
-			self.assertEqual( main( skill ), 1 )
-		with patch.object( sys, 'argv', [ 'run.py', 'schema', tool ] ), patch.object(
-				Registry, 'to_openai_responses', return_value=[ { 'name': tool } ] ), redirect_stdout(
-				io.StringIO( ) ) as output:
-			self.assertEqual( main( skill ), 0 )
-			self.assertEqual( json.loads( output.getvalue( ) )[ 'name' ], tool )
-		with patch.object( sys, 'argv', [ 'run.py', 'execute', tool, '--arguments', '{' ] ), patch.object(
-				Logger, 'write' ), redirect_stderr( io.StringIO( ) ):
-			self.assertEqual( main( skill ), 2 )
-		with patch.object( sys, 'argv', [ 'run.py', 'schema', 'weather_current' ] ), redirect_stderr(
-				io.StringIO( ) ), self.assertRaises( SystemExit ) as error:
-			main( skill )
-		self.assertEqual( error.exception.code, 2 )
+	def test_required_value_guard( self ) -> None:
+		"""Verify the canonical guard and valid falsey scalar values."""
+		self.assertEqual( list( inspect.signature( throw_if ).parameters ), [ 'name', 'value' ] )
+		for value in (None, '', '  ', [ ], { }, ( ), set( )):
+			with self.subTest( value=value ), self.assertRaises( ValueError ):
+				throw_if( 'value', value )
+		for value in (0, 0.0, False, 'value', [ 0 ]):
+			self.assertIsNone( throw_if( 'value', value ) )
+
+	def test_selection_contract( self ) -> None:
+		"""Verify invalid selections preserve state and empty selections disable tools."""
+		registry = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
+		with patch.object( Logger, 'write' ):
+			for names in (None, 'congress_get_bill', [ 1 ], [ '' ],
+					[ 'congress_get_bill', 'unknown' ], [ 'congress_get_bill', 'congress_get_bill' ]):
+				with self.subTest( names=names ), self.assertRaises( Error ):
+					registry.select( names )
+				self.assertEqual( registry.names, [ 'congress_get_bill' ] )
+			for names in ([ 1 ], [ '' ], None):
+				with self.assertRaises( Error ):
+					create_registry( 'legislative-research', names )
+		registry.select( [ ] )
+		self.assertEqual( registry.names, [ ] )
+		self.assertEqual( registry.to_openai_responses( ), [ ] )
+
+	def test_native_execution_contract( self ) -> None:
+		"""Verify custom tools, date conversion, schemas, and execution failures."""
+		def no_arguments( ) -> dict:
+			"""Return a deterministic result without provider arguments."""
+			return { 'value': 0, 'ok': False }
+
+		def date_tool( day: dt.date ) -> str:
+			"""Return the supplied ISO date."""
+			return day.isoformat( )
+
+		catalog = Catalog( include_defaults=False )
+		catalog.register( Entry( name='no_arguments', category='test', description='No arguments',
+			factory=lambda: ToolDef.from_callable( no_arguments, name='no_arguments',
+				category='test', strict=False ) ) )
+		catalog.register( Entry( name='date_tool', category='test', description='Date',
+			factory=lambda: ToolDef.from_callable( date_tool, name='date_tool',
+				category='test', strict=False ) ) )
+		registry = Registry( catalog )
+		registry.select( [ 'no_arguments', 'date_tool' ] )
+		self.assertEqual( registry.execute( 'no_arguments', { } )[ 'data' ],
+			{ 'value': 0, 'ok': False } )
+		self.assertEqual( registry.execute( 'date_tool', { 'day': '2026-01-01' } )[ 'data' ],
+			'2026-01-01' )
+		self.assertEqual( len( registry.to_openai( ) ), 2 )
+		self.assertEqual( len( registry.to_openai_responses( ) ), 2 )
+		self.assertEqual( len( registry.to_grok( ) ), 2 )
+		self.assertEqual( len( registry.to_gemini( ) ), 2 )
+		with patch.object( Logger, 'write' ):
+			for arguments in (None, [ ], { 'day': 1 }, { }, { 'unexpected': 1 }):
+				self.assertFalse( registry.execute( 'date_tool', arguments )[ 'ok' ] )
+			self.assertFalse( registry.execute( 'unknown', { } )[ 'ok' ] )
+
+	def test_wrapped_error_identity( self ) -> None:
+		"""Verify delegated failures preserve original diagnostics."""
+		registry = Registry( )
+		exception = Error( ValueError( 'Original failure' ), module='source' )
+		exception.logged = True
+		with patch.object( Catalog, 'get_entry', side_effect=exception ), patch.object( Logger, 'write' ) as log:
+			with self.assertRaises( Error ) as error:
+				registry.register( 'example' )
+			self.assertIs( error.exception, exception )
+			log.assert_not_called( )
+		with patch.object( Registry, 'get_tool', side_effect=exception ), patch.object( Logger, 'write' ) as log:
+			result = registry.execute( 'example', { } )
+			self.assertFalse( result[ 'ok' ] )
+			self.assertEqual( result[ 'error' ][ 'type' ], 'ValueError' )
+			self.assertEqual( exception.module, 'source' )
+			log.assert_not_called( )
 
 
 if __name__ == '__main__':

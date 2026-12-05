@@ -66,6 +66,20 @@ jobs:
               "fonky/grok/tools.py",
               "fonky/langchain/tools.py",
               "fonky/mistral/tools.py",
+              "fonky/skittles/__init__.py",
+              "fonky/skittles/README.md",
+              "fonky/skittles/demographic-analysis/SKILL.md",
+              "fonky/skittles/demographic-analysis/references/providers.md",
+              "fonky/skittles/environmental-analysis/SKILL.md",
+              "fonky/skittles/environmental-analysis/references/providers.md",
+              "fonky/skittles/geospatial-research/SKILL.md",
+              "fonky/skittles/geospatial-research/references/providers.md",
+              "fonky/skittles/legislative-research/SKILL.md",
+              "fonky/skittles/legislative-research/references/providers.md",
+              "fonky/skittles/meteorological-analysis/SKILL.md",
+              "fonky/skittles/meteorological-analysis/references/providers.md",
+              "fonky/skittles/scientific-research/SKILL.md",
+              "fonky/skittles/scientific-research/references/providers.md",
           }
           with ZipFile(wheel) as archive:
               missing = required.difference(archive.namelist())

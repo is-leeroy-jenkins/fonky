@@ -6,8 +6,8 @@ Official sources: [Census Data API](https://www.census.gov/data/developers/data-
 
 ## Execution contract
 
-Use `python scripts/run.py schema TOOL` from the skill directory to inspect
-the installed Fonky method's current argument schema. Actual provider
+Use the authorized registry's `to_openai_responses()` or corresponding native
+schema export to inspect the installed Fonky method's current argument schema. Actual provider
 responses and availability depend on the selected service and credentials.
 The current Registry emits non-strict provider declarations; the execution
 boundary validates arguments before invoking the provider. Record any

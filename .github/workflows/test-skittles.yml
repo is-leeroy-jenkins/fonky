@@ -12,6 +12,18 @@ on:
       - "fetchers.py"
       - "pyproject.toml"
       - ".github/workflows/test-skittles.yml"
+  push:
+    branches: [main]
+    paths:
+      - "skittles/**"
+      - "tests/test_skittles.py"
+      - "monky.py"
+      - "models.py"
+      - "boogr.py"
+      - "config.py"
+      - "fetchers.py"
+      - "pyproject.toml"
+      - ".github/workflows/test-skittles.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,15 +46,15 @@ jobs:
         run: |
           python -m compileall -q skittles
           python -m py_compile tests/test_skittles.py
-      - name: Build and install wheel with isolated test dependencies
+      - name: Build and install wheel with isolated skill test dependencies
         run: |
-          python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3"
           python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3"
           python -m pip install --no-deps dist/fonky-*.whl
-      - name: Verify skill resources and registry contracts from installed package
-        run: python -m pytest -q tests/test_skittles.py
-      - name: Verify all CLI entry points
+      - name: Verify installed package outside checkout
         run: |
-          for script in skittles/*/scripts/run.py; do
-            python "$script" --help
-          done
+          mkdir -p "$RUNNER_TEMP/fonky-skittles-tests"
+          cp tests/test_skittles.py "$RUNNER_TEMP/fonky-skittles-tests/"
+          cd "$RUNNER_TEMP/fonky-skittles-tests"
+          python -c "import fonky.skittles; print(fonky.skittles.__file__)"
+          python -m pytest -q test_skittles.py
