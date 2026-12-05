@@ -40,13 +40,13 @@ the subset needed for the current task and permitted by the host.
 ## Execution
 
 For a native function-calling host, import `create_registry` from
-`fonky.skittles`. The trusted host supplies the authorized names and retains
+`fonky.skittles.demographic_analysis`. The trusted host supplies the authorized names and retains
 the registry to dispatch model function calls. For example:
 
 ```python
-from fonky.skittles import create_registry
+from fonky.skittles.demographic_analysis import create_registry
 
-registry = create_registry( 'demographic-analysis', [ 'census_get_data' ] )
+registry = create_registry( [ 'census_get_data' ] )
 tools = registry.to_openai_responses( )
 # Dispatch authorized calls using registry.execute( name, arguments ).
 ```

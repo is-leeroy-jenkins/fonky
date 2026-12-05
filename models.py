@@ -60,26 +60,24 @@ from requests import Response
 from requests.structures import CaseInsensitiveDict
 
 def throw_if( name: str, value: object ) -> None:
-	"""Validate a required model argument.
+	"""Validate that a required argument has a usable value.
 
 	Purpose:
-	    Validates that a required model or tool-schema argument is present and non-empty before schema
-	    generation or tool execution.
+		Provides a shared argument guard for provider calls, file operations, and configuration
+		builders. The helper raises a clear ``ValueError`` when a required value is missing,
+		blank, or an empty collection.
 
 	Args:
-	    name (str): Argument name included in the validation error message.
-	    value (object): Candidate value checked for ``None``, blank text, or an empty collection.
-
-	Returns:
-	    None: Validation succeeds silently; invalid values raise ``ValueError``.
+		name (str): Name of the argument being validated.
+		value (object): Runtime value to validate.
 
 	Raises:
-	    ValueError: If a required value is missing, blank, or an empty collection.
+		ValueError: Raised when ``value`` is ``None``, blank, or an empty collection.
 	"""
 	if value is None:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
 	
-	if isinstance( value, str ) and (not value.strip( )):
+	if isinstance( value, str ) and not value.strip( ):
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
 	
 	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
