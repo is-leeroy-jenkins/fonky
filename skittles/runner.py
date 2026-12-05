@@ -50,13 +50,14 @@
 '''
 
 from __future__ import annotations
-
 import argparse
 import json
 import sys
 
-from boogr import Error, Logger
+from ..boogr import Error, Logger
+from ..monky import throw_if
 from . import SKILL_TOOLS, create_registry
+
 
 
 def main( skill: str ) -> int:

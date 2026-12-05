@@ -111,7 +111,7 @@ class AstroQueryTests( unittest.TestCase ):
         table = MagicMock( )
         table.colnames = [ 'main_id', 'ra' ]
         table.__iter__.return_value = iter([
-            { 'main_id': 'M31', 'ra': 10.6847 } ]) )
+            { 'main_id': 'M31', 'ra': 10.6847 } ])
         self.assertEqual( self.query.table_to_records( table ),
             [ { 'main_id': 'M31', 'ra': '10.6847' } ] )
         self.assertEqual( self.query.table_to_records( None ), [ ] )
@@ -121,7 +121,7 @@ class AstroQueryTests( unittest.TestCase ):
         table = MagicMock( )
         table.colnames = [ 'main_id' ]
         table.__iter__.return_value = iter([
-            { 'main_id': 'M31' } ]) )
+            { 'main_id': 'M31' } ])
         simbad = Mock( )
         simbad.query_object.return_value = table
         simbad.query_objectids.return_value = table
