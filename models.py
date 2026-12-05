@@ -615,6 +615,8 @@ class ToolDef( Function ):
 		"""
 		try:
 			throw_if( 'function', function )
+			if not isinstance( strict, bool ):
+				raise TypeError( 'Argument "strict" must be bool.' )
 			callable_name = getattr( function, '__name__', function.__class__.__name__ )
 			source_module = getattr( function, '__module__', None )
 			return cls( name=name or callable_name, type='function',
@@ -659,6 +661,8 @@ class ToolDef( Function ):
 		try:
 			throw_if( 'target', target )
 			throw_if( 'method', method )
+			if not isinstance( strict, bool ):
+				raise TypeError( 'Argument "strict" must be bool.' )
 			handler = getattr( target, method )
 			if not callable( handler ):
 				target_name = type( target ).__name__

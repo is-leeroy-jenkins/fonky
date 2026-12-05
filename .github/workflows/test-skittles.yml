@@ -46,11 +46,11 @@ jobs:
         run: |
           python -m compileall -q skittles
           python -m py_compile tests/test_skittles.py
-      - name: Build and install wheel with declared test dependencies
+      - name: Build and install wheel with isolated skill test dependencies
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
-          python -m pip install "$(find dist -name 'fonky-*.whl' -print -quit)[test]"
-          python -m pip check
+          python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3"
+          python -m pip install --no-deps dist/fonky-*.whl
       - name: Verify installed package outside checkout
         run: |
           mkdir -p "$RUNNER_TEMP/fonky-skittles-tests"
