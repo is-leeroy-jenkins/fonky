@@ -143,7 +143,7 @@ class ShellTests( unittest.TestCase ):
         service = loco.Shell( )
         with self.assertRaises( Error ):
             service.run_command( [ sys.executable, '-V' ] )
-        service = loco.Shell( [ Path( sys.executable ).name ] )
+        service = loco.Shell( [ sys.executable ] )
         result = service.run_command( [ sys.executable, '-c', 'print(123)' ] )
         self.assertEqual( result[ 'returncode' ], 0 )
         self.assertEqual( result[ 'stdout' ].strip( ), '123' )
@@ -279,6 +279,94 @@ class PublicDocumentationTests( unittest.TestCase ):
         self.assertEqual( loco.Excel( 'custom' ).backend, 'custom' )
         self.assertEqual( loco.Windows( 'custom' ).backend, 'custom' )
 
+
+    def test_complete_constructor_fields( self ) -> None:
+        """Require every declared instance field to exist immediately after construction."""
+        from typing import ClassVar, get_origin, get_type_hints
+        for instance in (loco.File( ), loco.Data( '' ), loco.Calculator( ), loco.Shell( ),
+            loco.Excel( ), loco.Word( ), loco.PowerPoint( ), loco.Outlook( ),
+            loco.Windows( ), loco.Tools( )):
+            with self.subTest( cls=type( instance ).__name__ ):
+                fields = { name for name, annotation in get_type_hints( type( instance ) ).items( )
+                    if get_origin( annotation ) is not ClassVar }
+                self.assertEqual( fields, set( vars( instance ) ) )
+
+    def test_centralized_argument_validation( self ) -> None:
+        """Reject invalid numeric and authorization values, preserving valid null and empty values."""
+        loco.throw_if( 'value', 0, types=(int, float) )
+        loco.throw_if( 'flag', False, types=(bool,) )
+        loco.throw_if( 'text', '', types=(str,), allow_empty=True )
+        loco.throw_if( 'value', None, allow_none=True )
+        for value in (True, '2', None):
+            with self.assertRaises( ValueError ):
+                loco.throw_if( 'operand', value, types=(int, float) )
+        with self.assertRaises( ValueError ):
+            loco.throw_if( 'limit', 201, types=(int,), minimum=1, maximum=200 )
+        with self.assertRaises( ValueError ):
+            loco.throw_if( 'rows', ['invalid'], types=(loco.Sequence,), item_types=(loco.Sequence,) )
+        with self.assertRaises( Error ):
+            loco.Calculator( ).add( '1', '2' )
+        with self.assertRaises( Error ):
+            loco.Data( ':memory:' ).drop_table( 'items', approved='False' )
+        with self.assertRaises( Error ):
+            loco.Excel( ).run_macro( 'Macro', approved='False' )
+        with self.assertRaises( Error ):
+            loco.Outlook( ).send_message( 'entry', approved='False' )
+
+    def test_bounded_query_and_slide_indices( self ) -> None:
+        """Fetch bounded SQLite results and reject invalid slide numbers."""
+        with tempfile.TemporaryDirectory( ) as directory:
+            service = loco.Data( str( Path( directory ) / 'rows.db' ) )
+            try:
+                service.execute_nonquery( 'CREATE TABLE items(value INTEGER)' )
+                service.execute_many( 'INSERT INTO items VALUES (?)', [(1,), (2,), (3,)] )
+                self.assertEqual( len( service.execute_query( 'SELECT * FROM items', max_rows=2 ) ), 2 )
+                self.assertEqual( len( service.execute_query( 'SELECT * FROM items' ) ), 3 )
+            finally:
+                service.close( )
+        slides = loco.PowerPoint( )
+        for operation in (lambda: slides.add_text( 0, 'Text' ),
+            lambda: slides.add_image( 0, 'image.png' ),
+            lambda: slides.add_table( 0, [[1]] )):
+            with self.assertRaises( Error ) as caught:
+                operation( )
+            self.assertIsInstance( caught.exception.exception, ValueError )
+
+    def test_file_and_excel_empty_values( self ) -> None:
+        """Retain intentional empty text, binary files and cleared Excel cells."""
+        with tempfile.TemporaryDirectory( ) as directory:
+            service = loco.File( directory )
+            self.assertEqual( service.write_text( 'empty.txt', '' ), 0 )
+            self.assertEqual( service.write_bytes( 'empty.bin', b'' ), 0 )
+        try:
+            import openpyxl
+        except ImportError:
+            self.skipTest( 'openpyxl not installed' )
+        excel = loco.Excel( )
+        excel.create_workbook( )
+        try:
+            excel.write_cell( 'Sheet', 'A1', 1 )
+            excel.write_cell( 'Sheet', 'A1', None )
+            self.assertIsNone( excel.read_cell( 'Sheet', 'A1' ) )
+            excel.write_range( 'Sheet', 'A1', [[1]] )
+            excel.write_range( 'Sheet', 'A1', [[None]] )
+            self.assertIsNone( excel.read_cell( 'Sheet', 'A1' ) )
+        finally:
+            excel.close_workbook( )
+
+    def test_executable_identity( self ) -> None:
+        """Reject a different executable with the same filename as an approved executable."""
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory( ) as directory:
+            other = Path( directory ) / Path( sys.executable ).name
+            other.touch( )
+            shell = loco.Shell( [sys.executable] )
+            with patch.object( loco.shutil, 'which', side_effect=lambda value: str( other )
+                if value == str( other ) else sys.executable ):
+                with patch.object( loco.subprocess, 'run' ) as run:
+                    with self.assertRaises( Error ):
+                        shell.run_command( [str( other ), '-V'] )
+                    run.assert_not_called( )
 
 
 if __name__ == '__main__':

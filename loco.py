@@ -59,44 +59,72 @@ import zipfile
 from decimal import Decimal
 from inspect import Parameter, signature
 from pathlib import Path
-from typing import Any, Callable, Optional, Sequence, Union, get_type_hints
+from typing import Any, Callable, ClassVar, Optional, Sequence, Union, get_type_hints
 
 from .boogr import Error, Logger
 
-def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=False ) -> None:
-	"""Validate a required local-operation argument.
+def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=False, types: tuple[type, ...]=(), minimum: Optional[float]=None, maximum: Optional[float]=None, choices: tuple[Any, ...]=(), allow_none: bool=False, item_types: tuple[type, ...]=(), min_length: int=0, max_length: int=0 ) -> None:
+    """Validate a local-operation argument.
 
-	Purpose:
-	    Validates required arguments at the public boundary. Existing callers retain the original
-	    missing-value checks; callers may additionally supply a type/range predicate or allow
-	    an intentionally empty value.
+    Purpose:
+        Centralizes presence, runtime type, numeric range, permitted-value and
+        collection validation without converting or modifying the supplied value.
 
-	Args:
-	    name: Argument name included in the validation error message.
-	    value: Candidate value checked for ``None``, blank text, or an empty container.
-	    valid (bool): Whether the argument satisfies its type and range constraints.
-	    allow_empty (bool): Whether blank text and empty containers are valid values.
+    Args:
+        name (str): Argument name reported when validation fails.
+        value (object): Runtime argument.
+        valid (bool): Legacy validation result; retained for existing callers.
+        allow_empty (bool): Permit blank strings and empty containers.
+        types (tuple[type, ...]): Permitted runtime types; empty disables type checking.
+            Numeric types exclude Boolean values unless bool is explicitly permitted.
+            Sequence excludes text and binary scalar values.
+        minimum (Optional[float]): Inclusive lower numeric bound, if supplied.
+        maximum (Optional[float]): Inclusive upper numeric bound, if supplied.
+        choices (tuple[Any, ...]): Permitted values; empty disables membership checking.
+        allow_none (bool): Permit an explicitly supplied None.
+        item_types (tuple[type, ...]): Permitted element types for a sequence.
+        min_length (int): Minimum sequence length, zero by default.
+        max_length (int): Maximum sequence length; zero disables the upper bound.
 
-	Returns:
-	    None: Validation succeeds silently; invalid values raise ``ValueError``.
+    Returns:
+        None: Completes without modifying a valid argument.
 
-	Raises:
-	    ValueError: If a required value is missing, blank, or outside the supported range.
-	"""
-	if value is None:
-		raise ValueError( f'Argument "{name}" cannot be empty!' )
-	
-	if not valid:
-		raise ValueError( f'Argument "{name}" contains an invalid value!' )
-	
-	if allow_empty:
-		return
-	
-	if isinstance( value, str ) and (not value.strip( )):
-		raise ValueError( f'Argument "{name}" cannot be empty!' )
-	
-	if isinstance( value, (list, tuple, dict, set) ) and len( value ) == 0:
-		raise ValueError( f'Argument "{name}" cannot be empty!' )
+    Raises:
+        ValueError: If an argument violates its declared contract.
+    """
+    if not valid:
+        raise ValueError( f'Argument "{name}" contains an invalid value!' )
+    if value is None:
+        if allow_none:
+            return
+        raise ValueError( f'Argument "{name}" cannot be empty!' )
+    if types:
+        if not isinstance( value, types ):
+            raise ValueError( f'Argument "{name}" has an invalid type!' )
+        if isinstance( value, bool ) and bool not in types and (int in types or float in types):
+            raise ValueError( f'Argument "{name}" has an invalid type!' )
+        if Sequence in types and isinstance( value, (str, bytes, bytearray) ) and not isinstance( value, tuple( t for t in types if t is not Sequence ) ):
+            raise ValueError( f'Argument "{name}" must be a sequence of values!' )
+    if not allow_empty:
+        if isinstance( value, str ) and not value.strip( ):
+            raise ValueError( f'Argument "{name}" cannot be empty!' )
+        if isinstance( value, (list, tuple, dict, set, bytes, bytearray) ) and len( value ) == 0:
+            raise ValueError( f'Argument "{name}" cannot be empty!' )
+    if minimum is not None or maximum is not None:
+        if isinstance( value, bool ) or not isinstance( value, (int, float, Decimal) ):
+            raise ValueError( f'Argument "{name}" must be numeric!' )
+        if (isinstance( value, float ) and not math.isfinite( value )) or (isinstance( value, Decimal ) and not value.is_finite( )) or (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
+            raise ValueError( f'Argument "{name}" is outside the permitted range!' )
+    if choices and value not in choices:
+        raise ValueError( f'Argument "{name}" is not a permitted value!' )
+    if min_length or max_length:
+        if len( value ) < min_length or (max_length and len( value ) > max_length):
+            raise ValueError( f'Argument "{name}" has an invalid length!' )
+    if item_types:
+        for item in value:
+            if not isinstance( item, item_types ) or (isinstance( item, bool ) and bool not in item_types and (int in item_types or float in item_types)) or (Sequence in item_types and isinstance( item, (str, bytes, bytearray) ) and not isinstance( item, tuple( t for t in item_types if t is not Sequence ) )):
+                raise ValueError( f'Argument "{name}" contains an invalid element!' )
+
 
 def sql_identifier( name: str ) -> str:
     """Quote a SQLite identifier without treating it as SQL syntax.
@@ -110,7 +138,7 @@ def sql_identifier( name: str ) -> str:
     Returns:
         str: Escaped and quoted identifier.
     """
-    throw_if( 'name', name )
+    throw_if( 'name', name, types=(str,) )
     return '"' + name.replace( '"', '""' ) + '"'
 
 def require_windows( ) -> None:
@@ -142,7 +170,8 @@ def office_application( prog_id: str, visible: bool=False ) -> Any:
         OSError: If Windows is unavailable.
         ImportError: If pywin32 is not installed.
     """
-    throw_if( 'prog_id', prog_id )
+    throw_if( 'prog_id', prog_id, types=(str,) )
+    throw_if( 'visible', visible, types=(bool,) )
     require_windows( )
     import win32com.client
     application = win32com.client.DispatchEx( prog_id )
@@ -158,22 +187,22 @@ class File( ):
         desktop-application backends without requiring a cloud-model API key.
 
     Attributes:
-        root (Path | None): Configured filesystem access boundary, if supplied.
-        path (str | Path): Active local file, document, or database path.
-        directory (Path): Selected filesystem directory.
-        pattern (str): Glob expression used for file discovery.
-        recursive (bool): Whether the current operation traverses subdirectories.
-        entries (Any): Filesystem iterator used by the active search.
-        encoding (str): Character encoding for text file operations.
-        content (str | bytes): Content supplied for the active write operation.
-        overwrite (bool): Whether an existing target may be replaced.
-        source (Path): Resolved source of a copy or move.
-        destination (str | Path): Resolved destination of the active operation.
-        algorithm (str): Selected file hashing algorithm.
-        digest (Any): Incremental cryptographic hash state.
-        archive (Path): ZIP archive selected for compression or extraction.
-        stat (Any): Filesystem metadata returned by Path.stat().
-        new_name (str): Requested destination filename.
+        root (Optional[ Path ]): Configured filesystem access boundary, if supplied.
+        path (Optional[ str | Path ]): Active local file, document, or database path.
+        directory (Optional[ Path ]): Selected filesystem directory.
+        pattern (Optional[ str ]): Glob expression used for file discovery.
+        recursive (Optional[ bool ]): Whether the current operation traverses subdirectories.
+        entries (Optional[ Any ]): Filesystem iterator used by the active search.
+        encoding (Optional[ str ]): Character encoding for text file operations.
+        content (Optional[ str | bytes ]): Content supplied for the active write operation.
+        overwrite (Optional[ bool ]): Whether an existing target may be replaced.
+        source (Optional[ Path ]): Resolved source of a copy or move.
+        destination (Optional[ str | Path ]): Resolved destination of the active operation.
+        algorithm (Optional[ str ]): Selected file hashing algorithm.
+        digest (Optional[ Any ]): Incremental cryptographic hash state.
+        archive (Optional[ Path ]): ZIP archive selected for compression or extraction.
+        stat (Optional[ Any ]): Filesystem metadata returned by Path.stat().
+        new_name (Optional[ str ]): Requested destination filename.
 
     Methods:
         resolve(): Resolve a path within the configured root.
@@ -196,22 +225,22 @@ class File( ):
         get_size(): Get a file size in bytes.
         delete_directory(): Remove a directory, optionally including its contents.
     """
-    root: Path | None
-    path: str | Path
-    directory: Path
-    pattern: str
-    recursive: bool
-    entries: Any
-    encoding: str
-    content: str | bytes
-    overwrite: bool
-    source: Path
-    destination: str | Path
-    algorithm: str
-    digest: Any
-    archive: Path
-    stat: Any
-    new_name: str
+    root: Optional[ Path ]
+    path: Optional[ str | Path ]
+    directory: Optional[ Path ]
+    pattern: Optional[ str ]
+    recursive: Optional[ bool ]
+    entries: Optional[ Any ]
+    encoding: Optional[ str ]
+    content: Optional[ str | bytes ]
+    overwrite: Optional[ bool ]
+    source: Optional[ Path ]
+    destination: Optional[ str | Path ]
+    algorithm: Optional[ str ]
+    digest: Optional[ Any ]
+    archive: Optional[ Path ]
+    stat: Optional[ Any ]
+    new_name: Optional[ str ]
 
     def __init__( self, root: str='' ) -> None:
         """Configure permitted filesystem scope.
@@ -226,6 +255,21 @@ class File( ):
             None: Initializes the filesystem service.
         """
         self.root = Path( root ).resolve( ) if root else None
+        self.path = None
+        self.directory = None
+        self.pattern = None
+        self.recursive = None
+        self.entries = None
+        self.encoding = None
+        self.content = None
+        self.overwrite = None
+        self.source = None
+        self.destination = None
+        self.algorithm = None
+        self.digest = None
+        self.archive = None
+        self.stat = None
+        self.new_name = None
 
     def resolve( self, path: str ) -> Path:
         """Resolve a path within the configured root.
@@ -243,7 +287,7 @@ class File( ):
             ValueError: If the path is missing or outside the permitted root.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.path = Path( path )
             if self.root is not None and not self.path.is_absolute( ):
                 self.path = self.root / self.path
@@ -271,6 +315,7 @@ class File( ):
             bool: True if the path exists.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = path
             return self.resolve( self.path ).exists( )
         except Exception as exc:
@@ -280,8 +325,7 @@ class File( ):
             exception.method = 'exists( self, path: str ) -> bool'
             raise exception
 
-    def list_files( self, directory: str='.', pattern: str='*',
-        recursive: bool=False ) -> list[ str ]:
+    def list_files( self, directory: str='.', pattern: str='*', recursive: bool=False ) -> list[ str ]:
         """List files matching a glob pattern.
 
         Purpose:
@@ -295,6 +339,9 @@ class File( ):
         Returns:
             list[str]: Matching file paths.
         """
+        throw_if( 'directory', directory, types=(str, Path) )
+        throw_if( 'pattern', pattern, types=(str,) )
+        throw_if( 'recursive', recursive, types=(bool,) )
         self.directory = self.resolve( directory )
         self.pattern = pattern
         self.recursive = recursive
@@ -315,6 +362,7 @@ class File( ):
         Returns:
             list[str]: Child directory paths.
         """
+        throw_if( 'directory', directory, types=(str, Path) )
         self.directory = self.resolve( directory )
         return sorted( str( entry ) for entry in self.directory.iterdir( ) if entry.is_dir( ) and
             (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
@@ -333,6 +381,8 @@ class File( ):
             str: File contents.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'encoding', encoding, types=(str,) )
             self.path = path
             self.encoding = encoding
             return self.resolve( self.path ).read_text( encoding=self.encoding )
@@ -343,8 +393,7 @@ class File( ):
             exception.method = 'read_text( self, **args ) -> str'
             raise exception
 
-    def write_text( self, path: str, content: str, overwrite: bool=False,
-        encoding: str='utf-8' ) -> int:
+    def write_text( self, path: str, content: str, overwrite: bool=False, encoding: str='utf-8' ) -> int:
         """Write text without overwriting an existing file by default.
 
         Purpose:
@@ -360,6 +409,10 @@ class File( ):
             int: Characters written.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'content', content, types=(str,), allow_empty=True )
+            throw_if( 'overwrite', overwrite, types=(bool,) )
+            throw_if( 'encoding', encoding, types=(str,) )
             self.path = self.resolve( path )
             self.content = content
             self.overwrite = overwrite
@@ -388,6 +441,9 @@ class File( ):
             str: Destination path.
         """
         try:
+            throw_if( 'source', source, types=(str, Path) )
+            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
             self.overwrite = overwrite
@@ -417,6 +473,9 @@ class File( ):
             str: Destination path.
         """
         try:
+            throw_if( 'source', source, types=(str, Path) )
+            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
             self.overwrite = overwrite
@@ -446,6 +505,7 @@ class File( ):
             None: Deletes the file.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = self.resolve( path )
             self.path.unlink( )
         except Exception as exc:
@@ -468,6 +528,7 @@ class File( ):
             str: Created directory path.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = self.resolve( path )
             self.path.mkdir( parents=True, exist_ok=True )
             return str( self.path )
@@ -492,6 +553,8 @@ class File( ):
             str: Hex digest.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'algorithm', algorithm, types=(str,) )
             self.path = self.resolve( path )
             self.algorithm = algorithm
             self.digest = hashlib.new( self.algorithm )
@@ -520,6 +583,8 @@ class File( ):
             str: Archive path.
         """
         try:
+            throw_if( 'directory', directory, types=(str, Path) )
+            throw_if( 'destination', destination, types=(str, Path) )
             self.directory = self.resolve( directory )
             self.destination = self.resolve( destination )
             with zipfile.ZipFile( self.destination, 'x', zipfile.ZIP_DEFLATED ) as archive:
@@ -552,6 +617,8 @@ class File( ):
             PermissionError: If an entry escapes the extraction boundary.
         """
         try:
+            throw_if( 'archive', archive, types=(str, Path) )
+            throw_if( 'destination', destination, types=(str, Path) )
             self.archive = self.resolve( archive )
             self.destination = self.resolve( destination )
             with zipfile.ZipFile( self.archive ) as source:
@@ -582,6 +649,7 @@ class File( ):
             dict[str, Any]: Name, path, type, size, and modification time.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = self.resolve( path )
             self.stat = self.path.stat( )
             return { 'name': self.path.name, 'path': str( self.path ),
@@ -607,6 +675,7 @@ class File( ):
             bytes: Binary content.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = self.resolve( path )
             return self.path.read_bytes( )
         except Exception as exc:
@@ -631,8 +700,9 @@ class File( ):
             int: Number of bytes written.
         """
         try:
-            throw_if( 'path', path )
-            throw_if( 'content', content )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'content', content, types=(bytes,), allow_empty=True )
+            throw_if( 'overwrite', overwrite, types=(bool,) )
             self.path = self.resolve( path )
             self.content = content
             self.overwrite = overwrite
@@ -659,7 +729,8 @@ class File( ):
             str: Renamed file path.
         """
         try:
-            throw_if( 'new_name', new_name )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'new_name', new_name, types=(str,) )
             self.path = self.resolve( path )
             self.new_name = new_name
             if Path( self.new_name ).name != self.new_name or self.new_name in ('.', '..'):
@@ -688,6 +759,7 @@ class File( ):
             int: Size in bytes.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
             self.path = self.resolve( path )
             return self.path.stat( ).st_size
         except Exception as exc:
@@ -714,6 +786,8 @@ class File( ):
             PermissionError: When attempting to remove the configured root.
         """
         try:
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'recursive', recursive, types=(bool,) )
             self.path = self.resolve( path )
             self.recursive = recursive
             if self.root is not None and self.path == self.root:
@@ -740,22 +814,24 @@ class Data( ):
     Attributes:
         path (str | Path): Active local file, document, or database path.
         read_only (bool): Whether SQLite permits write operations.
-        connection (sqlite3.Connection | None): Managed SQLite connection, initialized on demand.
-        uri (str): SQLite URI used for a read-only database connection.
-        sql (str): SQL statement supplied to the current operation.
-        parameters (Sequence[Any]): Bound parameters for the active SQL statement.
-        statement (str): SQL statement prefix used to enforce read operations.
-        cursor (sqlite3.Cursor): Cursor for the most recent SQLite command.
-        rows (Any): Rows used for a database, spreadsheet, or presentation operation.
-        table (str): Selected SQLite table or Office table name.
-        destination (str | Path): Resolved destination of the active operation.
-        columns (Any): Column definitions or table dimensions.
-        approved (bool): Explicit authorization for a sensitive operation.
-        values (dict[str, Any]): Values mapped to database columns or document elements.
-        where (str): Trusted SQL WHERE clause supplied by the caller.
-        where_parameters (Sequence[Any]): Bound parameters used by the SQL WHERE clause.
-        df_data (Any): Pandas DataFrame supplied to the active data operation.
-        if_exists (str): SQLite DataFrame table replacement policy.
+        connection (Optional[ sqlite3.Connection ]): Managed SQLite connection, initialized on demand.
+        uri (Optional[ str ]): SQLite URI used for a read-only database connection.
+        sql (Optional[ str ]): SQL statement supplied to the current operation.
+        parameters (Optional[ Union[ Sequence[ Any ], dict[ str, Any ] ] ]): Bound parameters for the active SQL statement.
+        statement (Optional[ str ]): SQL statement prefix used to enforce read operations.
+        cursor (Optional[ sqlite3.Cursor ]): Cursor for the most recent SQLite command.
+        rows (Optional[ Any ]): Rows used for a database, spreadsheet, or presentation operation.
+        table (Optional[ str ]): Selected SQLite table or Office table name.
+        destination (Optional[ str | Path ]): Resolved destination of the active operation.
+        columns (Optional[ Any ]): Column definitions or table dimensions.
+        approved (Optional[ bool ]): Explicit authorization for a sensitive operation.
+        values (Optional[ dict[str, Any] ]): Values mapped to database columns or document elements.
+        where (Optional[ str ]): Trusted SQL WHERE clause supplied by the caller.
+        where_parameters (Optional[ Sequence[Any] ]): Bound parameters used by the SQL WHERE clause.
+        df_data (Optional[ Any ]): Pandas DataFrame supplied to the active data operation.
+        if_exists (Optional[ str ]): SQLite DataFrame table replacement policy.
+
+        max_rows (int): Maximum query rows returned; zero means unbounded.
 
     Methods:
         connect(): Connect to SQLite.
@@ -780,22 +856,23 @@ class Data( ):
 
     path: str | Path
     read_only: bool
-    connection: sqlite3.Connection | None
-    uri: str
-    sql: str
-    parameters: Sequence[Any]
-    statement: str
-    cursor: sqlite3.Cursor
-    rows: Any
-    table: str
-    destination: str | Path
-    columns: Any
-    approved: bool
-    values: dict[str, Any]
-    where: str
-    where_parameters: Sequence[Any]
-    df_data: Any
-    if_exists: str
+    connection: Optional[ sqlite3.Connection ]
+    uri: Optional[ str ]
+    sql: Optional[ str ]
+    parameters: Optional[ Union[ Sequence[ Any ], dict[ str, Any ] ] ]
+    statement: Optional[ str ]
+    cursor: Optional[ sqlite3.Cursor ]
+    rows: Optional[ Any ]
+    table: Optional[ str ]
+    destination: Optional[ str | Path ]
+    columns: Optional[ Any ]
+    approved: Optional[ bool ]
+    values: Optional[ dict[str, Any] ]
+    where: Optional[ str ]
+    where_parameters: Optional[ Sequence[Any] ]
+    df_data: Optional[ Any ]
+    if_exists: Optional[ str ]
+    max_rows: int
 
     def __init__( self, path: str, read_only: bool=False ) -> None:
         """Initialize a database wrapper without connecting.
@@ -813,6 +890,22 @@ class Data( ):
         self.path = path
         self.read_only = read_only
         self.connection = None
+        self.uri = None
+        self.sql = None
+        self.parameters = None
+        self.statement = None
+        self.cursor = None
+        self.rows = None
+        self.table = None
+        self.destination = None
+        self.columns = None
+        self.approved = None
+        self.values = None
+        self.where = None
+        self.where_parameters = None
+        self.df_data = None
+        self.if_exists = None
+        self.max_rows = 0
 
     def connect( self ) -> None:
         """Connect to SQLite.
@@ -825,6 +918,7 @@ class Data( ):
         """
         if self.connection is not None:
             return
+        throw_if( 'read_only', self.read_only, types=(bool,) )
         if self.read_only:
             self.uri = Path( self.path ).resolve( ).as_uri( ) + '?mode=ro'
             self.connection = sqlite3.connect( self.uri, uri=True )
@@ -845,7 +939,7 @@ class Data( ):
             self.connection.close( )
             self.connection = None
 
-    def execute_query( self, sql: str, parameters: Sequence[Any] = () ) -> list[ dict[ str, Any ] ]:
+    def execute_query( self, sql: str, parameters: Sequence[Any] = (), max_rows: int=0 ) -> list[ dict[ str, Any ] ]:
         """Execute parameterized SQL and return rows.
 
         Purpose:
@@ -854,12 +948,16 @@ class Data( ):
         Args:
             sql (str): SQL query.
             parameters (Sequence[Any]): Positional SQL parameters.
+            max_rows (int): Maximum records to fetch; zero returns all records.
 
         Returns:
             list[dict[str, Any]]: Query rows.
         """
         try:
-            throw_if( 'sql', sql )
+            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
+            throw_if( 'max_rows', max_rows, types=(int,), minimum=0 )
+            self.max_rows = max_rows
             self.sql = sql
             self.parameters = parameters
             self.statement = self.sql.lstrip( ).upper( )
@@ -871,7 +969,8 @@ class Data( ):
             self.cursor = self.connection.execute( self.sql, self.parameters )
             if self.cursor.description is None:
                 raise ValueError( 'execute_query requires a result-producing statement.' )
-            return [ dict( record ) for record in self.cursor.fetchall( ) ]
+            self.rows = self.cursor.fetchmany( self.max_rows ) if self.max_rows else self.cursor.fetchall( )
+            return [ dict( record ) for record in self.rows ]
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -893,7 +992,8 @@ class Data( ):
             int: Number of affected rows.
         """
         try:
-            throw_if( 'sql', sql )
+            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             if self.read_only:
@@ -922,7 +1022,8 @@ class Data( ):
             int: Number of affected rows.
         """
         try:
-            throw_if( 'sql', sql )
+            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'rows', rows, types=(Sequence,), allow_empty=True, item_types=(Sequence, dict) )
             self.sql = sql
             self.rows = rows
             if self.read_only:
@@ -962,7 +1063,7 @@ class Data( ):
             list[dict[str, Any]]: Column metadata.
         """
         try:
-            throw_if( 'table', table )
+            throw_if( 'table', table, types=(str,) )
             self.table = table
             self.connect( )
             self.cursor = self.connection.execute( 'SELECT name FROM sqlite_master WHERE type=? AND name=?',
@@ -1016,7 +1117,7 @@ class Data( ):
             str: Backup path.
         """
         try:
-            throw_if( 'destination', destination )
+            throw_if( 'destination', destination, types=(str, Path) )
             self.destination = destination
             self.connect( )
             if Path( self.destination ).resolve( ) == Path( self.path ).resolve( ):
@@ -1059,7 +1160,8 @@ class Data( ):
             pandas.DataFrame: Query results.
         """
         try:
-            throw_if( 'sql', sql )
+            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             import pandas as pd
@@ -1085,8 +1187,8 @@ class Data( ):
             None: Adds the table in the current transaction.
         """
         try:
-            throw_if( 'table', table )
-            throw_if( 'columns', columns )
+            throw_if( 'table', table, types=(str,) )
+            throw_if( 'columns', columns, types=(dict,) )
             self.table = table
             self.columns = columns
             allowed = { 'INTEGER', 'REAL', 'TEXT', 'BLOB', 'NUMERIC',
@@ -1117,7 +1219,8 @@ class Data( ):
             None: Drops the table in the current transaction.
         """
         try:
-            throw_if( 'table', table )
+            throw_if( 'table', table, types=(str,) )
+            throw_if( 'approved', approved, types=(bool,) )
             self.table = table
             self.approved = approved
             if not self.approved:
@@ -1144,8 +1247,8 @@ class Data( ):
             int: Affected record count.
         """
         try:
-            throw_if( 'table', table )
-            throw_if( 'values', values )
+            throw_if( 'table', table, types=(str,) )
+            throw_if( 'values', values, types=(dict,) )
             self.table = table
             self.values = values
             names = ', '.join( sql_identifier( name ) for name in self.values )
@@ -1159,8 +1262,7 @@ class Data( ):
             exception.method = 'insert_record( self, table: str, values: dict[str, Any] ) -> int'
             raise exception
 
-    def update_record( self, table: str, values: dict[str, Any],
-        where: str, where_parameters: Sequence[Any] ) -> int:
+    def update_record( self, table: str, values: dict[str, Any], where: str, where_parameters: Sequence[Any] ) -> int:
         """Update selected records using bound values.
 
         Purpose:
@@ -1176,9 +1278,10 @@ class Data( ):
             int: Number of affected records.
         """
         try:
-            throw_if( 'table', table )
-            throw_if( 'values', values )
-            throw_if( 'where', where )
+            throw_if( 'table', table, types=(str,) )
+            throw_if( 'values', values, types=(dict,) )
+            throw_if( 'where', where, types=(str,) )
+            throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
             self.table = table
             self.values = values
             self.where = where
@@ -1193,8 +1296,7 @@ class Data( ):
             exception.method = 'update_record( self, **args ) -> int'
             raise exception
 
-    def delete_record( self, table: str, where: str,
-        where_parameters: Sequence[Any], approved: bool=False ) -> int:
+    def delete_record( self, table: str, where: str, where_parameters: Sequence[Any], approved: bool=False ) -> int:
         """Delete selected SQLite records with explicit permission.
 
         Purpose:
@@ -1210,8 +1312,10 @@ class Data( ):
             int: Number of deleted records.
         """
         try:
-            throw_if( 'table', table )
-            throw_if( 'where', where )
+            throw_if( 'table', table, types=(str,) )
+            throw_if( 'where', where, types=(str,) )
+            throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
+            throw_if( 'approved', approved, types=(bool,) )
             self.table = table
             self.where = where
             self.where_parameters = where_parameters
@@ -1242,13 +1346,12 @@ class Data( ):
             int: Number of rows inserted.
         """
         try:
-            throw_if( 'table', table )
+            throw_if( 'table', table, types=(str,) )
             throw_if( 'df_data', df_data )
+            throw_if( 'if_exists', if_exists, types=(str,), choices=('fail', 'append', 'replace') )
             self.table = table
             self.df_data = df_data
             self.if_exists = if_exists
-            if self.if_exists not in ('fail', 'append', 'replace'):
-                raise ValueError( 'if_exists must be fail, append, or replace.' )
             if self.read_only:
                 raise PermissionError( 'Database is read-only.' )
             self.connect( )
@@ -1269,16 +1372,19 @@ class Calculator( ):
         desktop-application backends without requiring a cloud-model API key.
 
     Attributes:
-        left (float): Left arithmetic operand or horizontal slide position.
-        right (float): Right arithmetic operand.
-        value (Any): Value being read, written, calculated, or searched.
-        percent (float): Percentage applied to a base numeric value.
-        expression (str): Arithmetic expression supplied for parsing.
-        tree (ast.Expression): Parsed abstract syntax tree of an expression.
-        node (ast.AST): Current AST node during restricted arithmetic evaluation.
-        base (float): Base value for exponentiation.
-        exponent (float): Power used in exponentiation.
-        digits (int): Decimal places used for rounding.
+        left (Optional[ float ]): Left arithmetic operand or horizontal slide position.
+        right (Optional[ float ]): Right arithmetic operand.
+        value (Optional[ Any ]): Value being read, written, calculated, or searched.
+        percent (Optional[ float ]): Percentage applied to a base numeric value.
+        expression (Optional[ str ]): Arithmetic expression supplied for parsing.
+        tree (Optional[ ast.Expression ]): Parsed abstract syntax tree of an expression.
+        node (Optional[ ast.AST ]): Current AST node during restricted arithmetic evaluation.
+        base (Optional[ float ]): Base value for exponentiation.
+        exponent (Optional[ float ]): Power used in exponentiation.
+        digits (Optional[ int ]): Decimal places used for rounding.
+
+        _binary (ClassVar): Supported binary arithmetic operators.
+        _unary (ClassVar): Supported unary arithmetic operators.
 
     Methods:
         add(): Add two numbers.
@@ -1294,20 +1400,40 @@ class Calculator( ):
         round_value(): Round a number to a specified precision.
     """
 
-    left: float
-    right: float
-    value: Any
-    percent: float
-    expression: str
-    tree: ast.Expression
-    node: ast.AST
-    base: float
-    exponent: float
-    digits: int
-    _binary: dict[ type, Callable[ [ Any, Any ], Any ] ] = { ast.Add: operator.add,
+    left: Optional[ float ]
+    right: Optional[ float ]
+    value: Optional[ Any ]
+    percent: Optional[ float ]
+    expression: Optional[ str ]
+    tree: Optional[ ast.Expression ]
+    node: Optional[ ast.AST ]
+    base: Optional[ float ]
+    exponent: Optional[ float ]
+    digits: Optional[ int ]
+    _binary: ClassVar[ dict[ type, Callable[ [ Any, Any ], Any ] ] ] = { ast.Add: operator.add,
 	    ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
 	    ast.Pow: operator.pow, ast.Mod: operator.mod }
-    _unary: dict[type, Callable[[Any], Any]] = { ast.UAdd: operator.pos, ast.USub: operator.neg }
+    _unary: ClassVar[ dict[ type, Callable[ [ Any ], Any ] ] ] = { ast.UAdd: operator.pos, ast.USub: operator.neg }
+
+    def __init__( self ) -> None:
+        """Initialize arithmetic state.
+
+        Purpose:
+            Creates every arithmetic operation field without evaluating an expression.
+
+        Returns:
+            None: Initializes the calculator.
+        """
+        self.left = None
+        self.right = None
+        self.value = None
+        self.percent = None
+        self.expression = None
+        self.tree = None
+        self.node = None
+        self.base = None
+        self.exponent = None
+        self.digits = None
 
     def add( self, left: float, right: float ) -> float:
         """Add two numbers.
@@ -1323,6 +1449,8 @@ class Calculator( ):
             float: Sum.
         """
         try:
+            throw_if( 'left', left, types=(int, float, Decimal) )
+            throw_if( 'right', right, types=(int, float, Decimal) )
             self.left = left
             self.right = right
             return self.left + self.right
@@ -1347,6 +1475,8 @@ class Calculator( ):
             float: Difference.
         """
         try:
+            throw_if( 'left', left, types=(int, float, Decimal) )
+            throw_if( 'right', right, types=(int, float, Decimal) )
             self.left = left
             self.right = right
             return self.left - self.right
@@ -1371,6 +1501,8 @@ class Calculator( ):
             float: Product.
         """
         try:
+            throw_if( 'left', left, types=(int, float, Decimal) )
+            throw_if( 'right', right, types=(int, float, Decimal) )
             self.left = left
             self.right = right
             return self.left * self.right
@@ -1395,6 +1527,8 @@ class Calculator( ):
             float: Quotient.
         """
         try:
+            throw_if( 'left', left, types=(int, float, Decimal) )
+            throw_if( 'right', right, types=(int, float, Decimal) )
             self.left = left
             self.right = right
             return self.left / self.right
@@ -1418,6 +1552,7 @@ class Calculator( ):
             float: Square root.
         """
         try:
+            throw_if( 'value', value, types=(int, float, Decimal) )
             self.value = value
             return math.sqrt( self.value )
         except Exception as exc:
@@ -1441,6 +1576,8 @@ class Calculator( ):
             float: Percentage result.
         """
         try:
+            throw_if( 'value', value, types=(int, float, Decimal) )
+            throw_if( 'percent', percent, types=(int, float, Decimal) )
             self.value = value
             self.percent = percent
             return self.value * self.percent / 100
@@ -1467,7 +1604,7 @@ class Calculator( ):
             ValueError: If the expression contains unsupported nodes.
         """
         try:
-            throw_if( 'expression', expression )
+            throw_if( 'expression', expression, types=(str,) )
             self.expression = expression
             self.tree = ast.parse( self.expression, mode='eval' )
             return float( self.evaluate_node( self.tree.body ) )
@@ -1491,6 +1628,7 @@ class Calculator( ):
             float: Calculated value.
         """
         try:
+            throw_if( 'node', node, types=(ast.AST,) )
             self.node = node
             if isinstance( node, ast.Constant ) and type( node.value ) in (int, float):
                 return node.value
@@ -1536,6 +1674,8 @@ class Calculator( ):
             float: Exponentiation result.
         """
         try:
+            throw_if( 'base', base, types=(int, float, Decimal) )
+            throw_if( 'exponent', exponent, types=(int, float, Decimal) )
             self.base = base
             self.exponent = exponent
             return math.pow( self.base, self.exponent )
@@ -1560,6 +1700,8 @@ class Calculator( ):
             float: Rounded value.
         """
         try:
+            throw_if( 'value', value, types=(int, float, Decimal) )
+            throw_if( 'digits', digits, types=(int,) )
             self.value = value
             self.digits = digits
             return round( self.value, self.digits )
@@ -1580,16 +1722,18 @@ class Shell( ):
 
     Attributes:
         allowed_commands (set[str]): Executable names explicitly permitted by the shell policy.
-        command (list[str] | str): Executable command or program selected for execution.
-        timeout (int): Maximum command execution duration in seconds.
-        cwd (str): Working directory for the launched process.
-        result (subprocess.CompletedProcess | Any): Most recent process execution result.
-        script (str): PowerShell script submitted for execution.
-        path (str | Path): Active local file, document, or database path.
-        usage (Any): Disk usage statistics returned by shutil.
-        process (subprocess.Popen): Process handle retained after launch.
-        memory (Any): Memory statistics returned by psutil.
-        interval (float): Duration for CPU utilization sampling.
+        command (Optional[ Union[ Sequence[ str ], str ] ]): Executable command or program selected for execution.
+        timeout (Optional[ int ]): Maximum command execution duration in seconds.
+        cwd (Optional[ str ]): Working directory for the launched process.
+        result (Optional[ subprocess.CompletedProcess | Any ]): Most recent process execution result.
+        script (Optional[ str ]): PowerShell script submitted for execution.
+        path (Optional[ str | Path ]): Active local file, document, or database path.
+        usage (Optional[ Any ]): Disk usage statistics returned by shutil.
+        process (Optional[ subprocess.Popen ]): Process handle retained after launch.
+        memory (Optional[ Any ]): Memory statistics returned by psutil.
+        interval (Optional[ float ]): Duration for CPU utilization sampling.
+
+        executable (Optional[ str ]): Resolved executable selected by the configured allowlist.
 
     Methods:
         run_command(): Run a permitted executable without shell interpolation.
@@ -1604,16 +1748,17 @@ class Shell( ):
     """
 
     allowed_commands: set[str]
-    command: list[str] | str
-    timeout: int
-    cwd: str
-    result: subprocess.CompletedProcess | Any
-    script: str
-    path: str | Path
-    usage: Any
-    process: subprocess.Popen
-    memory: Any
-    interval: float
+    command: Optional[ Union[ Sequence[ str ], str ] ]
+    timeout: Optional[ int ]
+    cwd: Optional[ str ]
+    result: Optional[ subprocess.CompletedProcess | Any ]
+    script: Optional[ str ]
+    path: Optional[ str | Path ]
+    usage: Optional[ Any ]
+    process: Optional[ subprocess.Popen ]
+    memory: Optional[ Any ]
+    interval: Optional[ float ]
+    executable: Optional[ str ]
 
     def __init__( self, allowed_commands: Sequence[str] = () ) -> None:
         """Configure an optional executable allowlist.
@@ -1628,9 +1773,19 @@ class Shell( ):
             None: Initializes execution policy.
         """
         self.allowed_commands = set( allowed_commands )
+        self.command = None
+        self.timeout = None
+        self.cwd = None
+        self.result = None
+        self.script = None
+        self.path = None
+        self.usage = None
+        self.process = None
+        self.memory = None
+        self.interval = None
+        self.executable = None
 
-    def run_command( self, command: Sequence[str], timeout: int = 30,
-        cwd: str='' ) -> dict[ str, Any ]:
+    def run_command( self, command: Sequence[str], timeout: int = 30, cwd: str='' ) -> dict[ str, Any ]:
         """Run a permitted executable without shell interpolation.
 
         Purpose:
@@ -1648,13 +1803,19 @@ class Shell( ):
             PermissionError: If the executable is not on the allowlist.
         """
         try:
-            throw_if( 'command', command )
-            self.command = list( command )
+            throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
+            throw_if( 'timeout', timeout, types=(int,), minimum=1 )
+            throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
+            self.command = command
             self.timeout = timeout
             self.cwd = cwd
-            if not self.allowed_commands or Path( self.command[ 0 ] ).name not in self.allowed_commands:
+            self.executable = shutil.which( self.command[ 0 ] )
+            permitted = { Path( resolved ).resolve( ) for entry in self.allowed_commands
+                if (resolved := shutil.which( entry )) is not None }
+            if self.executable is None or Path( self.executable ).resolve( ) not in permitted:
                 raise PermissionError( 'Executable is not permitted by the shell policy.' )
-            self.result = subprocess.run( self.command, capture_output=True, text=True,
+            self.executable = str( Path( self.executable ).resolve( ) )
+            self.result = subprocess.run( [ self.executable, *self.command[ 1: ] ], capture_output=True, text=True,
                 timeout=self.timeout, cwd=self.cwd or None, check=False, shell=False )
             return { 'returncode': self.result.returncode, 'stdout': self.result.stdout,
                 'stderr': self.result.stderr }
@@ -1679,7 +1840,8 @@ class Shell( ):
             dict[str, Any]: Process result.
         """
         try:
-            throw_if( 'script', script )
+            throw_if( 'script', script, types=(str,) )
+            throw_if( 'timeout', timeout, types=(int,), minimum=1 )
             self.script = script
             self.timeout = timeout
             require_windows( )
@@ -1705,7 +1867,7 @@ class Shell( ):
             str | None: Resolved path, if present.
         """
         try:
-            throw_if( 'command', command )
+            throw_if( 'command', command, types=(str,) )
             self.command = command
             return shutil.which( self.command )
         except Exception as exc:
@@ -1739,6 +1901,7 @@ class Shell( ):
         Returns:
             dict[str, int]: Capacity, used, and free bytes.
         """
+        throw_if( 'path', path, types=(str, Path) )
         self.path = path
         self.usage = shutil.disk_usage( self.path )
         return { 'total': self.usage.total, 'used': self.usage.used, 'free': self.usage.free }
@@ -1757,12 +1920,17 @@ class Shell( ):
             int: New process identifier.
         """
         try:
-            throw_if( 'command', command )
-            self.command = list( command )
+            throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
+            throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
+            self.command = command
             self.cwd = cwd
-            if not self.allowed_commands or Path( self.command[ 0 ] ).name not in self.allowed_commands:
+            self.executable = shutil.which( self.command[ 0 ] )
+            permitted = { Path( resolved ).resolve( ) for entry in self.allowed_commands
+                if (resolved := shutil.which( entry )) is not None }
+            if self.executable is None or Path( self.executable ).resolve( ) not in permitted:
                 raise PermissionError( 'Executable is not permitted by the shell policy.' )
-            self.process = subprocess.Popen( self.command, cwd=self.cwd or None, shell=False )
+            self.executable = str( Path( self.executable ).resolve( ) )
+            self.process = subprocess.Popen( [ self.executable, *self.command[ 1: ] ], cwd=self.cwd or None, shell=False )
             return self.process.pid
         except Exception as exc:
             exception = Error( exc )
@@ -1810,6 +1978,7 @@ class Shell( ):
         Returns:
             float: CPU utilization percentage.
         """
+        throw_if( 'interval', interval, types=(int, float), minimum=0 )
         self.interval = interval
         import psutil
         return float( psutil.cpu_percent( interval=self.interval ) )
@@ -1823,25 +1992,27 @@ class Excel( ):
 
     Attributes:
         backend (str): Selected file-based, COM, or UI Automation backend.
-        workbook (Any): Current open Excel workbook object.
-        application (Any): COM application or UI automation object owned by this instance.
+        workbook (Optional[ Any ]): Current open Excel workbook object.
+        application (Optional[ Any ]): COM application or UI automation object owned by this instance.
         path (str | Path): Active local file, document, or database path.
-        name (str): Name of the current worksheet, table, or resource.
-        sheet (str): Selected Excel worksheet name.
-        cell (str): A1-style selected cell address.
-        value (Any): Value being read, written, calculated, or searched.
-        address (str): A1-style range address.
-        start_cell (str): Top-left A1-style destination cell.
-        rows (Any): Rows used for a database, spreadsheet, or presentation operation.
-        save_changes (bool): Whether to save pending edits before closing.
-        formula (str): Excel formula, including its leading equals sign.
-        df_data (Any): Pandas DataFrame supplied to the active data operation.
-        include_index (bool): Whether to include a DataFrame index in exported rows.
-        approved (bool): Explicit authorization for a sensitive operation.
-        pdf_path (str): Destination PDF file path.
-        bold (bool): Whether text formatting uses bold weight.
-        number_format (str): Excel display format string applied to cells.
-        anchor (str): Excel destination cell for an embedded chart.
+        name (Optional[ str ]): Name of the current worksheet, table, or resource.
+        sheet (Optional[ str ]): Selected Excel worksheet name.
+        cell (Optional[ str ]): A1-style selected cell address.
+        value (Optional[ Any ]): Value being read, written, calculated, or searched.
+        address (Optional[ str ]): A1-style range address.
+        start_cell (Optional[ str ]): Top-left A1-style destination cell.
+        rows (Optional[ Any ]): Rows used for a database, spreadsheet, or presentation operation.
+        save_changes (Optional[ bool ]): Whether to save pending edits before closing.
+        formula (Optional[ str ]): Excel formula, including its leading equals sign.
+        df_data (Optional[ Any ]): Pandas DataFrame supplied to the active data operation.
+        include_index (Optional[ bool ]): Whether to include a DataFrame index in exported rows.
+        approved (Optional[ bool ]): Explicit authorization for a sensitive operation.
+        pdf_path (Optional[ str ]): Destination PDF file path.
+        bold (Optional[ bool ]): Whether text formatting uses bold weight.
+        number_format (Optional[ str ]): Excel display format string applied to cells.
+        anchor (Optional[ str ]): Excel destination cell for an embedded chart.
+
+        visible (bool): Whether the Office application is visible.
 
     Methods:
         open_workbook(): Open an existing workbook.
@@ -1868,25 +2039,26 @@ class Excel( ):
     """
 
     backend: str
-    workbook: Any
-    application: Any
+    workbook: Optional[ Any ]
+    application: Optional[ Any ]
     path: str | Path
-    name: str
-    sheet: str
-    cell: str
-    value: Any
-    address: str
-    start_cell: str
-    rows: Any
-    save_changes: bool
-    formula: str
-    df_data: Any
-    include_index: bool
-    approved: bool
-    pdf_path: str
-    bold: bool
-    number_format: str
-    anchor: str
+    name: Optional[ str ]
+    sheet: Optional[ str ]
+    cell: Optional[ str ]
+    value: Optional[ Any ]
+    address: Optional[ str ]
+    start_cell: Optional[ str ]
+    rows: Optional[ Any ]
+    save_changes: Optional[ bool ]
+    formula: Optional[ str ]
+    df_data: Optional[ Any ]
+    include_index: Optional[ bool ]
+    approved: Optional[ bool ]
+    pdf_path: Optional[ str ]
+    bold: Optional[ bool ]
+    number_format: Optional[ str ]
+    anchor: Optional[ str ]
+    visible: bool
 
     def __init__( self, backend: str='file' ) -> None:
         """Choose the file or COM backend.
@@ -1904,6 +2076,23 @@ class Excel( ):
         self.workbook = None
         self.application = None
         self.path = ''
+        self.name = None
+        self.sheet = None
+        self.cell = None
+        self.value = None
+        self.address = None
+        self.start_cell = None
+        self.rows = None
+        self.save_changes = None
+        self.formula = None
+        self.df_data = None
+        self.include_index = None
+        self.approved = None
+        self.pdf_path = None
+        self.bold = None
+        self.number_format = None
+        self.anchor = None
+        self.visible = False
 
     def open_workbook( self, path: str, visible: bool=False ) -> None:
         """Open an existing workbook.
@@ -1919,10 +2108,13 @@ class Excel( ):
             None: Holds an open workbook.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+            self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
-                self.application = office_application( 'Excel.Application', visible )
+                self.application = office_application( 'Excel.Application', self.visible )
                 self.workbook = self.application.Workbooks.Open( self.path )
             else:
                 from openpyxl import load_workbook
@@ -1946,8 +2138,11 @@ class Excel( ):
         Returns:
             None: Holds the new workbook.
         """
+        throw_if( 'visible', visible, types=(bool,) )
+        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+        self.visible = visible
         if self.backend == 'com':
-            self.application = office_application( 'Excel.Application', visible )
+            self.application = office_application( 'Excel.Application', self.visible )
             self.workbook = self.application.Workbooks.Add( )
         else:
             from openpyxl import Workbook
@@ -1973,6 +2168,9 @@ class Excel( ):
         Purpose:
             Require an open workbook.
 
+        Returns:
+            None: Completes the requested operation.
+
         Raises:
             RuntimeError: If no workbook is open.
         """
@@ -1992,7 +2190,7 @@ class Excel( ):
             None: Adds a sheet.
         """
         try:
-            throw_if( 'name', name )
+            throw_if( 'name', name, types=(str,) )
             self.name = name
             self.ensure_open( )
             if self.backend == 'com':
@@ -2020,8 +2218,8 @@ class Excel( ):
             Any: Cell value.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'cell', cell )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'cell', cell, types=(str,) )
             self.sheet = sheet
             self.cell = cell
             self.ensure_open( )
@@ -2050,8 +2248,9 @@ class Excel( ):
             None: Updates the cell.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'cell', cell )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'cell', cell, types=(str,) )
+            throw_if( 'value', value, allow_none=True, allow_empty=True )
             self.sheet = sheet
             self.cell = cell
             self.value = value
@@ -2081,8 +2280,8 @@ class Excel( ):
             list[list[Any]]: Cell values organized by row.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'address', address )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
             self.sheet = sheet
             self.address = address
             self.ensure_open( )
@@ -2119,9 +2318,9 @@ class Excel( ):
             None: Updates the selected range.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'start_cell', start_cell )
-            throw_if( 'rows', rows )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'start_cell', start_cell, types=(str,) )
+            throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
             self.sheet = sheet
             self.start_cell = start_cell
             self.rows = [ list( row ) for row in rows ]
@@ -2140,7 +2339,7 @@ class Excel( ):
                 worksheet = self.workbook[ self.sheet ]
                 for i, values in enumerate( self.rows ):
                     for j, value in enumerate( values ):
-                        worksheet.cell( row=row + i, column=start_column + j, value=value )
+                        worksheet.cell( row=row + i, column=start_column + j ).value = value
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -2153,6 +2352,9 @@ class Excel( ):
 
         Purpose:
             Request recalculation with live Excel.
+
+        Returns:
+            None: Completes the requested operation.
 
         Raises:
             NotImplementedError: If using the file backend.
@@ -2174,6 +2376,7 @@ class Excel( ):
         Returns:
             str: Saved file path.
         """
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         self.ensure_open( )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
         throw_if( 'path', self.path )
@@ -2195,6 +2398,7 @@ class Excel( ):
         Returns:
             None: Clears instance references.
         """
+        throw_if( 'save_changes', save_changes, types=(bool,) )
         self.ensure_open( )
         self.save_changes = save_changes
         try:
@@ -2223,9 +2427,9 @@ class Excel( ):
             None: Updates the selected cell.
         """
         try:
-            throw_if( 'formula', formula )
-            throw_if( 'sheet', sheet )
-            throw_if( 'cell', cell )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'cell', cell, types=(str,) )
+            throw_if( 'formula', formula, types=(str,) )
             self.sheet = sheet
             self.cell = cell
             self.formula = formula
@@ -2253,6 +2457,8 @@ class Excel( ):
             pandas.DataFrame: Values with the first row as headers.
         """
         try:
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
             self.sheet = sheet
             self.address = address
             import pandas as pd
@@ -2265,8 +2471,7 @@ class Excel( ):
             exception.method = 'read_dataframe( self, sheet: str, address: str ) -> Any'
             raise exception
 
-    def write_dataframe( self, sheet: str, start_cell: str, df_data: Any,
-        include_index: bool=False ) -> None:
+    def write_dataframe( self, sheet: str, start_cell: str, df_data: Any, include_index: bool=False ) -> None:
         """Write a DataFrame and its column headers to a worksheet.
 
         Purpose:
@@ -2282,7 +2487,12 @@ class Excel( ):
             None: Updates the selected range.
         """
         try:
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'start_cell', start_cell, types=(str,) )
             throw_if( 'df_data', df_data )
+            throw_if( 'include_index', include_index, types=(bool,) )
+            self.sheet = sheet
+            self.start_cell = start_cell
             self.df_data = df_data
             self.include_index = include_index
             self.rows = [ list( self.df_data.columns ) ]
@@ -2291,7 +2501,7 @@ class Excel( ):
                 self.rows[ 0 ].insert( 0, str( self.df_data.index.name or 'Index') )
                 for i, index in enumerate( self.df_data.index ):
                     self.rows[ i + 1 ] = [ index, *self.rows[ i + 1 ] ]
-            self.write_range( sheet, start_cell, self.rows )
+            self.write_range( self.sheet, self.start_cell, self.rows )
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -2331,7 +2541,8 @@ class Excel( ):
             Any: Macro result.
         """
         try:
-            throw_if( 'name', name )
+            throw_if( 'name', name, types=(str,) )
+            throw_if( 'approved', approved, types=(bool,) )
             self.name = name
             self.approved = approved
             self.ensure_open( )
@@ -2360,7 +2571,7 @@ class Excel( ):
             str: PDF path.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.pdf_path = str( Path( path ).resolve( ) )
             self.ensure_open( )
             if self.backend != 'com':
@@ -2389,9 +2600,9 @@ class Excel( ):
             None: Adds the Excel table.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'address', address )
-            throw_if( 'name', name )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
+            throw_if( 'name', name, types=(str,) )
             self.sheet = sheet
             self.address = address
             self.name = name
@@ -2414,8 +2625,7 @@ class Excel( ):
             exception.method = 'create_table( self, sheet: str, address: str, name: str ) -> None'
             raise exception
 
-    def format_range( self, sheet: str, address: str, bold: bool=False,
-        number_format: str='General' ) -> None:
+    def format_range( self, sheet: str, address: str, bold: bool=False, number_format: str='General' ) -> None:
         """Apply bold text and number formats to a worksheet range.
 
         Purpose:
@@ -2431,8 +2641,10 @@ class Excel( ):
             None: Formats the selected range.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'address', address )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
+            throw_if( 'bold', bold, types=(bool,) )
+            throw_if( 'number_format', number_format, types=(str,) )
             self.sheet = sheet
             self.address = address
             self.bold = bold
@@ -2477,8 +2689,9 @@ class Excel( ):
             None: Adds a column chart.
         """
         try:
-            throw_if( 'sheet', sheet )
-            throw_if( 'address', address )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
+            throw_if( 'anchor', anchor, types=(str,) )
             self.sheet = sheet
             self.address = address
             self.anchor = anchor
@@ -2519,19 +2732,21 @@ class Word( ):
 
     Attributes:
         backend (str): Selected file-based, COM, or UI Automation backend.
-        document (Any): Open Word document object.
-        application (Any): COM application or UI automation object owned by this instance.
+        document (Optional[ Any ]): Open Word document object.
+        application (Optional[ Any ]): COM application or UI automation object owned by this instance.
         path (str | Path): Active local file, document, or database path.
-        text (str): Text used in the current document or UI operation.
-        style (str): Word paragraph style identifier.
-        old (str): Text to search for replacement.
-        new (str): Replacement text.
-        path_pdf (str): Word PDF export destination.
-        save_changes (bool): Whether to save pending edits before closing.
-        rows (Any): Rows used for a database, spreadsheet, or presentation operation.
-        columns (Any): Column definitions or table dimensions.
-        image_path (str): Source path of an image inserted into an Office document.
-        value (Any): Value being read, written, calculated, or searched.
+        text (Optional[ str ]): Text used in the current document or UI operation.
+        style (Optional[ str ]): Word paragraph style identifier.
+        old (Optional[ str ]): Text to search for replacement.
+        new (Optional[ str ]): Replacement text.
+        path_pdf (Optional[ str ]): Word PDF export destination.
+        save_changes (Optional[ bool ]): Whether to save pending edits before closing.
+        rows (Optional[ Any ]): Rows used for a database, spreadsheet, or presentation operation.
+        columns (Optional[ Any ]): Column definitions or table dimensions.
+        image_path (Optional[ str ]): Source path of an image inserted into an Office document.
+        value (Optional[ Any ]): Value being read, written, calculated, or searched.
+
+        visible (bool): Whether the Office application is visible.
 
     Methods:
         open_document(): Open a Word document.
@@ -2550,19 +2765,20 @@ class Word( ):
     """
 
     backend: str
-    document: Any
-    application: Any
+    document: Optional[ Any ]
+    application: Optional[ Any ]
     path: str | Path
-    text: str
-    style: str
-    old: str
-    new: str
-    path_pdf: str
-    save_changes: bool
-    rows: Any
-    columns: Any
-    image_path: str
-    value: Any
+    text: Optional[ str ]
+    style: Optional[ str ]
+    old: Optional[ str ]
+    new: Optional[ str ]
+    path_pdf: Optional[ str ]
+    save_changes: Optional[ bool ]
+    rows: Optional[ Any ]
+    columns: Optional[ Any ]
+    image_path: Optional[ str ]
+    value: Optional[ Any ]
+    visible: bool
 
     def __init__( self, backend: str='file' ) -> None:
         """Select the Word backend.
@@ -2580,6 +2796,17 @@ class Word( ):
         self.document = None
         self.application = None
         self.path = ''
+        self.text = None
+        self.style = None
+        self.old = None
+        self.new = None
+        self.path_pdf = None
+        self.save_changes = None
+        self.rows = None
+        self.columns = None
+        self.image_path = None
+        self.value = None
+        self.visible = False
 
     def open_document( self, path: str, visible: bool=False ) -> None:
         """Open a Word document.
@@ -2595,10 +2822,13 @@ class Word( ):
             None: Holds the opened document.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+            self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
-                self.application = office_application( 'Word.Application', visible )
+                self.application = office_application( 'Word.Application', self.visible )
                 self.document = self.application.Documents.Open( self.path )
             else:
                 from docx import Document
@@ -2622,8 +2852,11 @@ class Word( ):
         Returns:
             None: Holds the new document.
         """
+        throw_if( 'visible', visible, types=(bool,) )
+        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+        self.visible = visible
         if self.backend == 'com':
-            self.application = office_application( 'Word.Application', visible )
+            self.application = office_application( 'Word.Application', self.visible )
             self.document = self.application.Documents.Add( )
         else:
             from docx import Document
@@ -2658,7 +2891,8 @@ class Word( ):
             None: Appends text.
         """
         try:
-            throw_if( 'text', text )
+            throw_if( 'text', text, types=(str,) )
+            throw_if( 'style', style, types=(str,), allow_empty=True )
             self.text = text
             self.style = style
             if self.document is None:
@@ -2688,7 +2922,8 @@ class Word( ):
             int: Number of replacements.
         """
         try:
-            throw_if( 'old', old )
+            throw_if( 'old', old, types=(str,) )
+            throw_if( 'new', new, types=(str,), allow_empty=True )
             self.old = old
             self.new = new
             if self.document is None:
@@ -2725,6 +2960,7 @@ class Word( ):
         Returns:
             str: Saved path.
         """
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.document is None:
             raise RuntimeError( 'No document is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -2751,7 +2987,7 @@ class Word( ):
             NotImplementedError: If COM is not selected.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.path_pdf = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.document is None:
                 raise NotImplementedError( 'PDF export requires an open COM Word document.' )
@@ -2776,6 +3012,7 @@ class Word( ):
         Returns:
             None: Releases document state.
         """
+        throw_if( 'save_changes', save_changes, types=(bool,) )
         if self.document is None:
             return
         self.save_changes = save_changes
@@ -2806,10 +3043,10 @@ class Word( ):
             None: Inserts a table.
         """
         try:
+            throw_if( 'rows', rows, types=(int,), minimum=1 )
+            throw_if( 'columns', columns, types=(int,), minimum=1 )
             self.rows = rows
             self.columns = columns
-            if self.rows < 1 or self.columns < 1:
-                raise ValueError( 'Table dimensions must be positive.' )
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
             if self.backend == 'com':
@@ -2838,7 +3075,7 @@ class Word( ):
             None: Adds the image.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.image_path = str( Path( path ).resolve( ) )
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -2866,7 +3103,7 @@ class Word( ):
             bool: True when a match is found.
         """
         try:
-            throw_if( 'value', value )
+            throw_if( 'value', value, types=(str,) )
             self.value = value
             return self.value in self.read_document( )
         except Exception as exc:
@@ -2889,7 +3126,7 @@ class Word( ):
             None: Updates the header.
         """
         try:
-            throw_if( 'text', text )
+            throw_if( 'text', text, types=(str,) )
             self.text = text
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -2919,7 +3156,7 @@ class Word( ):
             None: Updates the footer.
         """
         try:
-            throw_if( 'text', text )
+            throw_if( 'text', text, types=(str,) )
             self.text = text
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -2946,21 +3183,23 @@ class PowerPoint( ):
 
     Attributes:
         backend (str): Selected file-based, COM, or UI Automation backend.
-        presentation (Any): Current open PowerPoint presentation object.
-        application (Any): COM application or UI automation object owned by this instance.
+        presentation (Optional[ Any ]): Current open PowerPoint presentation object.
+        application (Optional[ Any ]): COM application or UI automation object owned by this instance.
         path (str | Path): Active local file, document, or database path.
-        title (str): Current slide, window, or control title.
-        layout (int): PowerPoint slide layout index.
-        pdf_path (str): Destination PDF file path.
-        slide_number (int): One-based slide index.
-        text (str): Text used in the current document or UI operation.
-        bounds (tuple[float, float, float, float]): Text-box position and dimensions measured in inches.
-        image_path (str): Source path of an image inserted into an Office document.
-        left (float): Left arithmetic operand or horizontal slide position.
-        top (float): Vertical slide coordinate measured in inches.
-        width (float): Object or window width.
-        rows (Any): Rows used for a database, spreadsheet, or presentation operation.
-        height (float): Object or window height.
+        title (Optional[ str ]): Current slide, window, or control title.
+        layout (Optional[ int ]): PowerPoint slide layout index.
+        pdf_path (Optional[ str ]): Destination PDF file path.
+        slide_number (Optional[ int ]): One-based slide index.
+        text (Optional[ str ]): Text used in the current document or UI operation.
+        bounds (Optional[ tuple[float, float, float, float] ]): Text-box position and dimensions measured in inches.
+        image_path (Optional[ str ]): Source path of an image inserted into an Office document.
+        left (Optional[ float ]): Left arithmetic operand or horizontal slide position.
+        top (Optional[ float ]): Vertical slide coordinate measured in inches.
+        width (Optional[ float ]): Object or window width.
+        rows (Optional[ Any ]): Rows used for a database, spreadsheet, or presentation operation.
+        height (Optional[ float ]): Object or window height.
+
+        visible (bool): Whether the Office application is visible.
 
     Methods:
         create_presentation(): Create a presentation.
@@ -2977,21 +3216,22 @@ class PowerPoint( ):
     """
 
     backend: str
-    presentation: Any
-    application: Any
+    presentation: Optional[ Any ]
+    application: Optional[ Any ]
     path: str | Path
-    title: str
-    layout: int
-    pdf_path: str
-    slide_number: int
-    text: str
-    bounds: tuple[float, float, float, float]
-    image_path: str
-    left: float
-    top: float
-    width: float
-    rows: Any
-    height: float
+    title: Optional[ str ]
+    layout: Optional[ int ]
+    pdf_path: Optional[ str ]
+    slide_number: Optional[ int ]
+    text: Optional[ str ]
+    bounds: Optional[ tuple[float, float, float, float] ]
+    image_path: Optional[ str ]
+    left: Optional[ float ]
+    top: Optional[ float ]
+    width: Optional[ float ]
+    rows: Optional[ Any ]
+    height: Optional[ float ]
+    visible: bool
 
     def __init__( self, backend: str='file' ) -> None:
         """Select the presentation backend.
@@ -3009,6 +3249,19 @@ class PowerPoint( ):
         self.presentation = None
         self.application = None
         self.path = ''
+        self.title = None
+        self.layout = None
+        self.pdf_path = None
+        self.slide_number = None
+        self.text = None
+        self.bounds = None
+        self.image_path = None
+        self.left = None
+        self.top = None
+        self.width = None
+        self.rows = None
+        self.height = None
+        self.visible = False
 
     def create_presentation( self, visible: bool=False ) -> None:
         """Create a presentation.
@@ -3022,8 +3275,11 @@ class PowerPoint( ):
         Returns:
             None: Holds the presentation.
         """
+        throw_if( 'visible', visible, types=(bool,) )
+        throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+        self.visible = visible
         if self.backend == 'com':
-            self.application = office_application( 'PowerPoint.Application', visible )
+            self.application = office_application( 'PowerPoint.Application', self.visible )
             self.presentation = self.application.Presentations.Add( )
         else:
             from pptx import Presentation
@@ -3043,10 +3299,13 @@ class PowerPoint( ):
             None: Holds the presentation.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
+            self.visible = visible
             self.path = str( Path( path ).resolve( ) )
             if self.backend == 'com':
-                self.application = office_application( 'PowerPoint.Application', visible )
+                self.application = office_application( 'PowerPoint.Application', self.visible )
                 self.presentation = self.application.Presentations.Open( self.path )
             else:
                 from pptx import Presentation
@@ -3086,7 +3345,8 @@ class PowerPoint( ):
             int: One-based slide number.
         """
         try:
-            throw_if( 'title', title )
+            throw_if( 'title', title, types=(str,) )
+            throw_if( 'layout', layout, types=(int,), minimum=0 )
             self.title = title
             self.layout = layout
             if self.presentation is None:
@@ -3117,6 +3377,7 @@ class PowerPoint( ):
         Returns:
             str: Saved path.
         """
+        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.presentation is None:
             raise RuntimeError( 'No presentation is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -3140,7 +3401,7 @@ class PowerPoint( ):
             str: Destination path.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.pdf_path = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.presentation is None:
                 raise NotImplementedError( 'PDF export requires an open COM PowerPoint presentation.' )
@@ -3173,8 +3434,7 @@ class PowerPoint( ):
                 self.application.Quit( )
                 self.application = None
 
-    def add_text( self, slide_number: int, text: str, left: float = 1.0,
-        top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None:
+    def add_text( self, slide_number: int, text: str, left: float = 1.0, top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None:
         """Add positioned text to a slide, using inches for coordinates.
 
         Purpose:
@@ -3192,10 +3452,19 @@ class PowerPoint( ):
             None: Adds a text box.
         """
         try:
-            throw_if( 'text', text )
+            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'text', text, types=(str,) )
+            throw_if( 'left', left, types=(int, float) )
+            throw_if( 'top', top, types=(int, float) )
+            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
+            throw_if( 'height', height, types=(int, float), minimum=0.000001 )
+            self.left = left
+            self.top = top
+            self.width = width
+            self.height = height
             self.slide_number = slide_number
             self.text = text
-            self.bounds = (left, top, width, height)
+            self.bounds = (self.left, self.top, self.width, self.height)
             if self.presentation is None:
                 raise RuntimeError( 'No presentation is open.' )
             if self.backend == 'com':
@@ -3214,8 +3483,7 @@ class PowerPoint( ):
             exception.method = 'add_text( self, **args ) -> None'
             raise exception
 
-    def add_image( self, slide_number: int, path: str, left: float = 1.0,
-        top: float = 1.0, width: float = 4.0 ) -> None:
+    def add_image( self, slide_number: int, path: str, left: float = 1.0, top: float = 1.0, width: float = 4.0 ) -> None:
         """Insert a local image on a slide.
 
         Purpose:
@@ -3232,7 +3500,11 @@ class PowerPoint( ):
             None: Adds the image.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'left', left, types=(int, float) )
+            throw_if( 'top', top, types=(int, float) )
+            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
             self.slide_number = slide_number
             self.image_path = str( Path( path ).resolve( ) )
             self.left = left
@@ -3269,6 +3541,7 @@ class PowerPoint( ):
             None: Removes the selected slide.
         """
         try:
+            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
             self.slide_number = slide_number
             if self.presentation is None:
                 raise RuntimeError( 'No presentation is open.' )
@@ -3287,9 +3560,7 @@ class PowerPoint( ):
             exception.method = 'delete_slide( self, slide_number: int ) -> None'
             raise exception
 
-    def add_table( self, slide_number: int, rows: Sequence[Sequence[Any]],
-        left: float = 1.0, top: float = 1.0, width: float = 8.0,
-        height: float = 3.0 ) -> None:
+    def add_table( self, slide_number: int, rows: Sequence[Sequence[Any]], left: float = 1.0, top: float = 1.0, width: float = 8.0, height: float = 3.0 ) -> None:
         """Insert a rectangular table on a slide.
 
         Purpose:
@@ -3307,7 +3578,12 @@ class PowerPoint( ):
             None: Adds the table.
         """
         try:
-            throw_if( 'rows', rows )
+            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
+            throw_if( 'left', left, types=(int, float) )
+            throw_if( 'top', top, types=(int, float) )
+            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
+            throw_if( 'height', height, types=(int, float), minimum=0.000001 )
             self.slide_number = slide_number
             self.rows = [ list( row ) for row in rows ]
             self.left = left
@@ -3350,20 +3626,20 @@ class Outlook( ):
         desktop-application backends without requiring a cloud-model API key.
 
     Attributes:
-        application (Any): COM application or UI automation object owned by this instance.
-        namespace (Any): MAPI namespace obtained from the Outlook COM application.
-        folder (str): Selected Outlook default mailbox folder.
-        limit (int): Maximum number of returned or scanned Outlook items.
-        entry_id (str): Outlook item identifier.
-        recipient (str): Message recipient address.
-        subject (str): Mail or calendar appointment subject.
-        body (str): Plain-text Outlook message body.
-        approved (bool): Explicit authorization for a sensitive operation.
-        start (str): Appointment start timestamp.
-        end (str): Appointment end timestamp.
-        location (str): Appointment location.
-        phrase (str): Case-folded term used for Outlook message searching.
-        directory (Path): Selected filesystem directory.
+        application (Optional[ Any ]): COM application or UI automation object owned by this instance.
+        namespace (Optional[ Any ]): MAPI namespace obtained from the Outlook COM application.
+        folder (Optional[ str ]): Selected Outlook default mailbox folder.
+        limit (Optional[ int ]): Maximum number of returned or scanned Outlook items.
+        entry_id (Optional[ str ]): Outlook item identifier.
+        recipient (Optional[ str ]): Message recipient address.
+        subject (Optional[ str ]): Mail or calendar appointment subject.
+        body (Optional[ str ]): Plain-text Outlook message body.
+        approved (Optional[ bool ]): Explicit authorization for a sensitive operation.
+        start (Optional[ str ]): Appointment start timestamp.
+        end (Optional[ str ]): Appointment end timestamp.
+        location (Optional[ str ]): Appointment location.
+        phrase (Optional[ str ]): Case-folded term used for Outlook message searching.
+        directory (Optional[ Path ]): Selected filesystem directory.
 
     Methods:
         connect(): Connect to the default Outlook MAPI profile.
@@ -3378,25 +3654,44 @@ class Outlook( ):
         save_attachments(): Save a message's attachments to an existing local directory.
     """
 
-    application: Any
-    namespace: Any
-    folder: str
-    limit: int
-    entry_id: str
-    recipient: str
-    subject: str
-    body: str
-    approved: bool
-    start: str
-    end: str
-    location: str
-    phrase: str
-    directory: Path
+    application: Optional[ Any ]
+    namespace: Optional[ Any ]
+    folder: Optional[ str ]
+    limit: Optional[ int ]
+    entry_id: Optional[ str ]
+    recipient: Optional[ str ]
+    subject: Optional[ str ]
+    body: Optional[ str ]
+    approved: Optional[ bool ]
+    start: Optional[ str ]
+    end: Optional[ str ]
+    location: Optional[ str ]
+    phrase: Optional[ str ]
+    directory: Optional[ Path ]
 
     def __init__( self ) -> None:
-        """Initialize Outlook state without launching the application."""
+        """Initialize Outlook state without launching the application.
+
+        Purpose:
+            Initializes the local Outlook session and operation fields without opening Outlook.
+
+        Returns:
+            None: Initializes the instance.
+        """
         self.application = None
         self.namespace = None
+        self.folder = None
+        self.limit = None
+        self.entry_id = None
+        self.recipient = None
+        self.subject = None
+        self.body = None
+        self.approved = None
+        self.start = None
+        self.end = None
+        self.location = None
+        self.phrase = None
+        self.directory = None
 
     def connect( self ) -> None:
         """Connect to the default Outlook MAPI profile.
@@ -3422,6 +3717,7 @@ class Outlook( ):
         Returns:
             list[str]: Folder names.
         """
+        throw_if( 'folder', folder, types=(str,), choices=('Inbox', 'Sent', 'Drafts', 'Calendar') )
         self.folder = folder
         if self.namespace is None:
             self.connect( )
@@ -3443,9 +3739,8 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Message summaries.
         """
+        throw_if( 'limit', limit, types=(int,), minimum=1 )
         self.limit = limit
-        if self.limit < 1:
-            raise ValueError( 'limit must be positive.' )
         if self.namespace is None:
             self.connect( )
         items = self.namespace.GetDefaultFolder( 6 ).Items
@@ -3472,7 +3767,7 @@ class Outlook( ):
             dict[str, str]: Subject, body, and sender.
         """
         try:
-            throw_if( 'entry_id', entry_id )
+            throw_if( 'entry_id', entry_id, types=(str,) )
             self.entry_id = entry_id
             if self.namespace is None:
                 self.connect( )
@@ -3503,8 +3798,9 @@ class Outlook( ):
             str: Draft entry ID.
         """
         try:
-            throw_if( 'recipient', recipient )
-            throw_if( 'subject', subject )
+            throw_if( 'recipient', recipient, types=(str,) )
+            throw_if( 'subject', subject, types=(str,) )
+            throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
             self.body = body
@@ -3540,7 +3836,8 @@ class Outlook( ):
             PermissionError: If send approval is absent.
         """
         try:
-            throw_if( 'entry_id', entry_id )
+            throw_if( 'entry_id', entry_id, types=(str,) )
+            throw_if( 'approved', approved, types=(bool,) )
             self.entry_id = entry_id
             self.approved = approved
             if not self.approved:
@@ -3558,8 +3855,7 @@ class Outlook( ):
             exception.method = 'send_message( self, entry_id: str, approved: bool=False ) -> None'
             raise exception
 
-    def create_appointment( self, subject: str, start: str, end: str,
-        location: str='' ) -> str:
+    def create_appointment( self, subject: str, start: str, end: str, location: str='' ) -> str:
         """Save an Outlook calendar appointment without inviting attendees.
 
         Purpose:
@@ -3575,9 +3871,10 @@ class Outlook( ):
             str: Saved appointment entry ID.
         """
         try:
-            throw_if( 'subject', subject )
-            throw_if( 'start', start )
-            throw_if( 'end', end )
+            throw_if( 'subject', subject, types=(str,) )
+            throw_if( 'start', start, types=(str,) )
+            throw_if( 'end', end, types=(str,) )
+            throw_if( 'location', location, types=(str,), allow_empty=True )
             self.subject = subject
             self.start = start
             self.end = end
@@ -3612,12 +3909,13 @@ class Outlook( ):
             list[dict[str, str]]: Matching message summaries.
         """
         try:
-            throw_if( 'phrase', phrase )
-            self.phrase = phrase.casefold( )
+            throw_if( 'phrase', phrase, types=(str,) )
+            throw_if( 'limit', limit, types=(int,), minimum=1 )
+            self.phrase = phrase
             self.limit = limit
             messages = self.list_messages( self.limit )
-            return [ message for message in messages if self.phrase in
-                message[ 'subject' ].casefold( ) or self.phrase in message[ 'sender' ].casefold( ) ]
+            return [ message for message in messages if self.phrase.casefold( ) in
+                message[ 'subject' ].casefold( ) or self.phrase.casefold( ) in message[ 'sender' ].casefold( ) ]
         except Exception as exc:
             exception = Error( exc )
             exception.module = 'loco'
@@ -3637,9 +3935,8 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Calendar appointment summaries.
         """
+        throw_if( 'limit', limit, types=(int,), minimum=1 )
         self.limit = limit
-        if self.limit < 1:
-            raise ValueError( 'limit must be positive.' )
         if self.namespace is None:
             self.connect( )
         items = self.namespace.GetDefaultFolder( 9 ).Items
@@ -3668,8 +3965,8 @@ class Outlook( ):
             list[str]: Saved attachment paths.
         """
         try:
-            throw_if( 'entry_id', entry_id )
-            throw_if( 'directory', directory )
+            throw_if( 'entry_id', entry_id, types=(str,) )
+            throw_if( 'directory', directory, types=(str,) )
             self.entry_id = entry_id
             self.directory = Path( directory ).resolve( )
             if not self.directory.is_dir( ):
@@ -3706,14 +4003,14 @@ class Windows( ):
 
     Attributes:
         backend (str): Selected file-based, COM, or UI Automation backend.
-        application (Any): COM application or UI automation object owned by this instance.
-        window (Any): Selected Windows top-level UI Automation window.
-        title (str): Current slide, window, or control title.
-        control_type (str): UI Automation category of the selected control.
-        text (str): Text used in the current document or UI operation.
-        path (str | Path): Active local file, document, or database path.
-        width (float): Object or window width.
-        height (float): Object or window height.
+        application (Optional[ Any ]): COM application or UI automation object owned by this instance.
+        window (Optional[ Any ]): Selected Windows top-level UI Automation window.
+        title (Optional[ str ]): Current slide, window, or control title.
+        control_type (Optional[ str ]): UI Automation category of the selected control.
+        text (Optional[ str ]): Text used in the current document or UI operation.
+        path (Optional[ str | Path ]): Active local file, document, or database path.
+        width (Optional[ float ]): Object or window width.
+        height (Optional[ float ]): Object or window height.
 
     Methods:
         list_windows(): List visible top-level window titles.
@@ -3731,14 +4028,14 @@ class Windows( ):
     """
 
     backend: str
-    application: Any
-    window: Any
-    title: str
-    control_type: str
-    text: str
-    path: str | Path
-    width: float
-    height: float
+    application: Optional[ Any ]
+    window: Optional[ Any ]
+    title: Optional[ str ]
+    control_type: Optional[ str ]
+    text: Optional[ str ]
+    path: Optional[ str | Path ]
+    width: Optional[ int ]
+    height: Optional[ int ]
 
     def __init__( self, backend: str='uia' ) -> None:
         """Select a pywinauto backend.
@@ -3755,6 +4052,12 @@ class Windows( ):
         self.backend = backend
         self.application = None
         self.window = None
+        self.title = None
+        self.control_type = None
+        self.text = None
+        self.path = None
+        self.width = None
+        self.height = None
 
     def list_windows( self ) -> list[str]:
         """List visible top-level window titles.
@@ -3765,6 +4068,7 @@ class Windows( ):
         Returns:
             list[str]: Window captions.
         """
+        throw_if( 'backend', self.backend, types=(str,), choices=('uia', 'win32') )
         require_windows( )
         from pywinauto import Desktop
         return [ item.window_text( ) for item in Desktop( backend=self.backend ).windows( )
@@ -3783,7 +4087,8 @@ class Windows( ):
             None: Stores the window proxy.
         """
         try:
-            throw_if( 'title', title )
+            throw_if( 'title', title, types=(str,) )
+            throw_if( 'backend', self.backend, types=(str,), choices=('uia', 'win32') )
             self.title = title
             require_windows( )
             from pywinauto import Desktop
@@ -3823,7 +4128,8 @@ class Windows( ):
             None: Invokes the control.
         """
         try:
-            throw_if( 'title', title )
+            throw_if( 'title', title, types=(str,) )
+            throw_if( 'control_type', control_type, types=(str,) )
             self.title = title
             self.control_type = control_type
             if self.window is None:
@@ -3850,7 +4156,8 @@ class Windows( ):
             None: Updates the control.
         """
         try:
-            throw_if( 'title', title )
+            throw_if( 'title', title, types=(str,) )
+            throw_if( 'text', text, types=(str,), allow_empty=True )
             self.title = title
             self.text = text
             if self.window is None:
@@ -3876,7 +4183,7 @@ class Windows( ):
             str: Saved image path.
         """
         try:
-            throw_if( 'path', path )
+            throw_if( 'path', path, types=(str, Path) )
             self.path = str( Path( path ).resolve( ) )
             if self.window is None:
                 raise RuntimeError( 'No window has been selected.' )
@@ -3903,7 +4210,8 @@ class Windows( ):
             str: Control text.
         """
         try:
-            throw_if( 'title', title )
+            throw_if( 'title', title, types=(str,) )
+            throw_if( 'control_type', control_type, types=(str,) )
             self.title = title
             self.control_type = control_type
             if self.window is None:
@@ -3971,10 +4279,10 @@ class Windows( ):
             None: Resizes the window.
         """
         try:
+            throw_if( 'width', width, types=(int,), minimum=1 )
+            throw_if( 'height', height, types=(int,), minimum=1 )
             self.width = width
             self.height = height
-            if self.width < 1 or self.height < 1:
-                raise ValueError( 'Window dimensions must be positive.' )
             if self.window is None:
                 raise RuntimeError( 'No window has been selected.' )
             self.window.move_window( width=self.width, height=self.height )
@@ -4042,6 +4350,8 @@ class Tools( ):
         subject (Optional[str]): Outlook draft subject.
         body (Optional[str]): Outlook draft body, including an empty string.
         operation (Optional[Callable]): Callable inspected for JSON Schema generation.
+
+        parameters (Optional[ list[Any] ]): Parsed SQLite positional parameters.
 
     Methods:
         get_files: Creates a rooted filesystem instance.
@@ -4113,6 +4423,7 @@ class Tools( ):
     subject: Optional[ str ]
     body: Optional[ str ]
     operation: Optional[ Callable ]
+    parameters: Optional[ list[Any] ]
 
     def __init__( self ) -> None:
         """Initialize local tool argument and workspace state.
@@ -4154,6 +4465,7 @@ class Tools( ):
         self.subject = None
         self.body = None
         self.operation = None
+        self.parameters = None
 
     def get_files( self ) -> File:
         """Create a filesystem instance restricted to the current host workspace.
@@ -4188,6 +4500,8 @@ class Tools( ):
             PermissionError: If the supplied path is absolute.
             Error: If the path cannot be resolved within the workspace.
         """
+        if self.path is None:
+            raise RuntimeError( 'No workspace path has been selected.' )
         if Path( self.path ).is_absolute( ):
             raise PermissionError( 'Only workspace-relative paths are allowed.' )
         return str( self.get_files( ).resolve( self.path ) )
@@ -4232,6 +4546,9 @@ class Tools( ):
         Purpose:
             Checks the current host write authorization at execution time.
 
+        Returns:
+            None: Completes the requested operation.
+
         Raises:
             PermissionError: If local writes have not been enabled.
         """
@@ -4244,6 +4561,9 @@ class Tools( ):
         Purpose:
             Checks the current host Outlook authorization at execution time.
 
+        Returns:
+            None: Completes the requested operation.
+
         Raises:
             PermissionError: If Outlook access has not been enabled.
         """
@@ -4255,6 +4575,9 @@ class Tools( ):
 
         Purpose:
             Checks the current host desktop authorization at execution time.
+
+        Returns:
+            None: Completes the requested operation.
 
         Raises:
             PermissionError: If desktop inspection has not been enabled.
@@ -4272,15 +4595,14 @@ class Tools( ):
             expression (str): A restricted arithmetic expression.
 
         Returns:
-            float: Result of the local operation.
+            float: Evaluated arithmetic result.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'expression', expression, valid=isinstance( expression, str ) )
+            throw_if( 'expression', expression, types=(str,) )
             self.expression = expression
             return Calculator( ).evaluate_expression( self.expression )
         except (ValueError, TypeError, OSError, Error):
@@ -4291,7 +4613,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_calculate( self, **args ) -> float'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_percentage( self, value: float, percent: float ) -> float:
         """Calculate a percentage of a numeric value.
@@ -4304,16 +4626,15 @@ class Tools( ):
             percent (float): Percentage of the base value.
 
         Returns:
-            float: Result of the local operation.
+            float: Percentage of the base value.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'value', value, valid=isinstance( value, (int, float) ) and not isinstance( value, bool ) )
-            throw_if( 'percent', percent, valid=isinstance( percent, (int, float) ) and not isinstance( percent, bool ) )
+            throw_if( 'value', value, types=(int, float) )
+            throw_if( 'percent', percent, types=(int, float) )
             self.value = value
             self.percent = percent
             return Calculator( ).percentage( self.value, self.percent )
@@ -4325,7 +4646,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_percentage( self, **args ) -> float'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_file_list( self, directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
         """List files inside the approved local workspace.
@@ -4339,17 +4660,18 @@ class Tools( ):
             recursive (bool): Whether to search subdirectories.
 
         Returns:
-            list[str]: Result of the local operation.
+            list[str]: Sorted matching workspace file paths.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'directory', directory, valid=isinstance( directory, str ) )
-            throw_if( 'pattern', pattern, valid=isinstance( pattern, str ) )
-            throw_if( 'recursive', recursive, valid=isinstance( recursive, bool ) )
+            throw_if( 'directory', directory, types=(str,) )
+            throw_if( 'pattern', pattern, types=(str,) )
+            throw_if( 'recursive', recursive, types=(bool,) )
             self.directory = directory
             self.pattern = pattern
             self.recursive = recursive
@@ -4364,7 +4686,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_file_list( self, **args ) -> list[str]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_file_read( self, path: str ) -> str:
         """Read a small text file from the approved local workspace.
@@ -4376,15 +4698,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: Contents of the permitted text file.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             resolved = self.resolve_path( )
             if Path( resolved ).stat( ).st_size > 1048576:
@@ -4398,7 +4721,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_file_read( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_file_exists( self, path: str ) -> bool:
         """Check whether an approved workspace path exists.
@@ -4410,15 +4733,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            bool: Result of the local operation.
+            bool: Whether the permitted path exists.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             resolved = self.resolve_path( )
             return self.files.exists( resolved )
@@ -4430,7 +4754,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_file_exists( self, **args ) -> bool'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_file_info( self, path: str ) -> str:
         """Return JSON metadata for an approved workspace path.
@@ -4442,15 +4766,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON object containing filesystem metadata.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             resolved = self.resolve_path( )
             return json.dumps( self.files.get_info( resolved ), default=str )
@@ -4462,7 +4787,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_file_info( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_file_hash( self, path: str ) -> str:
         """Calculate the SHA-256 digest of a local file.
@@ -4474,15 +4799,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: Hexadecimal SHA-256 file digest.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             resolved = self.resolve_path( )
             return self.files.calculate_hash( resolved )
@@ -4494,7 +4820,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_file_hash( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_sqlite_tables( self, path: str ) -> list[str]:
         """List tables in an existing SQLite database.
@@ -4506,15 +4832,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            list[str]: Result of the local operation.
+            list[str]: Names of non-system SQLite tables.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             database = Data( self.resolve_existing_path( ), read_only=True )
             try:
@@ -4529,7 +4856,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_sqlite_tables( self, **args ) -> list[str]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_sqlite_schema( self, path: str, table: str ) -> str:
         """Return JSON column metadata for an SQLite table.
@@ -4542,16 +4869,17 @@ class Tools( ):
             table (str): SQLite table name.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON array of SQLite column metadata.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'table', table, valid=isinstance( table, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'table', table, types=(str,) )
             self.path = path
             self.table = table
             database = Data( self.resolve_existing_path( ), read_only=True )
@@ -4567,7 +4895,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_sqlite_schema( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_sqlite_query( self, path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
         """Execute a read-only SELECT query against an SQLite database.
@@ -4582,29 +4910,29 @@ class Tools( ):
             max_rows (int): Maximum returned rows (1–200).
 
         Returns:
-            str: Result of the local operation.
+            str: JSON array of up to max_rows records.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'sql', sql, valid=isinstance( sql, str ) )
-            throw_if( 'parameters_json', parameters_json, valid=isinstance( parameters_json, str ) )
-            throw_if( 'max_rows', max_rows, valid=type( max_rows ) is int and 1 <= max_rows <= 200 )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'parameters_json', parameters_json, types=(str,) )
+            throw_if( 'max_rows', max_rows, types=(int,), minimum=1, maximum=200 )
             self.path = path
             self.sql = sql
             self.parameters_json = parameters_json
             self.max_rows = max_rows
-            parameters = json.loads( self.parameters_json )
-            if not isinstance( parameters, list ):
-                raise ValueError( 'parameters_json must be an array.' )
+            self.parameters = json.loads( self.parameters_json )
+            throw_if( 'parameters_json', self.parameters, types=(list,), allow_empty=True )
             database = Data( self.resolve_existing_path( ), read_only=True )
             try:
-                rows = database.execute_query( self.sql, parameters )
-                return json.dumps( rows[ :self.max_rows ], default=str )
+                rows = database.execute_query( self.sql, self.parameters, max_rows=self.max_rows )
+                return json.dumps( rows, default=str )
             finally:
                 database.close( )
         except (ValueError, TypeError, OSError, Error):
@@ -4615,7 +4943,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_sqlite_query( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_excel_sheets( self, path: str ) -> list[str]:
         """List worksheets in an existing Excel workbook.
@@ -4627,15 +4955,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            list[str]: Result of the local operation.
+            list[str]: Worksheet names.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             excel = Excel( backend='file' )
             try:
@@ -4652,7 +4981,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_excel_sheets( self, **args ) -> list[str]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_excel_cell( self, path: str, sheet: str, cell: str ) -> str:
         """Read a single Excel cell as JSON.
@@ -4666,17 +4995,18 @@ class Tools( ):
             cell (str): Excel A1 cell address.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON representation of the requested cell.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
-            throw_if( 'cell', cell, valid=isinstance( cell, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'cell', cell, types=(str,) )
             self.path = path
             self.sheet = sheet
             self.cell = cell
@@ -4695,7 +5025,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_excel_cell( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_excel_range( self, path: str, sheet: str, address: str ) -> str:
         """Read a bounded Excel range as JSON.
@@ -4709,26 +5039,31 @@ class Tools( ):
             address (str): Excel A1 range address.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON array of rows from the requested range.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
-            throw_if( 'address', address, valid=isinstance( address, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'address', address, types=(str,) )
+            from openpyxl.utils.cell import range_boundaries
             self.path = path
             self.sheet = sheet
             self.address = address
+            min_col, min_row, max_col, max_row = range_boundaries( self.address )
+            if None in (min_col, min_row, max_col, max_row) or not (1 <= min_col <= max_col <= 16384 and 1 <= min_row <= max_row <= 1048576):
+                raise ValueError( 'Use a valid rectangular Excel A1 address.' )
+            throw_if( 'range rows', max_row - min_row + 1, types=(int,), maximum=500 )
+            throw_if( 'range columns', max_col - min_col + 1, types=(int,), maximum=50 )
             excel = Excel( backend='file' )
             try:
                 excel.open_workbook( self.resolve_existing_path( ) )
                 rows = excel.read_range( self.sheet, self.address )
-                if len( rows ) > 500 or any( len( row ) > 50 for row in rows ):
-                    raise ValueError( 'Excel range exceeds 500 rows or 50 columns.' )
                 return json.dumps( rows, default=str )
             finally:
                 if excel.workbook is not None:
@@ -4741,7 +5076,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_excel_range( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_excel_write_range( self, path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
         """Write an Excel range and save the existing workbook.
@@ -4756,18 +5091,22 @@ class Tools( ):
             rows (list[list[str | int | float | bool | None]]): Rows of primitive Excel cell values.
 
         Returns:
-            str: Result of the local operation.
+            str: Saved workbook path.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
-            throw_if( 'start_cell', start_cell, valid=isinstance( start_cell, str ) )
-            throw_if( 'rows', rows, valid=isinstance( rows, list ) and 1 <= len( rows ) <= 500 and all( isinstance( row, list ) and 1 <= len( row ) <= 50 and all( cell is None or isinstance( cell, (str, int, float, bool) ) for cell in row ) for row in rows ) and all( len( row ) == len( rows[ 0 ] ) for row in rows ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'start_cell', start_cell, types=(str,) )
+            throw_if( 'rows', rows, types=(list,), max_length=500, item_types=(list,) )
+            throw_if( 'columns', rows[ 0 ], types=(list,), max_length=50 )
+            for row in rows:
+                throw_if( 'row', row, types=(list,), min_length=len( rows[ 0 ] ), max_length=len( rows[ 0 ] ), item_types=(str, int, float, bool, type( None )) )
             self.path = path
             self.sheet = sheet
             self.start_cell = start_cell
@@ -4789,7 +5128,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_excel_write_range( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_word_read( self, path: str ) -> str:
         """Read up to 100000 characters from an existing Word document.
@@ -4801,15 +5140,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: Document text, truncated to 100,000 characters.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             word = Word( backend='file' )
             try:
@@ -4826,7 +5166,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_word_read( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_word_create( self, path: str, text: str ) -> str:
         """Create a new Word document without overwriting another file.
@@ -4839,16 +5179,17 @@ class Tools( ):
             text (str): Text to insert into the target document or slide.
 
         Returns:
-            str: Result of the local operation.
+            str: Created document path.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'text', text, valid=isinstance( text, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'text', text, types=(str,) )
             self.path = path
             self.text = text
             self.require_write( )
@@ -4869,7 +5210,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_word_create( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_word_append( self, path: str, text: str ) -> str:
         """Append text to an existing Word document and save it.
@@ -4882,16 +5223,17 @@ class Tools( ):
             text (str): Text to insert into the target document or slide.
 
         Returns:
-            str: Result of the local operation.
+            str: Saved document path.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'text', text, valid=isinstance( text, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'text', text, types=(str,) )
             self.path = path
             self.text = text
             self.require_write( )
@@ -4911,7 +5253,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_word_append( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_word_replace( self, path: str, old: str, new: str ) -> int:
         """Replace text in an existing Word document and save changes.
@@ -4925,17 +5267,18 @@ class Tools( ):
             new (str): Replacement text.
 
         Returns:
-            int: Result of the local operation.
+            int: Number of replaced occurrences.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'old', old, valid=isinstance( old, str ) )
-            throw_if( 'new', new, valid=isinstance( new, str ), allow_empty=True )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'old', old, types=(str,) )
+            throw_if( 'new', new, types=(str,), allow_empty=True )
             self.path = path
             self.old = old
             self.new = new
@@ -4958,7 +5301,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_word_replace( self, **args ) -> int'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_slides_create( self, path: str ) -> str:
         """Create a new PowerPoint presentation without overwriting an existing file.
@@ -4970,15 +5313,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: Created presentation path.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             self.require_write( )
             destination = self.resolve_new_path( )
@@ -4997,7 +5341,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_slides_create( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_slides_add_slide( self, path: str, title: str ) -> int:
         """Add a titled slide to an existing PowerPoint presentation.
@@ -5010,16 +5354,17 @@ class Tools( ):
             title (str): PowerPoint slide title or window title.
 
         Returns:
-            int: Result of the local operation.
+            int: One-based number of the added slide.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'title', title, valid=isinstance( title, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'title', title, types=(str,) )
             self.path = path
             self.title = title
             self.require_write( )
@@ -5040,7 +5385,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_slides_add_slide( self, **args ) -> int'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_slides_add_text( self, path: str, slide_number: int, text: str ) -> str:
         """Add text to an existing PowerPoint slide and save.
@@ -5054,17 +5399,18 @@ class Tools( ):
             text (str): Text to insert into the target document or slide.
 
         Returns:
-            str: Result of the local operation.
+            str: Saved presentation path.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If workspace access or host write authorization is absent.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
-            throw_if( 'slide_number', slide_number, valid=type( slide_number ) is int and slide_number >= 1 )
-            throw_if( 'text', text, valid=isinstance( text, str ) )
+            throw_if( 'path', path, types=(str,) )
+            throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
+            throw_if( 'text', text, types=(str,) )
             self.path = path
             self.slide_number = slide_number
             self.text = text
@@ -5085,7 +5431,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_slides_add_text( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_outlook_messages( self, limit: int = 20 ) -> str:
         """List recent messages from the local Outlook profile.
@@ -5097,15 +5443,16 @@ class Tools( ):
             limit (int): Maximum number of Outlook messages to scan.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON array of recent Inbox message summaries.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'limit', limit, valid=type( limit ) is int and 1 <= limit <= 50 )
+            throw_if( 'limit', limit, types=(int,), minimum=1, maximum=50 )
             self.limit = limit
             self.require_outlook( )
             outlook = Outlook( )
@@ -5119,7 +5466,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_outlook_messages( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_outlook_search( self, phrase: str, limit: int = 50 ) -> str:
         """Search recent Outlook messages for a phrase.
@@ -5132,16 +5479,17 @@ class Tools( ):
             limit (int): Maximum number of Outlook messages to scan.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON array of matching message summaries.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'phrase', phrase, valid=isinstance( phrase, str ) )
-            throw_if( 'limit', limit, valid=type( limit ) is int and 1 <= limit <= 100 )
+            throw_if( 'phrase', phrase, types=(str,) )
+            throw_if( 'limit', limit, types=(int,), minimum=1, maximum=100 )
             self.phrase = phrase
             self.limit = limit
             self.require_outlook( )
@@ -5156,7 +5504,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_outlook_search( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_outlook_read( self, entry_id: str ) -> str:
         """Read a message from the local Outlook profile.
@@ -5168,15 +5516,16 @@ class Tools( ):
             entry_id (str): Outlook message identifier.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON object containing message subject, body and sender.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'entry_id', entry_id, valid=isinstance( entry_id, str ) )
+            throw_if( 'entry_id', entry_id, types=(str,) )
             self.entry_id = entry_id
             self.require_outlook( )
             outlook = Outlook( )
@@ -5190,7 +5539,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_outlook_read( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_outlook_draft( self, recipient: str, subject: str, body: str ) -> str:
         """Create an Outlook draft without sending it.
@@ -5204,17 +5553,18 @@ class Tools( ):
             body (str): Draft message body.
 
         Returns:
-            str: Result of the local operation.
+            str: Saved draft entry identifier; no message is sent.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'recipient', recipient, valid=isinstance( recipient, str ) )
-            throw_if( 'subject', subject, valid=isinstance( subject, str ) )
-            throw_if( 'body', body, valid=isinstance( body, str ), allow_empty=True )
+            throw_if( 'recipient', recipient, types=(str,) )
+            throw_if( 'subject', subject, types=(str,) )
+            throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
             self.body = body
@@ -5231,7 +5581,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_outlook_draft( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_windows_list( self ) -> list[str]:
         """List windows in the active local Windows desktop session.
@@ -5240,12 +5590,13 @@ class Tools( ):
             List windows in the active local Windows desktop session.
 
         Returns:
-            list[str]: Result of the local operation.
+            list[str]: Titles of visible desktop windows.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
             self.require_desktop( )
@@ -5258,7 +5609,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_windows_list( self, **args ) -> list[str]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_windows_controls( self, title: str ) -> list[str]:
         """List controls of a selected local Windows application window.
@@ -5270,15 +5621,16 @@ class Tools( ):
             title (str): PowerPoint slide title or window title.
 
         Returns:
-            list[str]: Result of the local operation.
+            list[str]: Descriptions of controls in the selected window.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the required host authorization is absent.
+            OSError: If the required Windows environment is unavailable.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'title', title, valid=isinstance( title, str ) )
+            throw_if( 'title', title, types=(str,) )
             self.title = title
             self.require_desktop( )
             windows = Windows( )
@@ -5292,7 +5644,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_windows_controls( self, **args ) -> list[str]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_system_info( self ) -> str:
         """Get local operating-system information as JSON.
@@ -5301,12 +5653,11 @@ class Tools( ):
             Get local operating-system information as JSON.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON object of operating-system information.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
             return json.dumps( Shell( ).get_system_info( ), default=str )
@@ -5318,7 +5669,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_system_info( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_disk_usage( self, path: str = '.' ) -> str:
         """Read disk-capacity statistics for a permitted workspace path.
@@ -5330,15 +5681,16 @@ class Tools( ):
             path (str): Path relative to the host-approved workspace.
 
         Returns:
-            str: Result of the local operation.
+            str: JSON object containing total, used and free bytes.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If an argument violates its declared contract.
+            PermissionError: If the configured workspace does not permit the operation.
+            OSError: If the requested filesystem operation fails.
+            Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'path', path, types=(str,) )
             self.path = path
             return json.dumps( Shell( ).get_disk_usage( self.resolve_path( ) ), default=str )
         except (ValueError, TypeError, OSError, Error):
@@ -5349,7 +5701,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_disk_usage( self, **args ) -> str'
             Logger( ).write( exception )
-            raise
+            raise exception
 
     def local_tool_schema( self, operation: Callable ) -> dict[str, object]:
         """Create a JSON Schema for a standalone local tool callable.
@@ -5364,12 +5716,11 @@ class Tools( ):
             dict[str, object]: JSON Schema object describing the tool's input parameters.
 
         Raises:
-            ValueError: If a supplied argument is invalid.
-            OSError: If a filesystem, platform, or authorization requirement is not met.
-            Error: If the underlying local operation fails.
+            ValueError: If the operation is not callable or its parameters lack annotations.
+            Error: If schema construction fails unexpectedly.
         """
         try:
-            throw_if( 'operation', operation, valid=callable( operation ) )
+            throw_if( 'operation', operation, types=(Callable,) )
             self.operation = operation
             from pydantic import TypeAdapter
             properties = {}
@@ -5394,7 +5745,7 @@ class Tools( ):
             exception.cause = 'Tools'
             exception.method = 'local_tool_schema( self, **args ) -> dict[str, object]'
             Logger( ).write( exception )
-            raise
+            raise exception
 
 
 # Standalone agent-callable interfaces retain the original signatures and isolate calls.
@@ -5409,7 +5760,7 @@ def local_calculate( expression: str ) -> float:
         expression: A restricted arithmetic expression.
 
     Returns:
-        float: Result of the local operation.
+        float: Evaluated arithmetic result.
     """
     return Tools( ).local_calculate( expression )
 
@@ -5424,7 +5775,7 @@ def local_percentage( value: float, percent: float ) -> float:
         percent: Percentage of the base value.
 
     Returns:
-        float: Result of the local operation.
+        float: Percentage of the base value.
     """
     return Tools( ).local_percentage( value, percent )
 
@@ -5440,7 +5791,7 @@ def local_file_list( directory: str = '.', pattern: str = '*', recursive: bool =
         recursive: Whether to search subdirectories.
 
     Returns:
-        list[str]: Result of the local operation.
+        list[str]: Sorted matching workspace file paths.
     """
     return Tools( ).local_file_list( directory, pattern, recursive )
 
@@ -5454,7 +5805,7 @@ def local_file_read( path: str ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: Contents of the permitted text file.
     """
     return Tools( ).local_file_read( path )
 
@@ -5468,7 +5819,7 @@ def local_file_exists( path: str ) -> bool:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        bool: Result of the local operation.
+        bool: Whether the permitted path exists.
     """
     return Tools( ).local_file_exists( path )
 
@@ -5482,7 +5833,7 @@ def local_file_info( path: str ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON object containing filesystem metadata.
     """
     return Tools( ).local_file_info( path )
 
@@ -5496,7 +5847,7 @@ def local_file_hash( path: str ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: Hexadecimal SHA-256 file digest.
     """
     return Tools( ).local_file_hash( path )
 
@@ -5510,7 +5861,7 @@ def local_sqlite_tables( path: str ) -> list[str]:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        list[str]: Result of the local operation.
+        list[str]: Names of non-system SQLite tables.
     """
     return Tools( ).local_sqlite_tables( path )
 
@@ -5525,7 +5876,7 @@ def local_sqlite_schema( path: str, table: str ) -> str:
         table: SQLite table name.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON array of SQLite column metadata.
     """
     return Tools( ).local_sqlite_schema( path, table )
 
@@ -5542,7 +5893,7 @@ def local_sqlite_query( path: str, sql: str, parameters_json: str = '[]', max_ro
         max_rows: Maximum returned rows (1–200).
 
     Returns:
-        str: Result of the local operation.
+        str: JSON array of up to max_rows records.
     """
     return Tools( ).local_sqlite_query( path, sql, parameters_json, max_rows )
 
@@ -5556,7 +5907,7 @@ def local_excel_sheets( path: str ) -> list[str]:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        list[str]: Result of the local operation.
+        list[str]: Worksheet names.
     """
     return Tools( ).local_excel_sheets( path )
 
@@ -5572,7 +5923,7 @@ def local_excel_cell( path: str, sheet: str, cell: str ) -> str:
         cell: Excel A1 cell address.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON representation of the requested cell.
     """
     return Tools( ).local_excel_cell( path, sheet, cell )
 
@@ -5588,7 +5939,7 @@ def local_excel_range( path: str, sheet: str, address: str ) -> str:
         address: Excel A1 range address.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON array of rows from the requested range.
     """
     return Tools( ).local_excel_range( path, sheet, address )
 
@@ -5605,7 +5956,7 @@ def local_excel_write_range( path: str, sheet: str, start_cell: str, rows: list[
         rows: Rows of primitive Excel cell values.
 
     Returns:
-        str: Result of the local operation.
+        str: Saved workbook path.
     """
     return Tools( ).local_excel_write_range( path, sheet, start_cell, rows )
 
@@ -5619,7 +5970,7 @@ def local_word_read( path: str ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: Document text, truncated to 100,000 characters.
     """
     return Tools( ).local_word_read( path )
 
@@ -5634,7 +5985,7 @@ def local_word_create( path: str, text: str ) -> str:
         text: Text to insert into the target document or slide.
 
     Returns:
-        str: Result of the local operation.
+        str: Created document path.
     """
     return Tools( ).local_word_create( path, text )
 
@@ -5649,7 +6000,7 @@ def local_word_append( path: str, text: str ) -> str:
         text: Text to insert into the target document or slide.
 
     Returns:
-        str: Result of the local operation.
+        str: Saved document path.
     """
     return Tools( ).local_word_append( path, text )
 
@@ -5665,7 +6016,7 @@ def local_word_replace( path: str, old: str, new: str ) -> int:
         new: Replacement text.
 
     Returns:
-        int: Result of the local operation.
+        int: Number of replaced occurrences.
     """
     return Tools( ).local_word_replace( path, old, new )
 
@@ -5679,7 +6030,7 @@ def local_slides_create( path: str ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: Created presentation path.
     """
     return Tools( ).local_slides_create( path )
 
@@ -5694,7 +6045,7 @@ def local_slides_add_slide( path: str, title: str ) -> int:
         title: PowerPoint slide title or window title.
 
     Returns:
-        int: Result of the local operation.
+        int: One-based number of the added slide.
     """
     return Tools( ).local_slides_add_slide( path, title )
 
@@ -5710,7 +6061,7 @@ def local_slides_add_text( path: str, slide_number: int, text: str ) -> str:
         text: Text to insert into the target document or slide.
 
     Returns:
-        str: Result of the local operation.
+        str: Saved presentation path.
     """
     return Tools( ).local_slides_add_text( path, slide_number, text )
 
@@ -5724,7 +6075,7 @@ def local_outlook_messages( limit: int = 20 ) -> str:
         limit: Maximum number of Outlook messages to scan.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON array of recent Inbox message summaries.
     """
     return Tools( ).local_outlook_messages( limit )
 
@@ -5739,7 +6090,7 @@ def local_outlook_search( phrase: str, limit: int = 50 ) -> str:
         limit: Maximum number of Outlook messages to scan.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON array of matching message summaries.
     """
     return Tools( ).local_outlook_search( phrase, limit )
 
@@ -5753,7 +6104,7 @@ def local_outlook_read( entry_id: str ) -> str:
         entry_id: Outlook message identifier.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON object containing message subject, body and sender.
     """
     return Tools( ).local_outlook_read( entry_id )
 
@@ -5769,7 +6120,7 @@ def local_outlook_draft( recipient: str, subject: str, body: str ) -> str:
         body: Draft message body.
 
     Returns:
-        str: Result of the local operation.
+        str: Saved draft entry identifier; no message is sent.
     """
     return Tools( ).local_outlook_draft( recipient, subject, body )
 
@@ -5780,7 +6131,7 @@ def local_windows_list(  ) -> list[str]:
         List windows in the active local Windows desktop session.
 
     Returns:
-        list[str]: Result of the local operation.
+        list[str]: Titles of visible desktop windows.
     """
     return Tools( ).local_windows_list(  )
 
@@ -5794,7 +6145,7 @@ def local_windows_controls( title: str ) -> list[str]:
         title: PowerPoint slide title or window title.
 
     Returns:
-        list[str]: Result of the local operation.
+        list[str]: Descriptions of controls in the selected window.
     """
     return Tools( ).local_windows_controls( title )
 
@@ -5805,7 +6156,7 @@ def local_system_info(  ) -> str:
         Get local operating-system information as JSON.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON object of operating-system information.
     """
     return Tools( ).local_system_info(  )
 
@@ -5819,7 +6170,7 @@ def local_disk_usage( path: str = '.' ) -> str:
         path: Path relative to the host-approved workspace.
 
     Returns:
-        str: Result of the local operation.
+        str: JSON object containing total, used and free bytes.
     """
     return Tools( ).local_disk_usage( path )
 

@@ -212,6 +212,18 @@ class LocalToolTests( unittest.TestCase ):
         with self.assertRaises( PermissionError ):
             tools.local_file_list( str( self.workspace ) )
 
+    def test_range_limit_before_workbook_access( self ) -> None:
+        """Reject excessive Excel ranges before opening a workbook."""
+        with patch.object( loco.Excel, 'open_workbook' ) as open_workbook:
+            with self.assertRaises( ValueError ):
+                loco.Tools( ).local_excel_range( 'book.xlsx', 'Sheet', 'A1:AZ501' )
+            open_workbook.assert_not_called( )
+
+    def test_path_helper_requires_selected_path( self ) -> None:
+        """Reject direct path resolution before an operation sets its path."""
+        with self.assertRaises( RuntimeError ):
+            loco.Tools( ).resolve_path( )
+
     def test_standalone_calls_use_independent_instances( self ) -> None:
         """Create a separate Tools instance for each standalone invocation."""
         instances = []
