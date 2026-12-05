@@ -1,6 +1,6 @@
 # Local AI Tool Functions
 
-Fonky's [`loco_tools.py`](../../loco_tools.py) exposes **29 provider-independent local AI tool functions** backed by the standalone [`loco.py`](../../loco.py) classes. These operations execute locally without an AI provider API key. Register only the tools that a host application needs.
+Fonky's [`loco_tools.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py) exposes **29 provider-independent local AI tool functions** backed by the standalone [`loco.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco.py) classes. These operations execute locally without an AI provider API key. Register only the tools that a host application needs.
 
 For setup, provider registration, host permissions, and examples, see the [Local Automation guide](../user-guide/Local-Automation.md).
 
@@ -32,7 +32,7 @@ File-based operations require an approved workspace configured through `FONKY_LO
 ## API reference
 
 - [Complete function signatures and docstrings (MkDocs)](loco-tools-generated.md)
-- [Python implementation on GitHub](../../loco_tools.py)
+- [Python implementation on GitHub](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py)
 - [Local automation and provider integration guide](../user-guide/Local-Automation.md)
 
 The generated reference is rendered by MkDocstrings on the MkDocs documentation site. GitHub's Markdown preview does not execute MkDocstrings directives.
