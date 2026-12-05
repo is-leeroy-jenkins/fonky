@@ -5,6 +5,8 @@
 <p align="left">
   <a href="#-purpose">Purpose</a> &nbsp;|&nbsp;
   <a href="#%EF%B8%8F-architecture">Architecture</a> &nbsp;|&nbsp;
+  <a href="#-workflow">Workflow</a> &nbsp;|&nbsp;
+  <a href="#-skittles--agent-skills">Skittles</a> &nbsp;|&nbsp;
   <a href="#-package-structure">Structure</a> &nbsp;|&nbsp;
   <a href="#%EF%B8%8F-installation">Installation</a> &nbsp;|&nbsp;
   <a href="#-provider-integrations">Integrations</a> &nbsp;|&nbsp;
@@ -28,7 +30,19 @@ Fonky is a Python library that provides a unified collection of reusable tools f
 
 ## 🔁 Workflow
 
-![Fonky provider tool execution workflow](https://github.com/is-leeroy-jenkins/Fonky/blob/main/resources/images/fonky-workflow.png)
+![Fonky dark workflow infographic showing provider adapters, local automation, host controls, and Skittles agent skills](resources/images/fonky-workflows-dark.svg)
+
+Fonky supports three complementary execution paths:
+
+| Workflow | Entry point | Execution model |
+|---|---|---|
+| Direct Python | `fonky.loco`, fetchers, loaders, processors and scrapers | Import and invoke reusable classes or functions. |
+| Provider-native agents | `fonky.<provider>.tools` and `fonky.loco.Tools` | Register selected tools, execute locally, return results using the provider contract. |
+| Task-specific research skills | `fonky.skittles.<skill>.create_registry` | Select approved operations through `monky.Registry`, export schemas and dispatch through the same registry. |
+
+Host permissions apply before local execution; skill instructions and model tool calls do not themselves grant access. The standalone Shell class is not among the 29 agent-callable local operations.
+
+[Original provider execution diagram](resources/images/fonky-workflow.png)
 
 ## 📦 Package Structure
 
@@ -42,6 +56,8 @@ fonky/
 ├── fetchers.py
 ├── loaders.py
 ├── models.py
+├── monky.py                 # Catalog and task-scoped tool registry
+├── skittles/                # Six domain-specific Agent Skills
 ├── processors.py
 ├── scrapers.py
 ├── gpt/
@@ -336,8 +352,8 @@ Windows extras: `python -m pip install 'fonky[local]'` (available after publicat
 
 ### Local AI Tools: GPT, Claude, Gemini, Grok, Mistral, and LangChain
 
-Fonky now exposes **29 approved local operations** without modifying the standalone
-`loco.py` automation classes. Each provider's existing `tools.py` module exports
+Fonky exposes **29 host-selectable local operations** through the consolidated
+`loco.py` implementation. Each provider's existing `tools.py` module exports
 matching names such as `local_calculate`, `local_file_read`,
 `local_excel_cell`, and `local_sqlite_query`. Shared implementation and host
 permissions live in `fonky.loco.Tools`, not in an additional agent framework.
@@ -373,6 +389,13 @@ respective `fonky.<provider>.tools` modules. Grok and Mistral additionally expor
 `local_tool_definitions` for native JSON-schema function calling, with matching
 local Python callables for execution.
 
+### Recent local automation changes
+
+- Consolidated the shared agent-callable implementation in `loco.Tools`; retained `loco_tools.py` compatibility exports.
+- Initialized all declared instance fields in the ten local classes, including `Tools`.
+- Restored the two-argument `throw_if( name, value )` convention and removed extended validation arguments.
+- Retained explicit host authorization, workspace confinement, bounded SQLite results and Excel range limits.
+
 See the [Local Automation Guide](docs/user-guide/Local-Automation.md) and
 [Local AI Tool API Reference](docs/api/loco-tools.md) for the complete tool list,
 limits, permissions, and examples.
@@ -386,3 +409,32 @@ provider notes, and an importable native Python package initializer in its own d
 package supports task-specific tool selections through `monky.Registry` without
 copying fetcher implementations. See the [Skittles guide](skittles/README.md) for
 installation, discovery, permissions, and native function-calling examples.
+
+
+### Skill workflows
+
+| Skill | Registered operations |
+|---|---:|
+| Legislative Research | 10 |
+| Environmental Analysis | 13 |
+| Meteorological Analysis | 6 |
+| Geospatial Research | 6 |
+| Scientific Research | 7 |
+| Demographic Analysis | 4 |
+
+Each skill includes its own `SKILL.md`, provider references and native Python initializer. The host chooses the authorized subset, exports the provider-compatible tool schemas, and dispatches calls through the selected registry. Skittles is a selection boundary, not a sandbox or agent runtime.
+
+```python
+from fonky.skittles.legislative_research import create_registry
+
+registry = create_registry( [ 'congress_get_bill' ] )
+tools = registry.to_openai_responses( )
+
+result = registry.execute( name='congress_get_bill', arguments={
+    'congress': 119,
+    'bill_type': 'hr',
+    'bill_number': 1
+} )
+```
+
+Configure the required service credentials before importing Fonky. See the [Skittles guide](skittles/README.md) for the complete selection and discovery contracts.
