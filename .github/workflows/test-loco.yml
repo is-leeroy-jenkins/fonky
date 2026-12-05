@@ -93,6 +93,10 @@ jobs:
         if: always()
         run: python -m unittest discover -s tests -p test_loco.py -k test_extended_office_operations -v
 
+      - name: test_public_class_documentation_and_diagnostics
+        if: always()
+        run: python -m unittest discover -s tests -p test_loco.py -k PublicDocumentationTests -v
+
       - name: test_local_ai_tools_and_provider_adapters
         if: always()
         run: python -m unittest discover -s tests -p test_loco_tools.py -v

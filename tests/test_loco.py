@@ -255,7 +255,7 @@ class PublicDocumentationTests( unittest.TestCase ):
     def test_class_public_members_documented( self ) -> None:
         """Require public Attributes and Methods in every local class docstring."""
         for cls in (loco.Outlook, loco.Word, loco.PowerPoint, loco.Excel,
-            loco.Calculator, loco.File, loco.Data, loco.Windows, loco.Shell):
+            loco.Calculator, loco.File, loco.Data, loco.Windows, loco.Shell, loco.Tools):
             with self.subTest( cls=cls.__name__ ):
                 self.assertIn( 'Attributes:', cls.__doc__ )
                 self.assertIn( 'Methods:', cls.__doc__ )

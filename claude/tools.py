@@ -3921,7 +3921,7 @@ __all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia',
 # LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
 # ==========================================================================================
 
-from .. import loco_tools as _loco_tools
+from .. import loco as _loco_tools
 
 local_calculate = beta_tool( _loco_tools.local_calculate )
 local_percentage = beta_tool( _loco_tools.local_percentage )

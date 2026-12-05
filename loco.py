@@ -38,6 +38,7 @@
   </copyright>
   <summary>
     Local automation for Microsoft Office, SQLite, the filesystem, and Windows.
+    Tools exposes controlled provider-neutral local operations for AI agents.
   </summary>
   ******************************************************************************************
   '''
@@ -45,6 +46,7 @@
 from __future__ import annotations
 import ast
 import hashlib
+import json
 import math
 import operator
 import os
@@ -55,22 +57,25 @@ import subprocess
 import sys
 import zipfile
 from decimal import Decimal
+from inspect import Parameter, signature
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Optional, Sequence, Union, get_type_hints
 
-from .boogr import Error
+from .boogr import Error, Logger
 
-def throw_if( name: str, value: object ) -> None:
-	"""Validate a required scraper argument.
+def throw_if( name: str, value: object, valid: bool=True, allow_empty: bool=False ) -> None:
+	"""Validate a required local-operation argument.
 
 	Purpose:
-	    Validates that a required scraper argument is present and non-empty before network or parsing
-	    work begins. The guard rejects ``None``, blank strings, and empty container values with an
-	    argument-specific ``ValueError``.
+	    Validates required arguments at the public boundary. Existing callers retain the original
+	    missing-value checks; callers may additionally supply a type/range predicate or allow
+	    an intentionally empty value.
 
 	Args:
 	    name: Argument name included in the validation error message.
 	    value: Candidate value checked for ``None``, blank text, or an empty container.
+	    valid (bool): Whether the argument satisfies its type and range constraints.
+	    allow_empty (bool): Whether blank text and empty containers are valid values.
 
 	Returns:
 	    None: Validation succeeds silently; invalid values raise ``ValueError``.
@@ -80,6 +85,12 @@ def throw_if( name: str, value: object ) -> None:
 	"""
 	if value is None:
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
+	
+	if not valid:
+		raise ValueError( f'Argument "{name}" contains an invalid value!' )
+	
+	if allow_empty:
+		return
 	
 	if isinstance( value, str ) and (not value.strip( )):
 		raise ValueError( f'Argument "{name}" cannot be empty!' )
@@ -3990,5 +4001,1871 @@ class Windows( ):
             for control in self.window.descendants( ) ]
 
 
+class Tools( ):
+    """Provider-neutral, controlled local operations for AI agents.
+
+    Purpose:
+        Exposes the 29 approved local operations through the existing local
+        implementation classes. No AI SDK or cloud API key is needed. Paths
+        are confined to FONKY_LOCAL_ROOT; writes, Outlook and desktop access
+        require host authorization. Instances retain operation arguments and
+        are intended for sequential use. Standalone tool callables create
+        independent instances for concurrent agent execution.
+
+    Attributes:
+        root (Optional[str]): Host-approved workspace root, loaded at execution time.
+        files (Optional[File]): Root-confined filesystem instance for the active operation.
+        expression (Optional[str]): Arithmetic expression.
+        value (Optional[float]): Base numeric value.
+        percent (Optional[float]): Percentage of the base value.
+        directory (Optional[str]): Workspace-relative directory.
+        pattern (Optional[str]): File matching glob pattern.
+        recursive (Optional[bool]): Whether to search subdirectories.
+        path (Optional[str]): Workspace-relative input or output path.
+        table (Optional[str]): SQLite table name.
+        sql (Optional[str]): Read-only SQL statement.
+        parameters_json (Optional[str]): JSON array of SQLite positional parameters.
+        max_rows (Optional[int]): Maximum SQLite rows returned.
+        sheet (Optional[str]): Excel worksheet name.
+        cell (Optional[str]): Excel cell address.
+        address (Optional[str]): Excel range address.
+        start_cell (Optional[str]): Top-left Excel destination cell.
+        rows (Optional[list[ list[ Optional[ Union[ str, int, float, bool ] ] ] ]]): Rectangular Excel rows containing primitive or null values.
+        text (Optional[str]): Document or slide text.
+        old (Optional[str]): Text to replace.
+        new (Optional[str]): Replacement text, including an empty string.
+        title (Optional[str]): Slide or window title.
+        slide_number (Optional[int]): One-based slide number.
+        limit (Optional[int]): Maximum Outlook message count.
+        phrase (Optional[str]): Outlook search phrase.
+        entry_id (Optional[str]): Outlook message entry identifier.
+        recipient (Optional[str]): Outlook draft recipient.
+        subject (Optional[str]): Outlook draft subject.
+        body (Optional[str]): Outlook draft body, including an empty string.
+        operation (Optional[Callable]): Callable inspected for JSON Schema generation.
+
+    Methods:
+        get_files: Creates a rooted filesystem instance.
+        resolve_path: Resolves the active workspace path.
+        resolve_existing_path: Resolves an existing file.
+        resolve_new_path: Resolves a new file destination.
+        require_write: Enforces host write permission.
+        require_outlook: Enforces host Outlook permission.
+        require_desktop: Enforces host desktop permission.
+        local_calculate: Evaluate a restricted arithmetic expression.
+        local_percentage: Calculate a percentage of a numeric value.
+        local_file_list: List files inside the approved local workspace.
+        local_file_read: Read a small text file from the approved local workspace.
+        local_file_exists: Check whether an approved workspace path exists.
+        local_file_info: Return JSON metadata for an approved workspace path.
+        local_file_hash: Calculate the SHA-256 digest of a local file.
+        local_sqlite_tables: List tables in an existing SQLite database.
+        local_sqlite_schema: Return JSON column metadata for an SQLite table.
+        local_sqlite_query: Execute a read-only SELECT query against an SQLite database.
+        local_excel_sheets: List worksheets in an existing Excel workbook.
+        local_excel_cell: Read a single Excel cell as JSON.
+        local_excel_range: Read a bounded Excel range as JSON.
+        local_excel_write_range: Write an Excel range and save the existing workbook.
+        local_word_read: Read up to 100000 characters from an existing Word document.
+        local_word_create: Create a new Word document without overwriting another file.
+        local_word_append: Append text to an existing Word document and save it.
+        local_word_replace: Replace text in an existing Word document and save changes.
+        local_slides_create: Create a new PowerPoint presentation without overwriting an existing file.
+        local_slides_add_slide: Add a titled slide to an existing PowerPoint presentation.
+        local_slides_add_text: Add text to an existing PowerPoint slide and save.
+        local_outlook_messages: List recent messages from the local Outlook profile.
+        local_outlook_search: Search recent Outlook messages for a phrase.
+        local_outlook_read: Read a message from the local Outlook profile.
+        local_outlook_draft: Create an Outlook draft without sending it.
+        local_windows_list: List windows in the active local Windows desktop session.
+        local_windows_controls: List controls of a selected local Windows application window.
+        local_system_info: Get local operating-system information as JSON.
+        local_disk_usage: Read disk-capacity statistics for a permitted workspace path.
+        local_tool_schema: Create a JSON Schema for a standalone local tool callable.
+    """
+
+    root: Optional[ str ]
+    files: Optional[ File ]
+    expression: Optional[ str ]
+    value: Optional[ float ]
+    percent: Optional[ float ]
+    directory: Optional[ str ]
+    pattern: Optional[ str ]
+    recursive: Optional[ bool ]
+    path: Optional[ str ]
+    table: Optional[ str ]
+    sql: Optional[ str ]
+    parameters_json: Optional[ str ]
+    max_rows: Optional[ int ]
+    sheet: Optional[ str ]
+    cell: Optional[ str ]
+    address: Optional[ str ]
+    start_cell: Optional[ str ]
+    rows: Optional[ list[ list[ Optional[ Union[ str, int, float, bool ] ] ] ] ]
+    text: Optional[ str ]
+    old: Optional[ str ]
+    new: Optional[ str ]
+    title: Optional[ str ]
+    slide_number: Optional[ int ]
+    limit: Optional[ int ]
+    phrase: Optional[ str ]
+    entry_id: Optional[ str ]
+    recipient: Optional[ str ]
+    subject: Optional[ str ]
+    body: Optional[ str ]
+    operation: Optional[ Callable ]
+
+    def __init__( self ) -> None:
+        """Initialize local tool argument and workspace state.
+
+        Purpose:
+            Initializes all declared fields without opening files, connecting
+            to applications, or evaluating host permission flags.
+
+        Returns:
+            None: Initializes the instance.
+        """
+        self.root = None
+        self.files = None
+        self.expression = None
+        self.value = None
+        self.percent = None
+        self.directory = None
+        self.pattern = None
+        self.recursive = None
+        self.path = None
+        self.table = None
+        self.sql = None
+        self.parameters_json = None
+        self.max_rows = None
+        self.sheet = None
+        self.cell = None
+        self.address = None
+        self.start_cell = None
+        self.rows = None
+        self.text = None
+        self.old = None
+        self.new = None
+        self.title = None
+        self.slide_number = None
+        self.limit = None
+        self.phrase = None
+        self.entry_id = None
+        self.recipient = None
+        self.subject = None
+        self.body = None
+        self.operation = None
+
+    def get_files( self ) -> File:
+        """Create a filesystem instance restricted to the current host workspace.
+
+        Purpose:
+            Reads the approved workspace at execution time so provider registration
+            does not require local configuration.
+
+        Returns:
+            File: Root-confined filesystem instance.
+
+        Raises:
+            PermissionError: If no workspace is configured.
+        """
+        self.root = os.environ.get( 'FONKY_LOCAL_ROOT', '' )
+        if not self.root:
+            raise PermissionError( 'FONKY_LOCAL_ROOT must identify an approved workspace.' )
+        self.files = File( root=self.root )
+        return self.files
+
+    def resolve_path( self ) -> str:
+        """Resolve the active relative path inside the trusted workspace.
+
+        Purpose:
+            Uses the path validated and assigned by the calling operation and
+            retains the same rooted File instance for subsequent access.
+
+        Returns:
+            str: Absolute, workspace-confined path.
+
+        Raises:
+            PermissionError: If the supplied path is absolute.
+            Error: If the path cannot be resolved within the workspace.
+        """
+        if Path( self.path ).is_absolute( ):
+            raise PermissionError( 'Only workspace-relative paths are allowed.' )
+        return str( self.get_files( ).resolve( self.path ) )
+
+    def resolve_existing_path( self ) -> str:
+        """Resolve the active path to an existing workspace file.
+
+        Purpose:
+            Prevents operations that require existing files from creating them.
+
+        Returns:
+            str: Resolved existing file path.
+
+        Raises:
+            FileNotFoundError: If the resolved path is not a file.
+        """
+        resolved = self.resolve_path( )
+        if not Path( resolved ).is_file( ):
+            raise FileNotFoundError( resolved )
+        return resolved
+
+    def resolve_new_path( self ) -> str:
+        """Resolve the active path to a new workspace file.
+
+        Purpose:
+            Prevents creation operations from replacing existing files.
+
+        Returns:
+            str: Resolved destination path.
+
+        Raises:
+            FileExistsError: If the destination already exists.
+        """
+        resolved = self.resolve_path( )
+        if Path( resolved ).exists( ):
+            raise FileExistsError( resolved )
+        return resolved
+
+    def require_write( self ) -> None:
+        """Require host permission for document and mailbox changes.
+
+        Purpose:
+            Checks the current host write authorization at execution time.
+
+        Raises:
+            PermissionError: If local writes have not been enabled.
+        """
+        if os.environ.get( 'FONKY_LOCAL_WRITE_ENABLED' ) != '1':
+            raise PermissionError( 'Local writes require host opt-in.' )
+
+    def require_outlook( self ) -> None:
+        """Require host permission to access the local Outlook profile.
+
+        Purpose:
+            Checks the current host Outlook authorization at execution time.
+
+        Raises:
+            PermissionError: If Outlook access has not been enabled.
+        """
+        if os.environ.get( 'FONKY_LOCAL_OUTLOOK_ENABLED' ) != '1':
+            raise PermissionError( 'Outlook access requires host opt-in.' )
+
+    def require_desktop( self ) -> None:
+        """Require host permission to inspect desktop windows.
+
+        Purpose:
+            Checks the current host desktop authorization at execution time.
+
+        Raises:
+            PermissionError: If desktop inspection has not been enabled.
+        """
+        if os.environ.get( 'FONKY_LOCAL_DESKTOP_ENABLED' ) != '1':
+            raise PermissionError( 'Desktop inspection requires host opt-in.' )
+
+    def local_calculate( self, expression: str ) -> float:
+        """Evaluate a restricted arithmetic expression.
+
+        Purpose:
+            Evaluate a restricted arithmetic expression.
+
+        Args:
+            expression (str): A restricted arithmetic expression.
+
+        Returns:
+            float: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'expression', expression, valid=isinstance( expression, str ) )
+            self.expression = expression
+            return Calculator( ).evaluate_expression( self.expression )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_calculate( self, **args ) -> float'
+            Logger( ).write( exception )
+            raise
+
+    def local_percentage( self, value: float, percent: float ) -> float:
+        """Calculate a percentage of a numeric value.
+
+        Purpose:
+            Calculate a percentage of a numeric value.
+
+        Args:
+            value (float): Base numeric value.
+            percent (float): Percentage of the base value.
+
+        Returns:
+            float: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'value', value, valid=isinstance( value, (int, float) ) and not isinstance( value, bool ) )
+            throw_if( 'percent', percent, valid=isinstance( percent, (int, float) ) and not isinstance( percent, bool ) )
+            self.value = value
+            self.percent = percent
+            return Calculator( ).percentage( self.value, self.percent )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_percentage( self, **args ) -> float'
+            Logger( ).write( exception )
+            raise
+
+    def local_file_list( self, directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
+        """List files inside the approved local workspace.
+
+        Purpose:
+            List files inside the approved local workspace.
+
+        Args:
+            directory (str): Directory within the approved workspace.
+            pattern (str): File-matching glob pattern.
+            recursive (bool): Whether to search subdirectories.
+
+        Returns:
+            list[str]: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'directory', directory, valid=isinstance( directory, str ) )
+            throw_if( 'pattern', pattern, valid=isinstance( pattern, str ) )
+            throw_if( 'recursive', recursive, valid=isinstance( recursive, bool ) )
+            self.directory = directory
+            self.pattern = pattern
+            self.recursive = recursive
+            if Path( self.directory ).is_absolute( ):
+                raise PermissionError( 'Only workspace-relative paths are allowed.' )
+            return self.get_files( ).list_files( self.directory, self.pattern, self.recursive )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_file_list( self, **args ) -> list[str]'
+            Logger( ).write( exception )
+            raise
+
+    def local_file_read( self, path: str ) -> str:
+        """Read a small text file from the approved local workspace.
+
+        Purpose:
+            Read a small text file from the approved local workspace.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            resolved = self.resolve_path( )
+            if Path( resolved ).stat( ).st_size > 1048576:
+                raise ValueError( 'Text file exceeds 1 MiB.' )
+            return self.files.read_text( resolved )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_file_read( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_file_exists( self, path: str ) -> bool:
+        """Check whether an approved workspace path exists.
+
+        Purpose:
+            Check whether an approved workspace path exists.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            bool: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            resolved = self.resolve_path( )
+            return self.files.exists( resolved )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_file_exists( self, **args ) -> bool'
+            Logger( ).write( exception )
+            raise
+
+    def local_file_info( self, path: str ) -> str:
+        """Return JSON metadata for an approved workspace path.
+
+        Purpose:
+            Return JSON metadata for an approved workspace path.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            resolved = self.resolve_path( )
+            return json.dumps( self.files.get_info( resolved ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_file_info( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_file_hash( self, path: str ) -> str:
+        """Calculate the SHA-256 digest of a local file.
+
+        Purpose:
+            Calculate the SHA-256 digest of a local file.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            resolved = self.resolve_path( )
+            return self.files.calculate_hash( resolved )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_file_hash( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_sqlite_tables( self, path: str ) -> list[str]:
+        """List tables in an existing SQLite database.
+
+        Purpose:
+            List tables in an existing SQLite database.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            list[str]: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            database = Data( self.resolve_existing_path( ), read_only=True )
+            try:
+                return database.list_tables( )
+            finally:
+                database.close( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_sqlite_tables( self, **args ) -> list[str]'
+            Logger( ).write( exception )
+            raise
+
+    def local_sqlite_schema( self, path: str, table: str ) -> str:
+        """Return JSON column metadata for an SQLite table.
+
+        Purpose:
+            Return JSON column metadata for an SQLite table.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            table (str): SQLite table name.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'table', table, valid=isinstance( table, str ) )
+            self.path = path
+            self.table = table
+            database = Data( self.resolve_existing_path( ), read_only=True )
+            try:
+                return json.dumps( database.get_schema( self.table ), default=str )
+            finally:
+                database.close( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_sqlite_schema( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_sqlite_query( self, path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
+        """Execute a read-only SELECT query against an SQLite database.
+
+        Purpose:
+            Execute a read-only SELECT query against an SQLite database.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            sql (str): Read-only SELECT statement.
+            parameters_json (str): JSON list of SQLite positional parameters.
+            max_rows (int): Maximum returned rows (1–200).
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'sql', sql, valid=isinstance( sql, str ) )
+            throw_if( 'parameters_json', parameters_json, valid=isinstance( parameters_json, str ) )
+            throw_if( 'max_rows', max_rows, valid=type( max_rows ) is int and 1 <= max_rows <= 200 )
+            self.path = path
+            self.sql = sql
+            self.parameters_json = parameters_json
+            self.max_rows = max_rows
+            parameters = json.loads( self.parameters_json )
+            if not isinstance( parameters, list ):
+                raise ValueError( 'parameters_json must be an array.' )
+            database = Data( self.resolve_existing_path( ), read_only=True )
+            try:
+                rows = database.execute_query( self.sql, parameters )
+                return json.dumps( rows[ :self.max_rows ], default=str )
+            finally:
+                database.close( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_sqlite_query( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_excel_sheets( self, path: str ) -> list[str]:
+        """List worksheets in an existing Excel workbook.
+
+        Purpose:
+            List worksheets in an existing Excel workbook.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            list[str]: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            excel = Excel( backend='file' )
+            try:
+                excel.open_workbook( self.resolve_existing_path( ) )
+                return excel.list_worksheets( )
+            finally:
+                if excel.workbook is not None:
+                    excel.close_workbook( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_excel_sheets( self, **args ) -> list[str]'
+            Logger( ).write( exception )
+            raise
+
+    def local_excel_cell( self, path: str, sheet: str, cell: str ) -> str:
+        """Read a single Excel cell as JSON.
+
+        Purpose:
+            Read a single Excel cell as JSON.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            sheet (str): Excel worksheet name.
+            cell (str): Excel A1 cell address.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
+            throw_if( 'cell', cell, valid=isinstance( cell, str ) )
+            self.path = path
+            self.sheet = sheet
+            self.cell = cell
+            excel = Excel( backend='file' )
+            try:
+                excel.open_workbook( self.resolve_existing_path( ) )
+                return json.dumps( excel.read_cell( self.sheet, self.cell ), default=str )
+            finally:
+                if excel.workbook is not None:
+                    excel.close_workbook( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_excel_cell( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_excel_range( self, path: str, sheet: str, address: str ) -> str:
+        """Read a bounded Excel range as JSON.
+
+        Purpose:
+            Read a bounded Excel range as JSON.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            sheet (str): Excel worksheet name.
+            address (str): Excel A1 range address.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
+            throw_if( 'address', address, valid=isinstance( address, str ) )
+            self.path = path
+            self.sheet = sheet
+            self.address = address
+            excel = Excel( backend='file' )
+            try:
+                excel.open_workbook( self.resolve_existing_path( ) )
+                rows = excel.read_range( self.sheet, self.address )
+                if len( rows ) > 500 or any( len( row ) > 50 for row in rows ):
+                    raise ValueError( 'Excel range exceeds 500 rows or 50 columns.' )
+                return json.dumps( rows, default=str )
+            finally:
+                if excel.workbook is not None:
+                    excel.close_workbook( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_excel_range( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_excel_write_range( self, path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
+        """Write an Excel range and save the existing workbook.
+
+        Purpose:
+            Write an Excel range and save the existing workbook.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            sheet (str): Excel worksheet name.
+            start_cell (str): Top-left destination cell.
+            rows (list[list[str | int | float | bool | None]]): Rows of primitive Excel cell values.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'sheet', sheet, valid=isinstance( sheet, str ) )
+            throw_if( 'start_cell', start_cell, valid=isinstance( start_cell, str ) )
+            throw_if( 'rows', rows, valid=isinstance( rows, list ) and 1 <= len( rows ) <= 500 and all( isinstance( row, list ) and 1 <= len( row ) <= 50 and all( cell is None or isinstance( cell, (str, int, float, bool) ) for cell in row ) for row in rows ) and all( len( row ) == len( rows[ 0 ] ) for row in rows ) )
+            self.path = path
+            self.sheet = sheet
+            self.start_cell = start_cell
+            self.rows = rows
+            self.require_write( )
+            excel = Excel( backend='file' )
+            try:
+                excel.open_workbook( self.resolve_existing_path( ) )
+                excel.write_range( self.sheet, self.start_cell, self.rows )
+                return excel.save_workbook( )
+            finally:
+                if excel.workbook is not None:
+                    excel.close_workbook( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_excel_write_range( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_word_read( self, path: str ) -> str:
+        """Read up to 100000 characters from an existing Word document.
+
+        Purpose:
+            Read up to 100000 characters from an existing Word document.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            word = Word( backend='file' )
+            try:
+                word.open_document( self.resolve_existing_path( ) )
+                return word.read_document( )[ :100000 ]
+            finally:
+                if word.document is not None:
+                    word.close_document( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_word_read( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_word_create( self, path: str, text: str ) -> str:
+        """Create a new Word document without overwriting another file.
+
+        Purpose:
+            Create a new Word document without overwriting another file.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            text (str): Text to insert into the target document or slide.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'text', text, valid=isinstance( text, str ) )
+            self.path = path
+            self.text = text
+            self.require_write( )
+            destination = self.resolve_new_path( )
+            word = Word( backend='file' )
+            try:
+                word.create_document( )
+                word.append_text( self.text )
+                return word.save_document( destination )
+            finally:
+                if word.document is not None:
+                    word.close_document( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_word_create( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_word_append( self, path: str, text: str ) -> str:
+        """Append text to an existing Word document and save it.
+
+        Purpose:
+            Append text to an existing Word document and save it.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            text (str): Text to insert into the target document or slide.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'text', text, valid=isinstance( text, str ) )
+            self.path = path
+            self.text = text
+            self.require_write( )
+            word = Word( backend='file' )
+            try:
+                word.open_document( self.resolve_existing_path( ) )
+                word.append_text( self.text )
+                return word.save_document( )
+            finally:
+                if word.document is not None:
+                    word.close_document( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_word_append( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_word_replace( self, path: str, old: str, new: str ) -> int:
+        """Replace text in an existing Word document and save changes.
+
+        Purpose:
+            Replace text in an existing Word document and save changes.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            old (str): Original text to replace.
+            new (str): Replacement text.
+
+        Returns:
+            int: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'old', old, valid=isinstance( old, str ) )
+            throw_if( 'new', new, valid=isinstance( new, str ), allow_empty=True )
+            self.path = path
+            self.old = old
+            self.new = new
+            self.require_write( )
+            word = Word( backend='file' )
+            try:
+                word.open_document( self.resolve_existing_path( ) )
+                count = word.replace_text( self.old, self.new )
+                if count:
+                    word.save_document( )
+                return count
+            finally:
+                if word.document is not None:
+                    word.close_document( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_word_replace( self, **args ) -> int'
+            Logger( ).write( exception )
+            raise
+
+    def local_slides_create( self, path: str ) -> str:
+        """Create a new PowerPoint presentation without overwriting an existing file.
+
+        Purpose:
+            Create a new PowerPoint presentation without overwriting an existing file.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            self.require_write( )
+            destination = self.resolve_new_path( )
+            slides = PowerPoint( backend='file' )
+            try:
+                slides.create_presentation( )
+                return slides.save_presentation( destination )
+            finally:
+                if slides.presentation is not None:
+                    slides.close_presentation( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_slides_create( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_slides_add_slide( self, path: str, title: str ) -> int:
+        """Add a titled slide to an existing PowerPoint presentation.
+
+        Purpose:
+            Add a titled slide to an existing PowerPoint presentation.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            title (str): PowerPoint slide title or window title.
+
+        Returns:
+            int: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'title', title, valid=isinstance( title, str ) )
+            self.path = path
+            self.title = title
+            self.require_write( )
+            slides = PowerPoint( backend='file' )
+            try:
+                slides.open_presentation( self.resolve_existing_path( ) )
+                number = slides.add_slide( self.title )
+                slides.save_presentation( )
+                return number
+            finally:
+                if slides.presentation is not None:
+                    slides.close_presentation( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_slides_add_slide( self, **args ) -> int'
+            Logger( ).write( exception )
+            raise
+
+    def local_slides_add_text( self, path: str, slide_number: int, text: str ) -> str:
+        """Add text to an existing PowerPoint slide and save.
+
+        Purpose:
+            Add text to an existing PowerPoint slide and save.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+            slide_number (int): One-based slide number.
+            text (str): Text to insert into the target document or slide.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            throw_if( 'slide_number', slide_number, valid=type( slide_number ) is int and slide_number >= 1 )
+            throw_if( 'text', text, valid=isinstance( text, str ) )
+            self.path = path
+            self.slide_number = slide_number
+            self.text = text
+            self.require_write( )
+            slides = PowerPoint( backend='file' )
+            try:
+                slides.open_presentation( self.resolve_existing_path( ) )
+                slides.add_text( self.slide_number, self.text )
+                return slides.save_presentation( )
+            finally:
+                if slides.presentation is not None:
+                    slides.close_presentation( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_slides_add_text( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_outlook_messages( self, limit: int = 20 ) -> str:
+        """List recent messages from the local Outlook profile.
+
+        Purpose:
+            List recent messages from the local Outlook profile.
+
+        Args:
+            limit (int): Maximum number of Outlook messages to scan.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'limit', limit, valid=type( limit ) is int and 1 <= limit <= 50 )
+            self.limit = limit
+            self.require_outlook( )
+            outlook = Outlook( )
+            outlook.connect( )
+            return json.dumps( outlook.list_messages( self.limit ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_outlook_messages( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_outlook_search( self, phrase: str, limit: int = 50 ) -> str:
+        """Search recent Outlook messages for a phrase.
+
+        Purpose:
+            Search recent Outlook messages for a phrase.
+
+        Args:
+            phrase (str): Outlook message search phrase.
+            limit (int): Maximum number of Outlook messages to scan.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'phrase', phrase, valid=isinstance( phrase, str ) )
+            throw_if( 'limit', limit, valid=type( limit ) is int and 1 <= limit <= 100 )
+            self.phrase = phrase
+            self.limit = limit
+            self.require_outlook( )
+            outlook = Outlook( )
+            outlook.connect( )
+            return json.dumps( outlook.search_messages( self.phrase, self.limit ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_outlook_search( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_outlook_read( self, entry_id: str ) -> str:
+        """Read a message from the local Outlook profile.
+
+        Purpose:
+            Read a message from the local Outlook profile.
+
+        Args:
+            entry_id (str): Outlook message identifier.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'entry_id', entry_id, valid=isinstance( entry_id, str ) )
+            self.entry_id = entry_id
+            self.require_outlook( )
+            outlook = Outlook( )
+            outlook.connect( )
+            return json.dumps( outlook.read_message( self.entry_id ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_outlook_read( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_outlook_draft( self, recipient: str, subject: str, body: str ) -> str:
+        """Create an Outlook draft without sending it.
+
+        Purpose:
+            Create an Outlook draft without sending it.
+
+        Args:
+            recipient (str): Draft recipient address.
+            subject (str): Draft subject line.
+            body (str): Draft message body.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'recipient', recipient, valid=isinstance( recipient, str ) )
+            throw_if( 'subject', subject, valid=isinstance( subject, str ) )
+            throw_if( 'body', body, valid=isinstance( body, str ), allow_empty=True )
+            self.recipient = recipient
+            self.subject = subject
+            self.body = body
+            self.require_outlook( )
+            self.require_write( )
+            outlook = Outlook( )
+            outlook.connect( )
+            return outlook.create_draft( self.recipient, self.subject, self.body )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_outlook_draft( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_windows_list( self ) -> list[str]:
+        """List windows in the active local Windows desktop session.
+
+        Purpose:
+            List windows in the active local Windows desktop session.
+
+        Returns:
+            list[str]: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            self.require_desktop( )
+            return Windows( ).list_windows( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_windows_list( self, **args ) -> list[str]'
+            Logger( ).write( exception )
+            raise
+
+    def local_windows_controls( self, title: str ) -> list[str]:
+        """List controls of a selected local Windows application window.
+
+        Purpose:
+            List controls of a selected local Windows application window.
+
+        Args:
+            title (str): PowerPoint slide title or window title.
+
+        Returns:
+            list[str]: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'title', title, valid=isinstance( title, str ) )
+            self.title = title
+            self.require_desktop( )
+            windows = Windows( )
+            windows.find_window( self.title )
+            return windows.list_controls( )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_windows_controls( self, **args ) -> list[str]'
+            Logger( ).write( exception )
+            raise
+
+    def local_system_info( self ) -> str:
+        """Get local operating-system information as JSON.
+
+        Purpose:
+            Get local operating-system information as JSON.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            return json.dumps( Shell( ).get_system_info( ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_system_info( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_disk_usage( self, path: str = '.' ) -> str:
+        """Read disk-capacity statistics for a permitted workspace path.
+
+        Purpose:
+            Read disk-capacity statistics for a permitted workspace path.
+
+        Args:
+            path (str): Path relative to the host-approved workspace.
+
+        Returns:
+            str: Result of the local operation.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'path', path, valid=isinstance( path, str ) )
+            self.path = path
+            return json.dumps( Shell( ).get_disk_usage( self.resolve_path( ) ), default=str )
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_disk_usage( self, **args ) -> str'
+            Logger( ).write( exception )
+            raise
+
+    def local_tool_schema( self, operation: Callable ) -> dict[str, object]:
+        """Create a JSON Schema for a standalone local tool callable.
+
+        Purpose:
+            Extracts typed parameters and defaults for xAI and Mistral native tool definitions.
+
+        Args:
+            operation (Callable): One of the approved local tool functions.
+
+        Returns:
+            dict[str, object]: JSON Schema object describing the tool's input parameters.
+
+        Raises:
+            ValueError: If a supplied argument is invalid.
+            OSError: If a filesystem, platform, or authorization requirement is not met.
+            Error: If the underlying local operation fails.
+        """
+        try:
+            throw_if( 'operation', operation, valid=callable( operation ) )
+            self.operation = operation
+            from pydantic import TypeAdapter
+            properties = {}
+            required = []
+            annotations = get_type_hints( self.operation )
+            for parameter in signature( self.operation ).parameters.values( ):
+                if parameter.name not in annotations:
+                    raise ValueError( 'Tool parameters must be annotated; use a bound method or standalone function.' )
+                details = TypeAdapter( annotations[ parameter.name ] ).json_schema( )
+                if parameter.default is Parameter.empty:
+                    required.append( parameter.name )
+                else:
+                    details[ 'default' ] = parameter.default
+                properties[ parameter.name ] = details
+            return { 'type': 'object', 'properties': properties, 'required': required,
+                'additionalProperties': False }
+        except (ValueError, TypeError, OSError, Error):
+            raise
+        except Exception as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Tools'
+            exception.method = 'local_tool_schema( self, **args ) -> dict[str, object]'
+            Logger( ).write( exception )
+            raise
+
+
+# Standalone agent-callable interfaces retain the original signatures and isolate calls.
+
+def local_calculate( expression: str ) -> float:
+    """Evaluate a restricted arithmetic expression.
+
+    Purpose:
+        Evaluate a restricted arithmetic expression.
+
+    Args:
+        expression: A restricted arithmetic expression.
+
+    Returns:
+        float: Result of the local operation.
+    """
+    return Tools( ).local_calculate( expression )
+
+def local_percentage( value: float, percent: float ) -> float:
+    """Calculate a percentage of a numeric value.
+
+    Purpose:
+        Calculate a percentage of a numeric value.
+
+    Args:
+        value: Base numeric value.
+        percent: Percentage of the base value.
+
+    Returns:
+        float: Result of the local operation.
+    """
+    return Tools( ).local_percentage( value, percent )
+
+def local_file_list( directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
+    """List files inside the approved local workspace.
+
+    Purpose:
+        List files inside the approved local workspace.
+
+    Args:
+        directory: Directory within the approved workspace.
+        pattern: File-matching glob pattern.
+        recursive: Whether to search subdirectories.
+
+    Returns:
+        list[str]: Result of the local operation.
+    """
+    return Tools( ).local_file_list( directory, pattern, recursive )
+
+def local_file_read( path: str ) -> str:
+    """Read a small text file from the approved local workspace.
+
+    Purpose:
+        Read a small text file from the approved local workspace.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_file_read( path )
+
+def local_file_exists( path: str ) -> bool:
+    """Check whether an approved workspace path exists.
+
+    Purpose:
+        Check whether an approved workspace path exists.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        bool: Result of the local operation.
+    """
+    return Tools( ).local_file_exists( path )
+
+def local_file_info( path: str ) -> str:
+    """Return JSON metadata for an approved workspace path.
+
+    Purpose:
+        Return JSON metadata for an approved workspace path.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_file_info( path )
+
+def local_file_hash( path: str ) -> str:
+    """Calculate the SHA-256 digest of a local file.
+
+    Purpose:
+        Calculate the SHA-256 digest of a local file.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_file_hash( path )
+
+def local_sqlite_tables( path: str ) -> list[str]:
+    """List tables in an existing SQLite database.
+
+    Purpose:
+        List tables in an existing SQLite database.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        list[str]: Result of the local operation.
+    """
+    return Tools( ).local_sqlite_tables( path )
+
+def local_sqlite_schema( path: str, table: str ) -> str:
+    """Return JSON column metadata for an SQLite table.
+
+    Purpose:
+        Return JSON column metadata for an SQLite table.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        table: SQLite table name.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_sqlite_schema( path, table )
+
+def local_sqlite_query( path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
+    """Execute a read-only SELECT query against an SQLite database.
+
+    Purpose:
+        Execute a read-only SELECT query against an SQLite database.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        sql: Read-only SELECT statement.
+        parameters_json: JSON list of SQLite positional parameters.
+        max_rows: Maximum returned rows (1–200).
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_sqlite_query( path, sql, parameters_json, max_rows )
+
+def local_excel_sheets( path: str ) -> list[str]:
+    """List worksheets in an existing Excel workbook.
+
+    Purpose:
+        List worksheets in an existing Excel workbook.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        list[str]: Result of the local operation.
+    """
+    return Tools( ).local_excel_sheets( path )
+
+def local_excel_cell( path: str, sheet: str, cell: str ) -> str:
+    """Read a single Excel cell as JSON.
+
+    Purpose:
+        Read a single Excel cell as JSON.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        sheet: Excel worksheet name.
+        cell: Excel A1 cell address.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_excel_cell( path, sheet, cell )
+
+def local_excel_range( path: str, sheet: str, address: str ) -> str:
+    """Read a bounded Excel range as JSON.
+
+    Purpose:
+        Read a bounded Excel range as JSON.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        sheet: Excel worksheet name.
+        address: Excel A1 range address.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_excel_range( path, sheet, address )
+
+def local_excel_write_range( path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
+    """Write an Excel range and save the existing workbook.
+
+    Purpose:
+        Write an Excel range and save the existing workbook.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        sheet: Excel worksheet name.
+        start_cell: Top-left destination cell.
+        rows: Rows of primitive Excel cell values.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_excel_write_range( path, sheet, start_cell, rows )
+
+def local_word_read( path: str ) -> str:
+    """Read up to 100000 characters from an existing Word document.
+
+    Purpose:
+        Read up to 100000 characters from an existing Word document.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_word_read( path )
+
+def local_word_create( path: str, text: str ) -> str:
+    """Create a new Word document without overwriting another file.
+
+    Purpose:
+        Create a new Word document without overwriting another file.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        text: Text to insert into the target document or slide.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_word_create( path, text )
+
+def local_word_append( path: str, text: str ) -> str:
+    """Append text to an existing Word document and save it.
+
+    Purpose:
+        Append text to an existing Word document and save it.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        text: Text to insert into the target document or slide.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_word_append( path, text )
+
+def local_word_replace( path: str, old: str, new: str ) -> int:
+    """Replace text in an existing Word document and save changes.
+
+    Purpose:
+        Replace text in an existing Word document and save changes.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        old: Original text to replace.
+        new: Replacement text.
+
+    Returns:
+        int: Result of the local operation.
+    """
+    return Tools( ).local_word_replace( path, old, new )
+
+def local_slides_create( path: str ) -> str:
+    """Create a new PowerPoint presentation without overwriting an existing file.
+
+    Purpose:
+        Create a new PowerPoint presentation without overwriting an existing file.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_slides_create( path )
+
+def local_slides_add_slide( path: str, title: str ) -> int:
+    """Add a titled slide to an existing PowerPoint presentation.
+
+    Purpose:
+        Add a titled slide to an existing PowerPoint presentation.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        title: PowerPoint slide title or window title.
+
+    Returns:
+        int: Result of the local operation.
+    """
+    return Tools( ).local_slides_add_slide( path, title )
+
+def local_slides_add_text( path: str, slide_number: int, text: str ) -> str:
+    """Add text to an existing PowerPoint slide and save.
+
+    Purpose:
+        Add text to an existing PowerPoint slide and save.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+        slide_number: One-based slide number.
+        text: Text to insert into the target document or slide.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_slides_add_text( path, slide_number, text )
+
+def local_outlook_messages( limit: int = 20 ) -> str:
+    """List recent messages from the local Outlook profile.
+
+    Purpose:
+        List recent messages from the local Outlook profile.
+
+    Args:
+        limit: Maximum number of Outlook messages to scan.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_outlook_messages( limit )
+
+def local_outlook_search( phrase: str, limit: int = 50 ) -> str:
+    """Search recent Outlook messages for a phrase.
+
+    Purpose:
+        Search recent Outlook messages for a phrase.
+
+    Args:
+        phrase: Outlook message search phrase.
+        limit: Maximum number of Outlook messages to scan.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_outlook_search( phrase, limit )
+
+def local_outlook_read( entry_id: str ) -> str:
+    """Read a message from the local Outlook profile.
+
+    Purpose:
+        Read a message from the local Outlook profile.
+
+    Args:
+        entry_id: Outlook message identifier.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_outlook_read( entry_id )
+
+def local_outlook_draft( recipient: str, subject: str, body: str ) -> str:
+    """Create an Outlook draft without sending it.
+
+    Purpose:
+        Create an Outlook draft without sending it.
+
+    Args:
+        recipient: Draft recipient address.
+        subject: Draft subject line.
+        body: Draft message body.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_outlook_draft( recipient, subject, body )
+
+def local_windows_list(  ) -> list[str]:
+    """List windows in the active local Windows desktop session.
+
+    Purpose:
+        List windows in the active local Windows desktop session.
+
+    Returns:
+        list[str]: Result of the local operation.
+    """
+    return Tools( ).local_windows_list(  )
+
+def local_windows_controls( title: str ) -> list[str]:
+    """List controls of a selected local Windows application window.
+
+    Purpose:
+        List controls of a selected local Windows application window.
+
+    Args:
+        title: PowerPoint slide title or window title.
+
+    Returns:
+        list[str]: Result of the local operation.
+    """
+    return Tools( ).local_windows_controls( title )
+
+def local_system_info(  ) -> str:
+    """Get local operating-system information as JSON.
+
+    Purpose:
+        Get local operating-system information as JSON.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_system_info(  )
+
+def local_disk_usage( path: str = '.' ) -> str:
+    """Read disk-capacity statistics for a permitted workspace path.
+
+    Purpose:
+        Read disk-capacity statistics for a permitted workspace path.
+
+    Args:
+        path: Path relative to the host-approved workspace.
+
+    Returns:
+        str: Result of the local operation.
+    """
+    return Tools( ).local_disk_usage( path )
+
+def local_tool_schema( operation: Callable ) -> dict[str, object]:
+    """Create a JSON Schema for a standalone local tool callable.
+
+    Purpose:
+        Extracts typed parameters and defaults for xAI and Mistral native tool definitions.
+
+    Args:
+        operation (Callable): One of the approved local tool functions.
+
+    Returns:
+        dict[str, object]: JSON Schema object describing the tool's input parameters.
+    """
+    return Tools( ).local_tool_schema( operation )
+
 __all__ = [ 'Outlook', 'Word', 'PowerPoint', 'Excel', 'Calculator', 'File', 'Data',
-    'Windows', 'Shell', 'throw_if' ]
+    'Windows', 'Shell', 'throw_if', 'Tools',
+    'local_calculate',
+    'local_percentage',
+    'local_file_list',
+    'local_file_read',
+    'local_file_exists',
+    'local_file_info',
+    'local_file_hash',
+    'local_sqlite_tables',
+    'local_sqlite_schema',
+    'local_sqlite_query',
+    'local_excel_sheets',
+    'local_excel_cell',
+    'local_excel_range',
+    'local_excel_write_range',
+    'local_word_read',
+    'local_word_create',
+    'local_word_append',
+    'local_word_replace',
+    'local_slides_create',
+    'local_slides_add_slide',
+    'local_slides_add_text',
+    'local_outlook_messages',
+    'local_outlook_search',
+    'local_outlook_read',
+    'local_outlook_draft',
+    'local_windows_list',
+    'local_windows_controls',
+    'local_system_info',
+    'local_disk_usage' ]

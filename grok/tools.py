@@ -9108,7 +9108,7 @@ __all__: List[ str ] = [
 # LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
 # ==========================================================================================
 
-from .. import loco_tools as _loco_tools
+from .. import loco as _loco_tools
 
 local_calculate = _loco_tools.local_calculate
 local_percentage = _loco_tools.local_percentage
@@ -9207,7 +9207,6 @@ local_tool_definitions = [
     _loco_tools.local_windows_controls,
     _loco_tools.local_system_info,
     _loco_tools.local_disk_usage,
-    _loco_tools.local_tool_schema,
     )
 ]
 __all__.append( 'local_tool_definitions' )

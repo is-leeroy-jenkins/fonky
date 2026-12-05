@@ -1,6 +1,6 @@
 # Local Automation (`loco.py`)
 
-Fonky's `fonky.loco` module provides nine local-operation classes without cloud AI API keys.
+Fonky's `fonky.loco` module provides nine local-operation classes and a controlled `Tools` interface without cloud AI API keys.
 The Python classes do not register themselves with an AI provider or authorize an agent to execute actions.
 
 ## Classes
@@ -80,7 +80,10 @@ CI runs Python 3.11 and 3.13 on Ubuntu and Windows. Live Office COM and Outlook 
 ## AI tool integrations (29 approved operations)
 
 The nine classes in `fonky.loco` remain standalone and do not import an AI SDK. The
-`fonky.loco_tools` module exposes **29 complete, one-call operations** over those classes.
+`Tools` class in `fonky.loco` exposes **29 complete, one-call operations** over those classes.
+Standalone callable exports in `fonky.loco` create a new instance per invocation;
+`fonky.loco_tools` remains a compatibility module. Direct `Tools` instances are intended
+for sequential use and retain their latest operation arguments.
 Every provider module exports the same tool names without duplicating the execution logic.
 
 | Group | Local tool functions |

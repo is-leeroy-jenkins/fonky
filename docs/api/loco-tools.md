@@ -1,6 +1,6 @@
 # Local AI Tool Functions
 
-Fonky's [`loco_tools.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py) exposes **29 provider-independent local AI tool functions** backed by the standalone [`loco.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco.py) classes. These operations execute locally without an AI provider API key. Register only the tools that a host application needs.
+Fonky's [`loco.py`](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco.py) exposes **29 provider-independent local AI tool functions** implemented by its `Tools` class and backed by the nine standalone local-operation classes. The former `fonky.loco_tools` module re-exports the same callables for compatibility. These operations execute locally without an AI provider API key. Register only the tools that a host application needs.
 
 For setup, provider registration, host permissions, and examples, see the [Local Automation guide](../user-guide/Local-Automation.md).
 
@@ -21,7 +21,7 @@ For setup, provider registration, host permissions, and examples, see the [Local
 ## Usage
 
 ```python
-from fonky.loco_tools import local_calculate, local_percentage
+from fonky.loco import local_calculate, local_percentage
 
 result = local_calculate('(12 + 8) / 4')
 percentage = local_percentage(200, 15)
@@ -32,7 +32,7 @@ File-based operations require an approved workspace configured through `FONKY_LO
 ## API reference
 
 - [Complete function signatures and docstrings (MkDocs)](loco-tools-generated.md)
-- [Python implementation on GitHub](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco_tools.py)
+- [Python implementation on GitHub](https://github.com/is-leeroy-jenkins/fonky/blob/main/loco.py)
 - [Local automation and provider integration guide](../user-guide/Local-Automation.md)
 
 The generated reference is rendered by MkDocstrings on the MkDocs documentation site. GitHub's Markdown preview does not execute MkDocstrings directives.
