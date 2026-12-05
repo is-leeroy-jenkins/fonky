@@ -2,7 +2,7 @@
 
 ::: fonky.skittles
 
-## Native skill modules
+## Native skill packages
 
 ### Demographic Analysis
 

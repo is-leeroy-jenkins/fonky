@@ -3,8 +3,8 @@
 
 Skittles is Fonky's integrated collection of reusable
 [Agent Skills](https://agentskills.io/specification). Each directory is a
-skill bundle with a `SKILL.md`, provider notes, and a corresponding executable Python module
-in `fonky.skittles`. The modules reuse Fonky's registry and fetchers; they do not
+skill bundle containing `__init__.py`, `SKILL.md`, and `references/providers.md`.
+Each skill exposes its native Python interface from its own package initializer. The modules reuse Fonky's registry and fetchers; they do not
 copy provider implementations or require a CLI.
 
 ## Skill collection
@@ -31,17 +31,22 @@ before importing Fonky. Point a compatible skill host at the individual
 directories under the `skittles` package directory, or copy the desired complete bundle to its
 configured skills location. The directory name is intentionally `skittles`;
 hosts that conventionally search a directory named `skills` must be
-configured explicitly. The wheel also includes the skill bundles as package
-data; their installed location is available through
-`importlib.resources.files( 'fonky.skittles' )`.
+configured explicitly. The source directories retain hyphenated Agent Skills names. Setuptools maps them to
+underscore-named Python packages in the installed distribution, preserving the existing imports.
+Each installed skill contains its own `SKILL.md` and provider notes, available through
+`importlib.resources.files( 'fonky.skittles.legislative_research' )` (or the corresponding skill package).
+The existing hyphenated discovery paths under `importlib.resources.files( 'fonky.skittles' )`
+are also retained for Markdown instructions and provider references. The wheel contains one
+Python implementation per skill; its Markdown resources are included at both paths to preserve
+existing discovery and native package access.
 
 ## Native tool calling
 
-Each profile has its own importable Python module. Import its `create_registry`
+Each profile has its own importable Python package. Import its `create_registry`
 function to select authorized tools, export schemas, and execute them directly.
 The shared `fonky.skittles.create_registry(skill, names)` interface is also retained.
 
-| Skill | Native Python module |
+| Skill | Native Python package |
 | --- | --- |
 | Demographic Analysis | `fonky.skittles.demographic_analysis` |
 | Environmental Analysis | `fonky.skittles.environmental_analysis` |
