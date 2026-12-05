@@ -59,7 +59,7 @@ import zipfile
 from decimal import Decimal
 from inspect import Parameter, signature
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Optional, Sequence, Union, get_type_hints
+from typing import Any, Callable, ClassVar, Optional, Sequence, Union, get_type_hints, Dict, List
 
 from .boogr import Error, Logger
 
@@ -254,7 +254,7 @@ class File( ):
             if self.root is not None and not self.path.is_relative_to( self.root ):
                 raise PermissionError( f'Path is outside the permitted directory: {self.path}' )
             return self.path
-        except Exception as exc:
+        except ( ValueError, TypeError, OSError, Exception ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -277,14 +277,15 @@ class File( ):
             throw_if( 'path', path )
             self.path = path
             return self.resolve( self.path ).exists( )
-        except Exception as exc:
+        except ( ValueError, TypeError, OSError, Exception ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
             exception.method = 'exists( self, path: str ) -> bool'
             raise exception
 
-    def list_files( self, directory: str='.', pattern: str='*', recursive: bool=False ) -> list[ str ]:
+    def list_files( self, directory: str='.', pattern: str='*', 
+	    recursive: bool=False ) -> List[ str ]:
         """List files matching a glob pattern.
 
         Purpose:
@@ -298,15 +299,22 @@ class File( ):
         Returns:
             list[str]: Matching file paths.
         """
-        self.directory = self.resolve( directory )
-        self.pattern = pattern
-        self.recursive = recursive
-        self.entries = self.directory.rglob(
-            self.pattern ) if self.recursive else self.directory.glob( self.pattern )
-        return sorted( str( entry ) for entry in self.entries if entry.is_file( ) and
-            (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
+        try:
+	        self.directory = self.resolve( directory )
+	        self.pattern = pattern
+	        self.recursive = recursive
+	        self.entries = self.directory.rglob(
+	            self.pattern ) if self.recursive else self.directory.glob( self.pattern )
+	        return sorted( str( entry ) for entry in self.entries if entry.is_file( ) and
+	            (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
+        except ( ValueError, TypeError, OSError, Exception ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'File'
+            exception.method = 'list_files( self, path: str ) -> List[str]'
+            raise exception
 
-    def list_directories( self, directory: str='.' ) -> list[ str ]:
+    def list_directories( self, directory: str='.' ) -> List[ str ]:
         """List immediate child directories.
 
         Purpose:
@@ -318,9 +326,16 @@ class File( ):
         Returns:
             list[str]: Child directory paths.
         """
-        self.directory = self.resolve( directory )
-        return sorted( str( entry ) for entry in self.directory.iterdir( ) if entry.is_dir( ) and
-            (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
+        try:
+	        self.directory = self.resolve( directory )
+	        return sorted( str( entry ) for entry in self.directory.iterdir( ) if entry.is_dir( ) and
+	            (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
+        except ( ValueError, TypeError, OSError, Exception ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'File'
+            exception.method = 'list_directories() -> List[str]'
+            raise exception
 
     def read_text( self, path: str, encoding: str='utf-8' ) -> str:
         """Read a text file.
@@ -340,14 +355,15 @@ class File( ):
             self.path = path
             self.encoding = encoding
             return self.resolve( self.path ).read_text( encoding=self.encoding )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
             exception.method = 'read_text( self, **args ) -> str'
             raise exception
 
-    def write_text( self, path: str, content: str, overwrite: bool=False, encoding: str='utf-8' ) -> int:
+    def write_text( self, path: str, content: str, overwrite: bool=False, 
+	    encoding: str='utf-8' ) -> int:
         """Write text without overwriting an existing file by default.
 
         Purpose:
@@ -370,7 +386,7 @@ class File( ):
             self.encoding = encoding
             with self.path.open( 'w' if self.overwrite else 'x', encoding=self.encoding ) as handle:
                 return handle.write( self.content )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -401,7 +417,7 @@ class File( ):
                 raise FileExistsError( str( self.destination ) )
             shutil.copy2( self.source, self.destination )
             return str( self.destination )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -434,7 +450,7 @@ class File( ):
                 self.destination.unlink( )
             shutil.move( str( self.source ), str( self.destination ) )
             return str( self.destination )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -457,7 +473,7 @@ class File( ):
             throw_if( 'path', path )
             self.path = self.resolve( path )
             self.path.unlink( )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -481,7 +497,7 @@ class File( ):
             self.path = self.resolve( path )
             self.path.mkdir( parents=True, exist_ok=True )
             return str( self.path )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -510,7 +526,7 @@ class File( ):
                 for chunk in iter( lambda: handle.read( 1024 * 1024 ), b'' ):
                     self.digest.update( chunk )
             return self.digest.hexdigest( )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -541,7 +557,7 @@ class File( ):
                         self.root is None or entry.resolve( ).is_relative_to( self.root )):
                         archive.write( entry, entry.relative_to( self.directory ) )
             return str( self.destination )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -577,7 +593,7 @@ class File( ):
                         raise PermissionError( f'Unsafe archive entry: {member.filename}' )
                 source.extractall( self.destination )
             return str( self.destination )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -603,7 +619,7 @@ class File( ):
             return { 'name': self.path.name, 'path': str( self.path ),
                 'is_file': self.path.is_file( ), 'is_directory': self.path.is_dir( ),
                 'size': self.stat.st_size, 'modified': self.stat.st_mtime }
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -626,7 +642,7 @@ class File( ):
             throw_if( 'path', path )
             self.path = self.resolve( path )
             return self.path.read_bytes( )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -654,7 +670,7 @@ class File( ):
             self.overwrite = overwrite
             with self.path.open( 'wb' if self.overwrite else 'xb' ) as handle:
                 return handle.write( self.content )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -685,7 +701,7 @@ class File( ):
             if self.destination.exists( ):
                 raise FileExistsError( str( self.destination ) )
             return str( self.path.rename( self.destination ) )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -708,7 +724,7 @@ class File( ):
             throw_if( 'path', path )
             self.path = self.resolve( path )
             return self.path.stat( ).st_size
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
@@ -741,11 +757,11 @@ class File( ):
                 shutil.rmtree( self.path )
             else:
                 self.path.rmdir( )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'File'
-            exception.method = 'delete_directory( self, path: str, recursive: bool=False ) -> None'
+            exception.method = 'delete_directory( self, **args ) -> None'
             raise exception
 
 
@@ -883,7 +899,8 @@ class Data( ):
             self.connection.close( )
             self.connection = None
 
-    def execute_query( self, sql: str, parameters: Sequence[Any] = (), max_rows: int=0 ) -> list[ dict[ str, Any ] ]:
+    def execute_query( self, sql: str, parameters: Sequence[Any]=(), 
+	    max_rows: int=0 ) -> list[ dict[ str, Any ] ]:
         """Execute parameterized SQL and return rows.
 
         Purpose:
@@ -915,7 +932,7 @@ class Data( ):
                 raise ValueError( 'execute_query requires a result-producing statement.' )
             self.rows = self.cursor.fetchmany( self.max_rows ) if self.max_rows else self.cursor.fetchall( )
             return [ dict( record ) for record in self.rows ]
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -944,7 +961,7 @@ class Data( ):
             self.connect( )
             self.cursor = self.connection.execute( self.sql, self.parameters )
             return self.cursor.rowcount
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -973,7 +990,7 @@ class Data( ):
             self.connect( )
             self.cursor = self.connection.executemany( self.sql, self.rows )
             return self.cursor.rowcount
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1015,7 +1032,7 @@ class Data( ):
             self.cursor = self.connection.execute( 'PRAGMA table_info(' +
                 '"' + self.table.replace( '"', '""' ) + '"' + ')' )
             return [ dict( row ) for row in self.cursor.fetchall( ) ]
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1070,7 +1087,7 @@ class Data( ):
             finally:
                 target.close( )
             return self.destination
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1107,7 +1124,7 @@ class Data( ):
             self.parameters = parameters
             import pandas as pd
             return pd.DataFrame( self.execute_query( self.sql, self.parameters ) )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1138,12 +1155,13 @@ class Data( ):
                 raise ValueError( 'Unsupported SQLite column declaration.' )
             definitions = ', '.join( sql_identifier( name ) + ' ' + declaration
                 for name, declaration in self.columns.items( ) )
-            self.execute_nonquery( 'CREATE TABLE ' + sql_identifier( self.table ) + '(' + definitions + ')' )
-        except Exception as exc:
+            self.execute_nonquery( 'CREATE TABLE ' 
+                                   + sql_identifier( self.table ) + '(' + definitions + ')' )
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
-            exception.method = 'create_table( self, table: str, columns: dict[str, str] ) -> None'
+            exception.method = 'create_table( self, **args ) -> None'
             raise exception
 
     def drop_table( self, table: str, approved: bool=False ) -> None:
@@ -1166,7 +1184,7 @@ class Data( ):
             if self.approved is not True:
                 raise PermissionError( 'Dropping a table requires approved=True.' )
             self.execute_nonquery( 'DROP TABLE ' + sql_identifier( self.table ) )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1195,14 +1213,15 @@ class Data( ):
             placeholders = ', '.join( '?' for name in self.values )
             statement = f'INSERT INTO {sql_identifier( self.table )} ({names}) VALUES ({placeholders})'
             return self.execute_nonquery( statement, tuple( self.values.values( ) ) )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
             exception.method = 'insert_record( self, table: str, values: dict[str, Any] ) -> int'
             raise exception
 
-    def update_record( self, table: str, values: dict[str, Any], where: str, where_parameters: Sequence[Any] ) -> int:
+    def update_record( self, table: str, values: dict[str, Any], where: str, 
+	    where_parameters: Sequence[Any] ) -> int:
         """Update selected records using bound values.
 
         Purpose:
@@ -1227,15 +1246,17 @@ class Data( ):
             self.where_parameters = where_parameters
             changes = ', '.join( sql_identifier( name ) + '=?' for name in self.values )
             statement = f'UPDATE {sql_identifier( self.table )} SET {changes} WHERE {self.where}'
-            return self.execute_nonquery( statement, tuple( self.values.values( ) ) + tuple( self.where_parameters ) )
-        except Exception as exc:
+            return self.execute_nonquery( statement, 
+	            tuple( self.values.values( ) ) + tuple( self.where_parameters ) )
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
             exception.method = 'update_record( self, **args ) -> int'
             raise exception
 
-    def delete_record( self, table: str, where: str, where_parameters: Sequence[Any], approved: bool=False ) -> int:
+    def delete_record( self, table: str, where: str, where_parameters: Sequence[Any], 
+	    approved: bool=False ) -> int:
         """Delete selected SQLite records with explicit permission.
 
         Purpose:
@@ -1261,7 +1282,7 @@ class Data( ):
                 raise PermissionError( 'Record deletion requires approved=True.' )
             return self.execute_nonquery( f'DELETE FROM {sql_identifier( self.table )} WHERE {self.where}',
                 self.where_parameters )
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1293,7 +1314,7 @@ class Data( ):
             self.connect( )
             return int( self.df_data.to_sql( self.table, self.connection,
                 if_exists=self.if_exists, index=False ) )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Data'
@@ -1390,7 +1411,7 @@ class Calculator( ):
             self.left = left
             self.right = right
             return self.left + self.right
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1416,7 +1437,7 @@ class Calculator( ):
             self.left = left
             self.right = right
             return self.left - self.right
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1442,7 +1463,7 @@ class Calculator( ):
             self.left = left
             self.right = right
             return self.left * self.right
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1468,7 +1489,7 @@ class Calculator( ):
             self.left = left
             self.right = right
             return self.left / self.right
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1491,7 +1512,7 @@ class Calculator( ):
             throw_if( 'value', value )
             self.value = value
             return math.sqrt( self.value )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1517,7 +1538,7 @@ class Calculator( ):
             self.value = value
             self.percent = percent
             return self.value * self.percent / 100
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1544,7 +1565,7 @@ class Calculator( ):
             self.expression = expression
             self.tree = ast.parse( self.expression, mode='eval' )
             return float( self.evaluate_node( self.tree.body ) )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1577,7 +1598,7 @@ class Calculator( ):
                     raise ValueError( 'Exponent is too large.' )
                 return self._binary[ type( node.op ) ]( left, right )
             raise ValueError( 'Only numeric literals and arithmetic operators are permitted.' )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
@@ -1615,14 +1636,14 @@ class Calculator( ):
             self.base = base
             self.exponent = exponent
             return math.pow( self.base, self.exponent )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
             exception.method = 'power( self, base: float, exponent: float ) -> float'
             raise exception
 
-    def round_value( self, value: float, digits: int = 2 ) -> float:
+    def round_value( self, value: float, digits: int=2 ) -> float:
         """Round a number to a specified precision.
 
         Purpose:
@@ -1640,11 +1661,11 @@ class Calculator( ):
             self.value = value
             self.digits = digits
             return round( self.value, self.digits )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Calculator'
-            exception.method = 'round_value( self, value: float, digits: int = 2 ) -> float'
+            exception.method = 'round_value( self, value: float, digits: int=2 ) -> float'
             raise exception
 
 
@@ -1720,7 +1741,7 @@ class Shell( ):
         self.interval = None
         self.executable = None
 
-    def run_command( self, command: Sequence[str], timeout: int = 30, cwd: str='' ) -> dict[ str, Any ]:
+    def run_command( self, command: Sequence[str], timeout: int=30, cwd: str='' ) -> Dict[ str, Any ]:
         """Run a permitted executable without shell interpolation.
 
         Purpose:
@@ -1752,7 +1773,7 @@ class Shell( ):
                 timeout=self.timeout, cwd=self.cwd or None, check=False, shell=False )
             return { 'returncode': self.result.returncode, 'stdout': self.result.stdout,
                 'stderr': self.result.stderr }
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
@@ -1802,7 +1823,7 @@ class Shell( ):
             throw_if( 'command', command )
             self.command = command
             return shutil.which( self.command )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
@@ -1821,7 +1842,7 @@ class Shell( ):
         return { 'platform': platform.system( ), 'release': platform.release( ),
             'architecture': platform.machine( ), 'python': platform.python_version( ) }
 
-    def get_disk_usage( self, path: str='.' ) -> dict[ str, int ]:
+    def get_disk_usage( self, path: str='.' ) -> Dict[ str, int ]:
         """Read local disk capacity.
 
         Purpose:
@@ -1833,10 +1854,17 @@ class Shell( ):
         Returns:
             dict[str, int]: Capacity, used, and free bytes.
         """
-        throw_if( 'path', path )
-        self.path = path
-        self.usage = shutil.disk_usage( self.path )
-        return { 'total': self.usage.total, 'used': self.usage.used, 'free': self.usage.free }
+        try:
+	        throw_if( 'path', path )
+	        self.path = path
+	        self.usage = shutil.disk_usage( self.path )
+	        return { 'total': self.usage.total, 'used': self.usage.used, 'free': self.usage.free }
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Shell'
+            exception.method = 'get_system_usage( self, path: str ) -> str | None'
+            raise exception
 
     def launch_process( self, command: Sequence[str], cwd: str='' ) -> int:
         """Launch an allowlisted executable without a shell.
@@ -1863,14 +1891,14 @@ class Shell( ):
             self.executable = str( Path( self.executable ).resolve( ) )
             self.process = subprocess.Popen( [ self.executable, *self.command[ 1: ] ], cwd=self.cwd or None, shell=False )
             return self.process.pid
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Shell'
             exception.method = 'launch_process( self, command: Sequence[str], cwd: str=\'\' ) -> int'
             raise exception
 
-    def list_processes( self ) -> list[dict[str, Any]]:
+    def list_processes( self ) -> List[ Dict[ str, Any ] ]:
         """Enumerate local processes using optional psutil.
 
         Purpose:
@@ -1909,9 +1937,16 @@ class Shell( ):
         Returns:
             float: CPU utilization percentage.
         """
-        self.interval = interval
-        import psutil
-        return float( psutil.cpu_percent( interval=self.interval ) )
+        try:
+	        self.interval = interval
+	        import psutil
+	        return float( psutil.cpu_percent( interval=self.interval ) )
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Shell'
+            exception.method = 'get_cpu_usage( self, **args ) -> float'
+            raise exception
 
 class Excel( ):
     """Workbook editing through openpyxl or dedicated Excel COM automation.
@@ -2047,7 +2082,7 @@ class Excel( ):
             else:
                 from openpyxl import load_workbook
                 self.workbook = load_workbook( self.path )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2066,15 +2101,22 @@ class Excel( ):
         Returns:
             None: Holds the new workbook.
         """
-        self.visible = visible
-        if self.backend == 'com':
-            self.application = office_application( 'Excel.Application', self.visible )
-            self.workbook = self.application.Workbooks.Add( )
-        else:
-            from openpyxl import Workbook
-            self.workbook = Workbook( )
+        try:
+	        self.visible = visible
+	        if self.backend == 'com':
+	            self.application = office_application( 'Excel.Application', self.visible )
+	            self.workbook = self.application.Workbooks.Add( )
+	        else:
+	            from openpyxl import Workbook
+	            self.workbook = Workbook( )
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Excel'
+            exception.method = 'create_workbook( self, path: str, visible: bool=False ) -> None'
+            raise exception
 
-    def list_worksheets( self ) -> list[str]:
+    def list_worksheets( self ) -> List[ str ]:
         """List worksheet names.
 
         Purpose:
@@ -2123,7 +2165,7 @@ class Excel( ):
                 self.workbook.Worksheets.Add( ).Name = self.name
             else:
                 self.workbook.create_sheet( self.name )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2152,7 +2194,7 @@ class Excel( ):
             if self.backend == 'com':
                 return self.workbook.Worksheets( self.sheet ).Range( self.cell ).Value
             return self.workbook[ self.sheet ][ self.cell ].value
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2184,7 +2226,7 @@ class Excel( ):
                 self.workbook.Worksheets( self.sheet ).Range( self.cell ).Value = self.value
             else:
                 self.workbook[ self.sheet ][ self.cell ] = self.value
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2221,7 +2263,7 @@ class Excel( ):
             return [ [ cell.value for cell in row ] for row in
                 worksheet[ self.address ] ] if ':' in self.address else [
                 [ worksheet[ self.address ].value ] ]
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2265,7 +2307,7 @@ class Excel( ):
                 for i, values in enumerate( self.rows ):
                     for j, value in enumerate( values ):
                         worksheet.cell( row=row + i, column=start_column + j ).value = value
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2301,15 +2343,22 @@ class Excel( ):
         Returns:
             str: Saved file path.
         """
-        self.ensure_open( )
-        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        if not self.path:
-            raise ValueError( 'A save destination is required.' )
-        if self.backend == 'com':
-            self.workbook.SaveAs( self.path ) if path else self.workbook.Save( )
-        else:
-            self.workbook.save( self.path )
-        return self.path
+        try:
+	        self.ensure_open( )
+	        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
+	        if not self.path:
+	            raise ValueError( 'A save destination is required.' )
+	        if self.backend == 'com':
+	            self.workbook.SaveAs( self.path ) if path else self.workbook.Save( )
+	        else:
+	            self.workbook.save( self.path )
+	        return self.path
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Excel'
+            exception.method = 'save_workbook( self, **args ) -> None'
+            raise exception
 
     def close_workbook( self, save_changes: bool=False ) -> None:
         """Close the workbook and any dedicated COM instance.
@@ -2323,18 +2372,25 @@ class Excel( ):
         Returns:
             None: Clears instance references.
         """
-        self.ensure_open( )
-        self.save_changes = save_changes
         try:
-            if self.backend == 'com':
-                self.workbook.Close( SaveChanges=self.save_changes is True )
-            elif self.save_changes is True:
-                self.save_workbook( )
-        finally:
-            self.workbook = None
-            if self.application is not None:
-                self.application.Quit( )
-                self.application = None
+	        self.ensure_open( )
+	        self.save_changes = save_changes
+	        try:
+	            if self.backend == 'com':
+	                self.workbook.Close( SaveChanges=self.save_changes is True )
+	            elif self.save_changes is True:
+	                self.save_workbook( )
+	        finally:
+	            self.workbook = None
+	            if self.application is not None:
+	                self.application.Quit( )
+	                self.application = None
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Excel'
+            exception.method = 'close_workbook( self, **args ) -> None'
+            raise exception
 
     def set_formula( self, sheet: str, cell: str, formula: str ) -> None:
         """Set an Excel formula.
@@ -2360,7 +2416,7 @@ class Excel( ):
             if not self.formula.startswith( '=' ):
                 raise ValueError( 'Excel formula must start with =.' )
             self.write_cell( self.sheet, self.cell, self.formula )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2388,7 +2444,7 @@ class Excel( ):
             import pandas as pd
             self.rows = self.read_range( self.sheet, self.address )
             return pd.DataFrame( self.rows[ 1: ], columns=self.rows[ 0 ] ) if self.rows else pd.DataFrame( )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2425,7 +2481,7 @@ class Excel( ):
                 for i, index in enumerate( self.df_data.index ):
                     self.rows[ i + 1 ] = [ index, *self.rows[ i + 1 ] ]
             self.write_range( self.sheet, self.start_cell, self.rows )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2473,7 +2529,7 @@ class Excel( ):
             if self.backend != 'com':
                 raise NotImplementedError( 'VBA execution requires Excel COM.' )
             return self.application.Run( self.name )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2500,7 +2556,7 @@ class Excel( ):
                 raise NotImplementedError( 'PDF export requires Excel COM.' )
             self.workbook.ExportAsFixedFormat( 0, self.pdf_path )
             return self.pdf_path
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2540,7 +2596,7 @@ class Excel( ):
                     showFirstColumn=False, showLastColumn=False, showRowStripes=True,
                     showColumnStripes=False )
                 self.workbook[ self.sheet ].add_table( table )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2587,7 +2643,7 @@ class Excel( ):
                         existing.bold = self.bold
                         cell.font = existing
                         cell.number_format = self.number_format
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2634,7 +2690,7 @@ class Excel( ):
                 chart.add_data( values, titles_from_data=True )
                 chart.set_categories( labels )
                 worksheet.add_chart( chart, self.anchor )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Excel'
@@ -2750,7 +2806,7 @@ class Word( ):
             else:
                 from docx import Document
                 self.document = Document( self.path )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -2769,13 +2825,20 @@ class Word( ):
         Returns:
             None: Holds the new document.
         """
-        self.visible = visible
-        if self.backend == 'com':
-            self.application = office_application( 'Word.Application', self.visible )
-            self.document = self.application.Documents.Add( )
-        else:
-            from docx import Document
-            self.document = Document( )
+        try:
+	        self.visible = visible
+	        if self.backend == 'com':
+	            self.application = office_application( 'Word.Application', self.visible )
+	            self.document = self.application.Documents.Add( )
+	        else:
+	            from docx import Document
+	            self.document = Document( )
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Word'
+            exception.method = 'create_document( self, **args ) -> None'
+            raise exception
 
     def read_document( self ) -> str:
         """Read paragraph text from the document.
@@ -2815,7 +2878,7 @@ class Word( ):
                 self.document.Content.InsertAfter( self.text + '\n' )
             else:
                 self.document.add_paragraph( self.text, style=self.style or None )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -2854,7 +2917,7 @@ class Word( ):
                     if self.old in run.text:
                         run.text = run.text.replace( self.old, self.new )
             return count
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -2873,16 +2936,23 @@ class Word( ):
         Returns:
             str: Saved path.
         """
-        if self.document is None:
-            raise RuntimeError( 'No document is open.' )
-        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        if not self.path:
-            raise ValueError( 'A save destination is required.' )
-        if self.backend == 'com':
-            self.document.SaveAs2( self.path ) if path else self.document.Save( )
-        else:
-            self.document.save( self.path )
-        return self.path
+        try:
+	        if self.document is None:
+	            raise RuntimeError( 'No document is open.' )
+	        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
+	        if not self.path:
+	            raise ValueError( 'A save destination is required.' )
+	        if self.backend == 'com':
+	            self.document.SaveAs2( self.path ) if path else self.document.Save( )
+	        else:
+	            self.document.save( self.path )
+	        return self.path
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Word'
+            exception.method = 'save_document( self, old: str, new: str ) -> int'
+            raise exception
 
     def export_pdf( self, path: str ) -> str:
         """Export through installed Microsoft Word.
@@ -2906,7 +2976,7 @@ class Word( ):
                 raise NotImplementedError( 'PDF export requires an open COM Word document.' )
             self.document.ExportAsFixedFormat( self.path_pdf, 17 )
             return self.path_pdf
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -2925,19 +2995,26 @@ class Word( ):
         Returns:
             None: Releases document state.
         """
-        if self.document is None:
-            return
-        self.save_changes = save_changes
         try:
-            if self.backend == 'com':
-                self.document.Close( SaveChanges=self.save_changes is True )
-            elif self.save_changes is True:
-                self.save_document( )
-        finally:
-            self.document = None
-            if self.application is not None:
-                self.application.Quit( )
-                self.application = None
+	        if self.document is None:
+	            return
+	        self.save_changes = save_changes
+	        try:
+	            if self.backend == 'com':
+	                self.document.Close( SaveChanges=self.save_changes is True )
+	            elif self.save_changes is True:
+	                self.save_document( )
+	        finally:
+	            self.document = None
+	            if self.application is not None:
+	                self.application.Quit( )
+	                self.application = None
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Word'
+            exception.method = 'export_pdf( self, path: str ) -> str'
+            raise exception
 
 
 
@@ -2971,7 +3048,7 @@ class Word( ):
                 self.document.Tables.Add( position, self.rows, self.columns )
             else:
                 self.document.add_table( rows=self.rows, cols=self.columns )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -2999,7 +3076,7 @@ class Word( ):
                 self.document.InlineShapes.AddPicture( self.image_path )
             else:
                 self.document.add_picture( self.image_path )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -3022,7 +3099,7 @@ class Word( ):
             throw_if( 'value', value )
             self.value = value
             return self.value in self.read_document( )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -3052,7 +3129,7 @@ class Word( ):
                 section = self.document.sections[ 0 ]
                 paragraph = section.header.paragraphs[ 0 ]
                 paragraph.text = self.text
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -3082,7 +3159,7 @@ class Word( ):
                 section = self.document.sections[ 0 ]
                 paragraph = section.footer.paragraphs[ 0 ]
                 paragraph.text = self.text
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Word'
@@ -3191,13 +3268,20 @@ class PowerPoint( ):
         Returns:
             None: Holds the presentation.
         """
-        self.visible = visible
-        if self.backend == 'com':
-            self.application = office_application( 'PowerPoint.Application', self.visible )
-            self.presentation = self.application.Presentations.Add( )
-        else:
-            from pptx import Presentation
-            self.presentation = Presentation( )
+        try:
+	        self.visible = visible
+	        if self.backend == 'com':
+	            self.application = office_application( 'PowerPoint.Application', self.visible )
+	            self.presentation = self.application.Presentations.Add( )
+	        else:
+	            from pptx import Presentation
+	            self.presentation = Presentation( )
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Word'
+            exception.method = 'create_presentation( self, text: str ) -> None'
+            raise exception
 
     def open_presentation( self, path: str, visible: bool=False ) -> None:
         """Open an existing presentation.
@@ -3222,7 +3306,7 @@ class PowerPoint( ):
             else:
                 from pptx import Presentation
                 self.presentation = Presentation( self.path )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
@@ -3243,7 +3327,7 @@ class PowerPoint( ):
         count = self.presentation.Slides.Count if self.backend == 'com' else len( self.presentation.slides )
         return list( range( 1, count + 1 ) )
 
-    def add_slide( self, title: str, layout: int = 1 ) -> int:
+    def add_slide( self, title: str, layout: int=1 ) -> int:
         """Add a titled slide.
 
         Purpose:
@@ -3271,11 +3355,11 @@ class PowerPoint( ):
                 slide = self.presentation.slides.add_slide( self.presentation.slide_layouts[ self.layout ] )
                 slide.shapes.title.text = self.title
             return len( self.list_slides( ) )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
-            exception.method = 'add_slide( self, title: str, layout: int = 1 ) -> int'
+            exception.method = 'add_slide( self, title: str, layout: int=1 ) -> int'
             raise exception
 
     def save_presentation( self, path: str='' ) -> str:
@@ -3290,16 +3374,23 @@ class PowerPoint( ):
         Returns:
             str: Saved path.
         """
-        if self.presentation is None:
-            raise RuntimeError( 'No presentation is open.' )
-        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
-        if not self.path:
-            raise ValueError( 'A save destination is required.' )
-        if self.backend == 'com':
-            self.presentation.SaveAs( self.path ) if path else self.presentation.Save( )
-        else:
-            self.presentation.save( self.path )
-        return self.path
+        try:
+	        if self.presentation is None:
+	            raise RuntimeError( 'No presentation is open.' )
+	        self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
+	        if not self.path:
+	            raise ValueError( 'A save destination is required.' )
+	        if self.backend == 'com':
+	            self.presentation.SaveAs( self.path ) if path else self.presentation.Save( )
+	        else:
+	            self.presentation.save( self.path )
+	        return self.path
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'PowerPoint'
+            exception.method = 'save_presentation( self, title: str, layout: int=1 ) -> int'
+            raise exception
 
     def export_pdf( self, path: str ) -> str:
         """Export a presentation to PDF with PowerPoint COM.
@@ -3320,7 +3411,7 @@ class PowerPoint( ):
                 raise NotImplementedError( 'PDF export requires an open COM PowerPoint presentation.' )
             self.presentation.SaveAs( self.pdf_path, 32 )
             return self.pdf_path
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
@@ -3347,7 +3438,8 @@ class PowerPoint( ):
                 self.application.Quit( )
                 self.application = None
 
-    def add_text( self, slide_number: int, text: str, left: float = 1.0, top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None:
+    def add_text( self, slide_number: int, text: str, left: float = 1.0,
+	    top: float = 1.0, width: float = 5.0, height: float = 1.0 ) -> None:
         """Add positioned text to a slide, using inches for coordinates.
 
         Purpose:
@@ -3366,8 +3458,6 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'slide_number', slide_number )
-            if slide_number < 1:
-                raise ValueError( 'Slide number must be positive.' )
             throw_if( 'text', text )
             self.left = left
             self.top = top
@@ -3387,14 +3477,15 @@ class PowerPoint( ):
                 slide = self.presentation.slides[ self.slide_number - 1 ]
                 shape = slide.shapes.add_textbox( *(Inches( value ) for value in self.bounds) )
                 shape.text_frame.text = self.text
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
             exception.method = 'add_text( self, **args ) -> None'
             raise exception
 
-    def add_image( self, slide_number: int, path: str, left: float = 1.0, top: float = 1.0, width: float = 4.0 ) -> None:
+    def add_image( self, slide_number: int, path: str, left: float = 1.0,
+	    top: float = 1.0, width: float = 4.0 ) -> None:
         """Insert a local image on a slide.
 
         Purpose:
@@ -3428,15 +3519,14 @@ class PowerPoint( ):
             else:
                 from pptx.util import Inches
                 self.presentation.slides[ self.slide_number - 1 ].shapes.add_picture(
-                    self.image_path, Inches( self.left ), Inches( self.top ), width=Inches( self.width ) )
-        except Exception as exc:
+                    self.image_path, Inches( self.left ), Inches( self.top ),
+	                width=Inches( self.width ) )
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
             exception.method = 'add_image( self, **args ) -> None'
             raise exception
-
-
 
     def delete_slide( self, slide_number: int ) -> None:
         """Delete a presentation slide.
@@ -3465,14 +3555,15 @@ class PowerPoint( ):
                 slide_id = self.presentation.slides._sldIdLst[ self.slide_number - 1 ]
                 self.presentation.part.drop_rel( slide_id.rId )
                 self.presentation.slides._sldIdLst.remove( slide_id )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
             exception.method = 'delete_slide( self, slide_number: int ) -> None'
             raise exception
 
-    def add_table( self, slide_number: int, rows: Sequence[Sequence[Any]], left: float = 1.0, top: float = 1.0, width: float = 8.0, height: float = 3.0 ) -> None:
+    def add_table( self, slide_number: int, rows: Sequence[Sequence[Any]], left: float = 1.0, 
+	    top: float = 1.0, width: float = 8.0, height: float = 3.0 ) -> None:
         """Insert a rectangular table on a slide.
 
         Purpose:
@@ -3521,7 +3612,7 @@ class PowerPoint( ):
                 for i, row in enumerate( self.rows ):
                     for j, value in enumerate( row ):
                         shape.table.cell( i, j ).text = str( value )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'PowerPoint'
@@ -3627,16 +3718,23 @@ class Outlook( ):
         Returns:
             list[str]: Folder names.
         """
-        self.folder = folder
-        if self.namespace is None:
-            self.connect( )
-        ids = { 'Inbox': 6, 'Sent': 5, 'Drafts': 16, 'Calendar': 9 }
-        if self.folder not in ids:
-            raise ValueError( f'Unknown default Outlook folder: {self.folder}' )
-        parent = self.namespace.GetDefaultFolder( ids[ self.folder ] )
-        return [ child.Name for child in parent.Folders ]
+        try:
+	        self.folder = folder
+	        if self.namespace is None:
+	            self.connect( )
+	        ids = { 'Inbox': 6, 'Sent': 5, 'Drafts': 16, 'Calendar': 9 }
+	        if self.folder not in ids:
+	            raise ValueError( f'Unknown default Outlook folder: {self.folder}' )
+	        parent = self.namespace.GetDefaultFolder( ids[ self.folder ] )
+	        return [ child.Name for child in parent.Folders ]
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Outlook'
+            exception.method = 'list_folders( self, **args ) -> dict[str, str]'
+            raise exception
 
-    def list_messages( self, limit: int = 20 ) -> list[dict[str, str]]:
+    def list_messages( self, limit: int=20 ) -> List[ Dict[ str, str ] ]:
         """List recent messages in the default Inbox.
 
         Purpose:
@@ -3648,21 +3746,28 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Message summaries.
         """
-        if limit < 1:
-            raise ValueError( 'Message limit must be positive.' )
-        self.limit = limit
-        if self.namespace is None:
-            self.connect( )
-        items = self.namespace.GetDefaultFolder( 6 ).Items
-        items.Sort( '[ReceivedTime]', True )
-        output = []
-        for item in items:
-            if item.Class == 43:
-                output.append( { 'entry_id': str( item.EntryID ), 'subject': str( item.Subject or '' ),
-                    'sender': str( item.SenderName or '' ) } )
-                if len( output ) >= self.limit:
-                    break
-        return output
+        try:
+	        if limit < 1:
+	            raise ValueError( 'Message limit must be positive.' )
+	        self.limit = limit
+	        if self.namespace is None:
+	            self.connect( )
+	        items = self.namespace.GetDefaultFolder( 6 ).Items
+	        items.Sort( '[ReceivedTime]', True )
+	        output = []
+	        for item in items:
+	            if item.Class == 43:
+	                output.append( { 'entry_id': str( item.EntryID ), 'subject': str( item.Subject or '' ),
+	                    'sender': str( item.SenderName or '' ) } )
+	                if len( output ) >= self.limit:
+	                    break
+	        return output
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Outlook'
+            exception.method = 'list_message( self, **args ) -> dict[str, str]'
+            raise exception
 
     def read_message( self, entry_id: str ) -> dict[str, str]:
         """Read an Outlook mail item by entry ID.
@@ -3686,7 +3791,7 @@ class Outlook( ):
                 raise ValueError( 'Requested Outlook item is not a mail message.' )
             return { 'subject': str( item.Subject or '' ), 'sender': str( item.SenderName or '' ),
                 'body': str( item.Body or '' ) }
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
@@ -3721,11 +3826,11 @@ class Outlook( ):
             item.Body = self.body
             item.Save( )
             return str( item.EntryID )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
-            exception.method = 'create_draft( self, recipient: str, subject: str, body: str ) -> str'
+            exception.method = 'create_draft( self, **args ) -> str'
             raise exception
 
     def send_message( self, entry_id: str, approved: bool=False ) -> None:
@@ -3756,7 +3861,7 @@ class Outlook( ):
             if item.Class != 43:
                 raise ValueError( 'Requested Outlook item is not a mail message.' )
             item.Send( )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
@@ -3795,14 +3900,14 @@ class Outlook( ):
             item.Location = self.location
             item.Save( )
             return str( item.EntryID )
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
-            exception.method = 'create_appointment( self, subject: str, start: str, end: str, location: str=\'\' ) -> str'
+            exception.method = 'create_appointment( self, **args ) -> str'
             raise exception
 
-    def search_messages( self, phrase: str, limit: int = 100 ) -> list[dict[str, str]]:
+    def search_messages( self, phrase: str, limit: int=100 ) -> list[dict[str, str]]:
         """Search recent Inbox messages by subject or sender.
 
         Purpose:
@@ -3824,14 +3929,14 @@ class Outlook( ):
             messages = self.list_messages( self.limit )
             return [ message for message in messages if self.phrase.casefold( ) in
                 message[ 'subject' ].casefold( ) or self.phrase.casefold( ) in message[ 'sender' ].casefold( ) ]
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
-            exception.method = 'search_messages( self, phrase: str, limit: int = 100 ) -> list[dict[str, str]]'
+            exception.method = 'search_messages( self, **args ) -> list[dict[str, str]]'
             raise exception
 
-    def list_appointments( self, limit: int = 20 ) -> list[dict[str, str]]:
+    def list_appointments( self, limit: int=20 ) -> List[ Dict[ str, str ] ]:
         """List appointments in the default Outlook Calendar.
 
         Purpose:
@@ -3843,22 +3948,29 @@ class Outlook( ):
         Returns:
             list[dict[str, str]]: Calendar appointment summaries.
         """
-        if limit < 1:
-            raise ValueError( 'Message limit must be positive.' )
-        self.limit = limit
-        if self.namespace is None:
-            self.connect( )
-        items = self.namespace.GetDefaultFolder( 9 ).Items
-        items.Sort( '[Start]' )
-        output = []
-        for item in items:
-            if item.Class == 26:
-                output.append( { 'entry_id': str( item.EntryID ),
-                    'subject': str( item.Subject or '' ),
-                    'start': str( item.Start ), 'end': str( item.End ) } )
-                if len( output ) >= self.limit:
-                    break
-        return output
+        try:
+	        if limit < 1:
+	            raise ValueError( 'Message limit must be positive.' )
+	        self.limit = limit
+	        if self.namespace is None:
+	            self.connect( )
+	        items = self.namespace.GetDefaultFolder( 9 ).Items
+	        items.Sort( '[Start]' )
+	        output = []
+	        for item in items:
+	            if item.Class == 26:
+	                output.append( { 'entry_id': str( item.EntryID ),
+	                    'subject': str( item.Subject or '' ),
+	                    'start': str( item.Start ), 'end': str( item.End ) } )
+	                if len( output ) >= self.limit:
+	                    break
+	        return output
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
+            exception = Error( exc )
+            exception.module = 'loco'
+            exception.cause = 'Outlook'
+            exception.method = 'save_attachments( self, entry_id: str, directory: str ) -> list[str]'
+            raise exception
 
     def save_attachments( self, entry_id: str, directory: str ) -> list[str]:
         """Save a message's attachments to an existing local directory.
@@ -3896,7 +4008,7 @@ class Outlook( ):
                 attachment.SaveAsFile( str( target ) )
                 saved.append( str( target ) )
             return saved
-        except Exception as exc:
+        except ( Exception, ValueError, TypeError, OSError ) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Outlook'
@@ -4513,9 +4625,7 @@ class Tools( ):
             throw_if( 'expression', expression )
             self.expression = expression
             return Calculator( ).evaluate_expression( self.expression )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4546,9 +4656,7 @@ class Tools( ):
             self.value = value
             self.percent = percent
             return Calculator( ).percentage( self.value, self.percent )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4556,7 +4664,7 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_file_list( self, directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
+    def local_file_list( self, directory: str='.', pattern: str='*', recursive: bool=False ) -> list[str]:
         """List files inside the approved local workspace.
 
         Purpose:
@@ -4583,9 +4691,7 @@ class Tools( ):
             if Path( self.directory ).is_absolute( ):
                 raise PermissionError( 'Only workspace-relative paths are allowed.' )
             return self.get_files( ).list_files( self.directory, self.pattern, self.recursive )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4618,9 +4724,7 @@ class Tools( ):
             if Path( resolved ).stat( ).st_size > 1048576:
                 raise ValueError( 'Text file exceeds 1 MiB.' )
             return self.files.read_text( resolved )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4651,9 +4755,7 @@ class Tools( ):
             self.path = path
             resolved = self.resolve_path( )
             return self.files.exists( resolved )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4684,9 +4786,7 @@ class Tools( ):
             self.path = path
             resolved = self.resolve_path( )
             return json.dumps( self.files.get_info( resolved ), default=str )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4753,9 +4853,7 @@ class Tools( ):
                 return database.list_tables( )
             finally:
                 database.close( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4792,9 +4890,7 @@ class Tools( ):
                 return json.dumps( database.get_schema( self.table ), default=str )
             finally:
                 database.close( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4802,7 +4898,8 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_sqlite_query( self, path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
+    def local_sqlite_query( self, path: str, sql: str, 
+	    parameters_json: str='[]', max_rows: int=50 ) -> str:
         """Execute a read-only SELECT query against an SQLite database.
 
         Purpose:
@@ -4841,9 +4938,7 @@ class Tools( ):
                 return json.dumps( rows, default=str )
             finally:
                 database.close( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4879,9 +4974,7 @@ class Tools( ):
             finally:
                 if excel.workbook is not None:
                     excel.close_workbook( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4923,9 +5016,7 @@ class Tools( ):
             finally:
                 if excel.workbook is not None:
                     excel.close_workbook( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4962,8 +5053,9 @@ class Tools( ):
             self.sheet = sheet
             self.address = address
             min_col, min_row, max_col, max_row = range_boundaries( self.address )
-            if None in (min_col, min_row, max_col, max_row) or not (1 <= min_col <= max_col <= 16384 and 1 <= min_row <= max_row <= 1048576):
-                raise ValueError( 'Use a valid rectangular Excel A1 address.' )
+            if None in (min_col, min_row, max_col, max_row) or not (
+		            1 <= min_col <= max_col <= 16384 and 1 <= min_row <= max_row <= 1048576):
+	            raise ValueError( 'Use a valid rectangular Excel A1 address.' )
             if max_row - min_row + 1 > 500:
                 raise ValueError( 'Excel range exceeds 500 rows.' )
             if max_col - min_col + 1 > 50:
@@ -4976,9 +5068,7 @@ class Tools( ):
             finally:
                 if excel.workbook is not None:
                     excel.close_workbook( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -4986,7 +5076,8 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_excel_write_range( self, path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
+    def local_excel_write_range( self, path: str, sheet: str, start_cell: str, 
+	    rows: list[list[str | int | float | bool | None]] ) -> str:
         """Write an Excel range and save the existing workbook.
 
         Purpose:
@@ -5032,9 +5123,7 @@ class Tools( ):
             finally:
                 if excel.workbook is not None:
                     excel.close_workbook( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5070,9 +5159,7 @@ class Tools( ):
             finally:
                 if word.document is not None:
                     word.close_document( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5114,9 +5201,7 @@ class Tools( ):
             finally:
                 if word.document is not None:
                     word.close_document( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5157,9 +5242,7 @@ class Tools( ):
             finally:
                 if word.document is not None:
                     word.close_document( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5204,9 +5287,7 @@ class Tools( ):
             finally:
                 if word.document is not None:
                     word.close_document( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5244,9 +5325,7 @@ class Tools( ):
             finally:
                 if slides.presentation is not None:
                     slides.close_presentation( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5288,9 +5367,7 @@ class Tools( ):
             finally:
                 if slides.presentation is not None:
                     slides.close_presentation( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5336,9 +5413,7 @@ class Tools( ):
             finally:
                 if slides.presentation is not None:
                     slides.close_presentation( )
-        except (ValueError, TypeError, OSError, Error):
-            raise
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, Error) as exc:
             exception = Error( exc )
             exception.module = 'loco'
             exception.cause = 'Tools'
@@ -5346,7 +5421,7 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_outlook_messages( self, limit: int = 20 ) -> str:
+    def local_outlook_messages( self, limit: int=20 ) -> str:
         """List recent messages from the local Outlook profile.
 
         Purpose:
@@ -5382,7 +5457,7 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_outlook_search( self, phrase: str, limit: int = 50 ) -> str:
+    def local_outlook_search( self, phrase: str, limit: int=50 ) -> str:
         """Search recent Outlook messages for a phrase.
 
         Purpose:
@@ -5585,7 +5660,7 @@ class Tools( ):
             Logger( ).write( exception )
             raise exception
 
-    def local_disk_usage( self, path: str = '.' ) -> str:
+    def local_disk_usage( self, path: str='.' ) -> str:
         """Read disk-capacity statistics for a permitted workspace path.
 
         Purpose:
@@ -5693,7 +5768,7 @@ def local_percentage( value: float, percent: float ) -> float:
     """
     return Tools( ).local_percentage( value, percent )
 
-def local_file_list( directory: str = '.', pattern: str = '*', recursive: bool = False ) -> list[str]:
+def local_file_list( directory: str='.', pattern: str='*', recursive: bool=False ) -> list[str]:
     """List files inside the approved local workspace.
 
     Purpose:
@@ -5794,7 +5869,7 @@ def local_sqlite_schema( path: str, table: str ) -> str:
     """
     return Tools( ).local_sqlite_schema( path, table )
 
-def local_sqlite_query( path: str, sql: str, parameters_json: str = '[]', max_rows: int = 50 ) -> str:
+def local_sqlite_query( path: str, sql: str, parameters_json: str='[]', max_rows: int=50 ) -> str:
     """Execute a read-only SELECT query against an SQLite database.
 
     Purpose:
@@ -5857,7 +5932,8 @@ def local_excel_range( path: str, sheet: str, address: str ) -> str:
     """
     return Tools( ).local_excel_range( path, sheet, address )
 
-def local_excel_write_range( path: str, sheet: str, start_cell: str, rows: list[list[str | int | float | bool | None]] ) -> str:
+def local_excel_write_range( path: str, sheet: str, start_cell: str, 
+	rows: list[list[str | int | float | bool | None]] ) -> str:
     """Write an Excel range and save the existing workbook.
 
     Purpose:
@@ -5979,7 +6055,7 @@ def local_slides_add_text( path: str, slide_number: int, text: str ) -> str:
     """
     return Tools( ).local_slides_add_text( path, slide_number, text )
 
-def local_outlook_messages( limit: int = 20 ) -> str:
+def local_outlook_messages( limit: int=20 ) -> str:
     """List recent messages from the local Outlook profile.
 
     Purpose:
@@ -5993,7 +6069,7 @@ def local_outlook_messages( limit: int = 20 ) -> str:
     """
     return Tools( ).local_outlook_messages( limit )
 
-def local_outlook_search( phrase: str, limit: int = 50 ) -> str:
+def local_outlook_search( phrase: str, limit: int=50 ) -> str:
     """Search recent Outlook messages for a phrase.
 
     Purpose:
@@ -6074,7 +6150,7 @@ def local_system_info(  ) -> str:
     """
     return Tools( ).local_system_info(  )
 
-def local_disk_usage( path: str = '.' ) -> str:
+def local_disk_usage( path: str='.' ) -> str:
     """Read disk-capacity statistics for a permitted workspace path.
 
     Purpose:
