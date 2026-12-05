@@ -5077,7 +5077,7 @@ class Tools( ):
             raise exception
 
     def local_excel_write_range( self, path: str, sheet: str, start_cell: str, 
-	    rows: list[list[str | int | float | bool | None]] ) -> str:
+	    rows: List[ List[ str | int | float | bool | None ] ] ) -> str:
         """Write an Excel range and save the existing workbook.
 
         Purpose:
