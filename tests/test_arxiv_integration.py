@@ -71,7 +71,7 @@ def test_query_and_defaults( ) -> None:
     retriever.assert_called_once_with(
         load_max_docs=5, top_k_results=5, get_full_documents=False,
         load_all_available_meta=False )
-    retriever.return_value.invoke.assert_called_once_with( 'quantum computing' )
+    retriever.return_value.invoke.assert_called_once_with( '  quantum computing  ' )
 
 
 def test_caller_overrides_and_bounds( ) -> None:

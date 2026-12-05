@@ -133,31 +133,25 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 			initialization fails.
 	"""
 	try:
-		if not isinstance( skill, str ):
-			raise TypeError( 'Argument "skill" must be str.' )
 		throw_if( 'skill', skill )
-		if not isinstance( names, list ):
-			raise TypeError( 'Argument "names" must be list.' )
 		if skill not in SKILL_TOOLS:
 			raise ValueError( 'Unknown skill.' )
-		for name in names:
-			if not isinstance( name, str ):
-				raise TypeError( 'Argument "name" must be str.' )
-			throw_if( 'name', name )
-			if name not in SKILL_TOOLS[ skill ]:
-				raise PermissionError( 'Tool is outside the skill profile.' )
 
 		# -------- REGISTRY CONSTRUCTION --------
 
 		registry = Registry( )
 		registry.select( names )
+		for name in registry.names:
+			if name not in SKILL_TOOLS[ skill ]:
+				raise PermissionError( 'Tool is outside the skill profile.' )
+		
 		return registry
-	except Error:
-		raise
 	except Exception as e:
+		if isinstance( e, Error ):
+			raise
 		exception = Error( e )
 		exception.module = 'fonky.skittles'
 		exception.cause = 'create_registry'
 		exception.method = 'create_registry( skill: str, names: List[ str ] ) -> Registry'
 		Logger( ).write( exception )
-		raise exception from None
+		raise exception

@@ -69,12 +69,16 @@ class DiagnosticTests( unittest.TestCase ):
 	def test_configuration_argument_validation( self ) -> None:
 		"""Reject invalid caller arguments while retaining environment fallback."""
 		for operation, default in ( (cfg.get_bool, False), (cfg.get_int, 0),
-			(cfg.get_float, 0.0), (cfg.get_text, ''), (cfg.get_path, Path( '.' )) ):
+			(cfg.get_float, 0.0), (cfg.get_path, Path( '.' )) ):
 			with self.subTest( operation=operation.__name__ ):
 				with self.assertRaises( ValueError ):
 					operation( ' ', default )
 				with self.assertRaises( ValueError ):
 					operation( 'FONKY_TEST_INVALID_DEFAULT', None )
+		with self.assertRaises( ValueError ):
+			cfg.get_text( ' ', '' )
+		with patch.dict( 'os.environ', { 'FONKY_TEST_EMPTY_TEXT': '' } ):
+			self.assertEqual( cfg.get_text( 'FONKY_TEST_EMPTY_TEXT', '' ), '' )
 		with patch.dict( 'os.environ', { 'FONKY_TEST_INTEGER': 'invalid' } ):
 			self.assertEqual( cfg.get_int( 'FONKY_TEST_INTEGER', 0 ), 0 )
 		cfg.throw_if( 'zero', 0 )

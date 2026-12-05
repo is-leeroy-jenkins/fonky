@@ -3,8 +3,9 @@
 
 Skittles is Fonky's integrated collection of reusable
 [Agent Skills](https://agentskills.io/specification). Each directory is a
-skill bundle with a `SKILL.md` and provider notes. The bundles reuse the installed Fonky package and do not
-copy provider implementations.
+skill bundle with a `SKILL.md`, provider notes, and a corresponding executable Python module
+in `fonky.skittles`. The modules reuse Fonky's registry and fetchers; they do not
+copy provider implementations or require a CLI.
 
 ## Skill collection
 
@@ -36,11 +37,25 @@ data; their installed location is available through
 
 ## Native tool calling
 
+Each profile has its own importable Python module. Import its `create_registry`
+function to select authorized tools, export schemas, and execute them directly.
+The shared `fonky.skittles.create_registry(skill, names)` interface is also retained.
+
+| Skill | Native Python module |
+| --- | --- |
+| Demographic Analysis | `fonky.skittles.demographic_analysis` |
+| Environmental Analysis | `fonky.skittles.environmental_analysis` |
+| Geospatial Research | `fonky.skittles.geospatial_research` |
+| Legislative Research | `fonky.skittles.legislative_research` |
+| Meteorological Analysis | `fonky.skittles.meteorological_analysis` |
+| Scientific Research | `fonky.skittles.scientific_research` |
+
+
 ```python
-from fonky.skittles import SKILL_TOOLS, create_registry
+from fonky.skittles.legislative_research import create_registry
 
 # The trusted host chooses the authorized subset.
-registry = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
+registry = create_registry( [ 'congress_get_bill' ] )
 tools = registry.to_openai_responses( )
 
 result = registry.execute( name='congress_get_bill', arguments={
