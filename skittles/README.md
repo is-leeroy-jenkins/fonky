@@ -11,12 +11,12 @@ copy provider implementations or require a CLI.
 
 | Skill | Purpose | Registered operations |
 | --- | --- | ---: |
-| [Legislative Research](legislative-research/SKILL.md) | government research | 10 |
-| [Environmental Analysis](environmental-analysis/SKILL.md) | environment research | 13 |
-| [Meteorological Analysis](meteorological-analysis/SKILL.md) | weather research | 6 |
-| [Geospatial Research](geospatial-research/SKILL.md) | geospatial research | 6 |
-| [Scientific Research](scientific-research/SKILL.md) | science research | 7 |
-| [Demographic Analysis](demographic-analysis/SKILL.md) | demographics research | 4 |
+| [Legislative Research](legislative_research/SKILL.md) | government research | 10 |
+| [Environmental Analysis](environmental_analysis/SKILL.md) | environment research | 13 |
+| [Meteorological Analysis](meteorological_analysis/SKILL.md) | weather research | 6 |
+| [Geospatial Research](geospatial_research/SKILL.md) | geospatial research | 6 |
+| [Scientific Research](scientific_research/SKILL.md) | science research | 7 |
+| [Demographic Analysis](demographic_analysis/SKILL.md) | demographics research | 4 |
 
 ## Install and discover
 

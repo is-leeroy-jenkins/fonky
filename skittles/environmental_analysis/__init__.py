@@ -46,7 +46,7 @@ from .. import SKILL_TOOLS, create_registry as select_registry
 
 # -------- SKILL PROFILE --------
 
-TOOLS: tuple[ str, ... ] = SKILL_TOOLS[ 'environmental-analysis' ]
+TOOLS: tuple[ str, ... ] = SKILL_TOOLS[ 'environmental_analysis' ]
 
 def create_registry( names: List[ str ] ) -> Registry:
 	"""Create a registry for environmental analysis.
@@ -64,4 +64,4 @@ def create_registry( names: List[ str ] ) -> Registry:
 	Raises:
 		Error: If selection or registry construction fails.
 	"""
-	return select_registry( 'environmental-analysis', names )
+	return select_registry( 'environmental_analysis', names )

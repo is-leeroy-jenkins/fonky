@@ -1,5 +1,5 @@
 ---
-name: demographic-analysis
+name: demographic_analysis
 description: >-
   Discover Census variables and retrieve demographic data, and identify United Nations and WorldPop population datasets. Use for population statistics, geography-based demographic comparisons, and dataset discovery.
 license: MIT

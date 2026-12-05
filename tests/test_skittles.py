@@ -34,9 +34,9 @@ class SkittlesTests( unittest.TestCase ):
 		"""Verify each profile matches its bundled skill and catalog entries."""
 		catalog = Catalog( )
 		root = files( 'fonky.skittles' )
-		expected = { 'legislative-research', 'environmental-analysis',
-			'meteorological-analysis', 'geospatial-research',
-			'scientific-research', 'demographic-analysis' }
+		expected = { 'legislative_research', 'environmental_analysis',
+			'meteorological_analysis', 'geospatial_research',
+			'scientific_research', 'demographic_analysis' }
 		self.assertEqual( set( SKILL_TOOLS ), expected )
 		self.assertEqual( sum( len( names ) for names in SKILL_TOOLS.values( ) ), 46 )
 		self.assertEqual( len( { name for names in SKILL_TOOLS.values( ) for name in names } ), 43 )
@@ -78,18 +78,18 @@ class SkittlesTests( unittest.TestCase ):
 	def test_explicit_selection( self ) -> None:
 		"""Verify empty, independent, and unauthorized selections."""
 		with patch( 'fonky.monky.import_module' ) as import_module, patch.object( Logger, 'write' ):
-			first = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
-			second = create_registry( 'legislative-research', [ ] )
+			first = create_registry( 'legislative_research', [ 'congress_get_bill' ] )
+			second = create_registry( 'legislative_research', [ ] )
 			self.assertEqual( first.names, [ 'congress_get_bill' ] )
 			self.assertEqual( second.names, [ ] )
 			with self.assertRaises( Error ):
 				create_registry( 'unknown', [ ] )
 			with self.assertRaises( Error ):
-				create_registry( 'legislative-research', [ 'weather_current' ] )
+				create_registry( 'legislative_research', [ 'weather_current' ] )
 			with self.assertRaises( Error ):
-				create_registry( 'legislative-research', [ 'congress_get_bill', 'congress_get_bill' ] )
+				create_registry( 'legislative_research', [ 'congress_get_bill', 'congress_get_bill' ] )
 			with self.assertRaises( Error ):
-				create_registry( 'legislative-research', 'congress_get_bill' )
+				create_registry( 'legislative_research', 'congress_get_bill' )
 			self.assertFalse( second.execute( 'congress_get_bill', { } )[ 'ok' ] )
 			import_module.assert_not_called( )
 
@@ -112,7 +112,7 @@ class SkittlesTests( unittest.TestCase ):
 			return { 'congress': congress, 'bill_type': bill_type, 'bill_number': bill_number }
 
 		tool = ToolDef.from_callable( fetch_bill, name='congress_get_bill', strict=False )
-		registry = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
+		registry = create_registry( 'legislative_research', [ 'congress_get_bill' ] )
 		with patch.object( Catalog, 'get_tool', return_value=tool ), patch.object( Logger, 'write' ):
 			result = registry.execute( 'congress_get_bill',
 				{ 'congress': 119, 'bill_type': 'hr', 'bill_number': 1 } )
@@ -131,7 +131,7 @@ class SkittlesTests( unittest.TestCase ):
 
 	def test_selection_contract( self ) -> None:
 		"""Verify invalid selections preserve state and empty selections disable tools."""
-		registry = create_registry( 'legislative-research', [ 'congress_get_bill' ] )
+		registry = create_registry( 'legislative_research', [ 'congress_get_bill' ] )
 		with patch.object( Logger, 'write' ):
 			for names in (None, 'congress_get_bill', [ 1 ], [ '' ],
 					[ 'congress_get_bill', 'unknown' ], [ 'congress_get_bill', 'congress_get_bill' ]):
@@ -140,7 +140,7 @@ class SkittlesTests( unittest.TestCase ):
 				self.assertEqual( registry.names, [ 'congress_get_bill' ] )
 			for names in ([ 1 ], [ '' ], None):
 				with self.assertRaises( Error ):
-					create_registry( 'legislative-research', names )
+					create_registry( 'legislative_research', names )
 		registry.select( [ ] )
 		self.assertEqual( registry.names, [ ] )
 		self.assertEqual( registry.to_openai_responses( ), [ ] )

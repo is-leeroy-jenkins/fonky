@@ -34,7 +34,7 @@
 
     </copyright>
     <summary>
-        Provides the scientific research tool profile through Fonky's shared registry.
+        Provides the meteorological analysis tool profile through Fonky's shared registry.
     </summary>
     ******************************************************************************************
 """
@@ -46,13 +46,13 @@ from .. import SKILL_TOOLS, create_registry as select_registry
 
 # -------- SKILL PROFILE --------
 
-TOOLS: tuple[ str, ... ] = SKILL_TOOLS[ 'scientific-research' ]
+TOOLS: tuple[ str, ... ] = SKILL_TOOLS[ 'meteorological_analysis' ]
 
 def create_registry( names: List[ str ] ) -> Registry:
-	"""Create a registry for scientific research.
+	"""Create a registry for meteorological analysis.
 
 	Purpose:
-		Enables only host-authorized tools from the scientific research profile.
+		Enables only host-authorized tools from the meteorological analysis profile.
 		Delegates selection and validation to the shared Skittles registry factory.
 
 	Args:
@@ -64,4 +64,4 @@ def create_registry( names: List[ str ] ) -> Registry:
 	Raises:
 		Error: If selection or registry construction fails.
 	"""
-	return select_registry( 'scientific-research', names )
+	return select_registry( 'meteorological_analysis', names )

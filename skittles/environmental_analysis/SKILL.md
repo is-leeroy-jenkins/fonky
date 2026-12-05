@@ -1,5 +1,5 @@
 ---
-name: environmental-analysis
+name: environmental_analysis
 description: >-
   Assess air quality, wildfires, natural events, environmental facility data, ultraviolet exposure, and water observations using public environmental data. Use for environmental monitoring, pollution research, and regional event assessments.
 license: MIT

@@ -1,5 +1,5 @@
 ---
-name: scientific-research
+name: scientific_research
 description: >-
   Discover scientific literature, NASA open science datasets, near-Earth object observations, fireballs, and earthquake records. Use for scientific evidence collection, literature reviews, dataset discovery, and research provenance.
 license: MIT

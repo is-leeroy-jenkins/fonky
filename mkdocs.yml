@@ -91,12 +91,12 @@ nav:
       - Processing & NLP: user-guide/processing-nlp.md
   - Agent Skills:
       - Overview: skittles/index.md
-      - Demographic Analysis: skittles/demographic-analysis.md
-      - Environmental Analysis: skittles/environmental-analysis.md
-      - Geospatial Research: skittles/geospatial-research.md
-      - Legislative Research: skittles/legislative-research.md
-      - Meteorological Analysis: skittles/meteorological-analysis.md
-      - Scientific Research: skittles/scientific-research.md
+      - Demographic Analysis: skittles/demographic_analysis.md
+      - Environmental Analysis: skittles/environmental_analysis.md
+      - Geospatial Research: skittles/geospatial_research.md
+      - Legislative Research: skittles/legislative_research.md
+      - Meteorological Analysis: skittles/meteorological_analysis.md
+      - Scientific Research: skittles/scientific_research.md
   - API Reference:
       - Overview: api/index.md
       - Fetchers: api/fetchers.md

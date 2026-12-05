@@ -1,5 +1,5 @@
 ---
-name: legislative-research
+name: legislative_research
 description: >-
   Research United States congressional bills, public laws, congressional reports, and official government publications. Use for legislative history, statutory authority, congressional actions, and legislative status.
 license: MIT

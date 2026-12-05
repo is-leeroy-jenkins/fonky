@@ -50,7 +50,7 @@ from ..monky import Registry, throw_if
 # ---------------- SKILL TOOL PROFILES ----------------
 
 SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
-	'legislative-research': (
+	'legislative_research': (
 		'congress_list_sessions',
 		'congress_list_bills',
 		'congress_get_bill',
@@ -62,7 +62,7 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'govinfo_get_package',
 		'govinfo_list_collection',
 	),
-	'environmental-analysis': (
+	'environmental_analysis': (
 		'nasa_get_natural_events',
 		'nasa_get_event_categories',
 		'nasa_get_fire_hotspots',
@@ -77,7 +77,7 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'usgs_get_latest_continuous_water',
 		'weather_historical',
 	),
-	'meteorological-analysis': (
+	'meteorological_analysis': (
 		'weather_current',
 		'weather_hourly_forecast',
 		'weather_daily_forecast',
@@ -85,7 +85,7 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'google_weather_current',
 		'google_weather_alerts',
 	),
-	'geospatial-research': (
+	'geospatial_research': (
 		'geocode_location',
 		'geocode_reverse',
 		'geocode_place',
@@ -93,7 +93,7 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'usgs_get_monitoring_locations',
 		'noaa_get_station',
 	),
-	'scientific-research': (
+	'scientific_research': (
 		'arxiv_search',
 		'wikipedia_search',
 		'nasa_get_dataset',
@@ -102,7 +102,7 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'usgs_search_earthquakes',
 		'usgs_get_earthquake_feed',
 	),
-	'demographic-analysis': (
+	'demographic_analysis': (
 		'census_get_variables',
 		'census_get_data',
 		'un_list_datasets',

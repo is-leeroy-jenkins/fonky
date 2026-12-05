@@ -1,5 +1,5 @@
 ---
-name: meteorological-analysis
+name: meteorological_analysis
 description: >-
   Retrieve and interpret current weather, hourly and daily forecasts, weather alerts, and historical weather observations. Use for meteorological conditions, weather-event context, and comparisons by location and date.
 license: MIT

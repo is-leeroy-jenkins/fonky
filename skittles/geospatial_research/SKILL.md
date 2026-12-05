@@ -1,5 +1,5 @@
 ---
-name: geospatial-research
+name: geospatial_research
 description: >-
   Resolve addresses and place identifiers to coordinates, reverse geocode coordinates, and retrieve geographically referenced monitoring locations or earthquake records. Use for location verification, spatial research, and geographic data provenance.
 license: MIT
