@@ -9,10 +9,10 @@
 <p align="center">
   <a href="#purpose">Purpose</a> &nbsp;|&nbsp;
   <a href="#workflows">Workflows</a> &nbsp;|&nbsp;
+  <a href="#local-automation">Tools</a> &nbsp;|&nbsp;
+  <a href="#skittles">Skills</a> &nbsp;|&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;|&nbsp;
   <a href="#research">Research</a> &nbsp;|&nbsp;
-  <a href="#skittles">Skittles</a> &nbsp;|&nbsp;
-  <a href="#local-automation">Local Automation</a> &nbsp;|&nbsp;
   <a href="#provider-integrations">Integrations</a> &nbsp;|&nbsp;
   <a href="#getting-started">Getting Started</a> &nbsp;|&nbsp;
   <a href="#documentation">Documentation</a>
