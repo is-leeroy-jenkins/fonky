@@ -170,7 +170,7 @@ class ConstructorCredentialTests( unittest.TestCase ):
 			search.fetch( 'budget' )
 			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'key' ], 'configured-google-key' )
 			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'cx' ], 'configured-cse' )
-			weather.fetch( )
+			weather.fetch( start_date='2025-01-01', end_date='2025-01-02' )
 			self.assertEqual( get.call_args.kwargs[ 'params' ][ 'api_key' ], 'configured-nasa-key' )
 
 	def test_opensky_request_retains_constructor_credentials( self ) -> None:

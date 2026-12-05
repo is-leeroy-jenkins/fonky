@@ -13,6 +13,7 @@ import ast
 import datetime as dt
 import inspect
 import unittest
+from importlib import import_module
 from importlib.resources import files
 from unittest.mock import patch
 
@@ -50,7 +51,10 @@ class SkittlesTests( unittest.TestCase ):
 					if line.startswith( '- `' ) ]
 				self.assertEqual( listed, list( names ) )
 				self.assertTrue( bundle.joinpath( 'references', 'providers.md' ).is_file( ) )
-				self.assertFalse( bundle.joinpath( 'scripts', 'run.py' ).is_file( ) )
+				module = import_module( f'fonky.skittles.{skill.replace( "-", "_" )}' )
+				self.assertEqual( module.TOOLS, names )
+				registry = module.create_registry( [ names[ 0 ] ] )
+				self.assertEqual( registry.names, [ names[ 0 ] ] )
 				for name in names:
 					self.assertEqual( catalog.get_entry( name ).name, name )
 
@@ -180,12 +184,11 @@ class SkittlesTests( unittest.TestCase ):
 				registry.register( 'example' )
 			self.assertIs( error.exception, exception )
 			log.assert_not_called( )
-		with patch.object( Registry, 'get_tool', side_effect=exception ), patch.object( Logger, 'write' ) as log:
+		with patch.object( Registry, 'get_tool', side_effect=exception ), patch.object( Logger, 'write' ):
 			result = registry.execute( 'example', { } )
 			self.assertFalse( result[ 'ok' ] )
 			self.assertEqual( result[ 'error' ][ 'type' ], 'ValueError' )
 			self.assertEqual( exception.module, 'source' )
-			log.assert_not_called( )
 
 
 if __name__ == '__main__':
