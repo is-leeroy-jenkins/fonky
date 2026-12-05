@@ -138,7 +138,7 @@ def sql_identifier( name: str ) -> str:
     Returns:
         str: Escaped and quoted identifier.
     """
-    throw_if( 'name', name, types=(str,) )
+    throw_if( 'name', name )
     return '"' + name.replace( '"', '""' ) + '"'
 
 def require_windows( ) -> None:
@@ -170,8 +170,7 @@ def office_application( prog_id: str, visible: bool=False ) -> Any:
         OSError: If Windows is unavailable.
         ImportError: If pywin32 is not installed.
     """
-    throw_if( 'prog_id', prog_id, types=(str,) )
-    throw_if( 'visible', visible, types=(bool,) )
+    throw_if( 'prog_id', prog_id )
     require_windows( )
     import win32com.client
     application = win32com.client.DispatchEx( prog_id )
@@ -315,7 +314,7 @@ class File( ):
             bool: True if the path exists.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = path
             return self.resolve( self.path ).exists( )
         except Exception as exc:
@@ -339,9 +338,6 @@ class File( ):
         Returns:
             list[str]: Matching file paths.
         """
-        throw_if( 'directory', directory, types=(str, Path) )
-        throw_if( 'pattern', pattern, types=(str,) )
-        throw_if( 'recursive', recursive, types=(bool,) )
         self.directory = self.resolve( directory )
         self.pattern = pattern
         self.recursive = recursive
@@ -362,7 +358,6 @@ class File( ):
         Returns:
             list[str]: Child directory paths.
         """
-        throw_if( 'directory', directory, types=(str, Path) )
         self.directory = self.resolve( directory )
         return sorted( str( entry ) for entry in self.directory.iterdir( ) if entry.is_dir( ) and
             (self.root is None or entry.resolve( ).is_relative_to( self.root )) )
@@ -381,8 +376,7 @@ class File( ):
             str: File contents.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'encoding', encoding, types=(str,) )
+            throw_if( 'path', path )
             self.path = path
             self.encoding = encoding
             return self.resolve( self.path ).read_text( encoding=self.encoding )
@@ -409,10 +403,9 @@ class File( ):
             int: Characters written.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             throw_if( 'content', content, types=(str,), allow_empty=True )
             throw_if( 'overwrite', overwrite, types=(bool,) )
-            throw_if( 'encoding', encoding, types=(str,) )
             self.path = self.resolve( path )
             self.content = content
             self.overwrite = overwrite
@@ -441,8 +434,8 @@ class File( ):
             str: Destination path.
         """
         try:
-            throw_if( 'source', source, types=(str, Path) )
-            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'source', source )
+            throw_if( 'destination', destination )
             throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
@@ -473,8 +466,8 @@ class File( ):
             str: Destination path.
         """
         try:
-            throw_if( 'source', source, types=(str, Path) )
-            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'source', source )
+            throw_if( 'destination', destination )
             throw_if( 'overwrite', overwrite, types=(bool,) )
             self.source = self.resolve( source )
             self.destination = self.resolve( destination )
@@ -505,7 +498,7 @@ class File( ):
             None: Deletes the file.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             self.path.unlink( )
         except Exception as exc:
@@ -528,7 +521,7 @@ class File( ):
             str: Created directory path.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             self.path.mkdir( parents=True, exist_ok=True )
             return str( self.path )
@@ -553,8 +546,7 @@ class File( ):
             str: Hex digest.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'algorithm', algorithm, types=(str,) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             self.algorithm = algorithm
             self.digest = hashlib.new( self.algorithm )
@@ -583,8 +575,8 @@ class File( ):
             str: Archive path.
         """
         try:
-            throw_if( 'directory', directory, types=(str, Path) )
-            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'directory', directory )
+            throw_if( 'destination', destination )
             self.directory = self.resolve( directory )
             self.destination = self.resolve( destination )
             with zipfile.ZipFile( self.destination, 'x', zipfile.ZIP_DEFLATED ) as archive:
@@ -617,8 +609,8 @@ class File( ):
             PermissionError: If an entry escapes the extraction boundary.
         """
         try:
-            throw_if( 'archive', archive, types=(str, Path) )
-            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'archive', archive )
+            throw_if( 'destination', destination )
             self.archive = self.resolve( archive )
             self.destination = self.resolve( destination )
             with zipfile.ZipFile( self.archive ) as source:
@@ -649,7 +641,7 @@ class File( ):
             dict[str, Any]: Name, path, type, size, and modification time.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             self.stat = self.path.stat( )
             return { 'name': self.path.name, 'path': str( self.path ),
@@ -675,7 +667,7 @@ class File( ):
             bytes: Binary content.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             return self.path.read_bytes( )
         except Exception as exc:
@@ -700,7 +692,7 @@ class File( ):
             int: Number of bytes written.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             throw_if( 'content', content, types=(bytes,), allow_empty=True )
             throw_if( 'overwrite', overwrite, types=(bool,) )
             self.path = self.resolve( path )
@@ -729,8 +721,8 @@ class File( ):
             str: Renamed file path.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'new_name', new_name, types=(str,) )
+            throw_if( 'path', path )
+            throw_if( 'new_name', new_name )
             self.path = self.resolve( path )
             self.new_name = new_name
             if Path( self.new_name ).name != self.new_name or self.new_name in ('.', '..'):
@@ -759,7 +751,7 @@ class File( ):
             int: Size in bytes.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = self.resolve( path )
             return self.path.stat( ).st_size
         except Exception as exc:
@@ -786,7 +778,7 @@ class File( ):
             PermissionError: When attempting to remove the configured root.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             throw_if( 'recursive', recursive, types=(bool,) )
             self.path = self.resolve( path )
             self.recursive = recursive
@@ -955,7 +947,6 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             throw_if( 'max_rows', max_rows, types=(int,), minimum=0 )
             self.max_rows = max_rows
             self.sql = sql
@@ -993,7 +984,6 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             if self.read_only:
@@ -1022,7 +1012,7 @@ class Data( ):
             int: Number of affected rows.
         """
         try:
-            throw_if( 'sql', sql, types=(str,) )
+            throw_if( 'sql', sql )
             throw_if( 'rows', rows, types=(Sequence,), allow_empty=True, item_types=(Sequence, dict) )
             self.sql = sql
             self.rows = rows
@@ -1063,7 +1053,7 @@ class Data( ):
             list[dict[str, Any]]: Column metadata.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             self.table = table
             self.connect( )
             self.cursor = self.connection.execute( 'SELECT name FROM sqlite_master WHERE type=? AND name=?',
@@ -1117,7 +1107,7 @@ class Data( ):
             str: Backup path.
         """
         try:
-            throw_if( 'destination', destination, types=(str, Path) )
+            throw_if( 'destination', destination )
             self.destination = destination
             self.connect( )
             if Path( self.destination ).resolve( ) == Path( self.path ).resolve( ):
@@ -1161,7 +1151,6 @@ class Data( ):
         """
         try:
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters', parameters, types=(Sequence, dict), allow_empty=True )
             self.sql = sql
             self.parameters = parameters
             import pandas as pd
@@ -1187,7 +1176,7 @@ class Data( ):
             None: Adds the table in the current transaction.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             throw_if( 'columns', columns, types=(dict,) )
             self.table = table
             self.columns = columns
@@ -1219,7 +1208,7 @@ class Data( ):
             None: Drops the table in the current transaction.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             throw_if( 'approved', approved, types=(bool,) )
             self.table = table
             self.approved = approved
@@ -1247,7 +1236,7 @@ class Data( ):
             int: Affected record count.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             throw_if( 'values', values, types=(dict,) )
             self.table = table
             self.values = values
@@ -1278,9 +1267,9 @@ class Data( ):
             int: Number of affected records.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             throw_if( 'values', values, types=(dict,) )
-            throw_if( 'where', where, types=(str,) )
+            throw_if( 'where', where )
             throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
             self.table = table
             self.values = values
@@ -1312,8 +1301,8 @@ class Data( ):
             int: Number of deleted records.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
-            throw_if( 'where', where, types=(str,) )
+            throw_if( 'table', table )
+            throw_if( 'where', where )
             throw_if( 'where_parameters', where_parameters, types=(Sequence,), allow_empty=True )
             throw_if( 'approved', approved, types=(bool,) )
             self.table = table
@@ -1346,7 +1335,7 @@ class Data( ):
             int: Number of rows inserted.
         """
         try:
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             throw_if( 'df_data', df_data )
             throw_if( 'if_exists', if_exists, types=(str,), choices=('fail', 'append', 'replace') )
             self.table = table
@@ -1604,7 +1593,7 @@ class Calculator( ):
             ValueError: If the expression contains unsupported nodes.
         """
         try:
-            throw_if( 'expression', expression, types=(str,) )
+            throw_if( 'expression', expression )
             self.expression = expression
             self.tree = ast.parse( self.expression, mode='eval' )
             return float( self.evaluate_node( self.tree.body ) )
@@ -1701,7 +1690,6 @@ class Calculator( ):
         """
         try:
             throw_if( 'value', value, types=(int, float, Decimal) )
-            throw_if( 'digits', digits, types=(int,) )
             self.value = value
             self.digits = digits
             return round( self.value, self.digits )
@@ -1805,7 +1793,6 @@ class Shell( ):
         try:
             throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
             throw_if( 'timeout', timeout, types=(int,), minimum=1 )
-            throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
             self.command = command
             self.timeout = timeout
             self.cwd = cwd
@@ -1840,7 +1827,7 @@ class Shell( ):
             dict[str, Any]: Process result.
         """
         try:
-            throw_if( 'script', script, types=(str,) )
+            throw_if( 'script', script )
             throw_if( 'timeout', timeout, types=(int,), minimum=1 )
             self.script = script
             self.timeout = timeout
@@ -1901,7 +1888,7 @@ class Shell( ):
         Returns:
             dict[str, int]: Capacity, used, and free bytes.
         """
-        throw_if( 'path', path, types=(str, Path) )
+        throw_if( 'path', path )
         self.path = path
         self.usage = shutil.disk_usage( self.path )
         return { 'total': self.usage.total, 'used': self.usage.used, 'free': self.usage.free }
@@ -1921,7 +1908,6 @@ class Shell( ):
         """
         try:
             throw_if( 'command', command, types=(Sequence,), item_types=(str,) )
-            throw_if( 'cwd', cwd, types=(str,), allow_empty=True )
             self.command = command
             self.cwd = cwd
             self.executable = shutil.which( self.command[ 0 ] )
@@ -2108,8 +2094,7 @@ class Excel( ):
             None: Holds an open workbook.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'path', path )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
@@ -2138,7 +2123,6 @@ class Excel( ):
         Returns:
             None: Holds the new workbook.
         """
-        throw_if( 'visible', visible, types=(bool,) )
         throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
@@ -2190,7 +2174,7 @@ class Excel( ):
             None: Adds a sheet.
         """
         try:
-            throw_if( 'name', name, types=(str,) )
+            throw_if( 'name', name )
             self.name = name
             self.ensure_open( )
             if self.backend == 'com':
@@ -2218,8 +2202,8 @@ class Excel( ):
             Any: Cell value.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'cell', cell, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'cell', cell )
             self.sheet = sheet
             self.cell = cell
             self.ensure_open( )
@@ -2248,9 +2232,8 @@ class Excel( ):
             None: Updates the cell.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'cell', cell, types=(str,) )
-            throw_if( 'value', value, allow_none=True, allow_empty=True )
+            throw_if( 'sheet', sheet )
+            throw_if( 'cell', cell )
             self.sheet = sheet
             self.cell = cell
             self.value = value
@@ -2280,8 +2263,8 @@ class Excel( ):
             list[list[Any]]: Cell values organized by row.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'address', address, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'address', address )
             self.sheet = sheet
             self.address = address
             self.ensure_open( )
@@ -2318,8 +2301,8 @@ class Excel( ):
             None: Updates the selected range.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'start_cell', start_cell, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'start_cell', start_cell )
             throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
             self.sheet = sheet
             self.start_cell = start_cell
@@ -2376,7 +2359,6 @@ class Excel( ):
         Returns:
             str: Saved file path.
         """
-        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         self.ensure_open( )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
         throw_if( 'path', self.path )
@@ -2427,9 +2409,9 @@ class Excel( ):
             None: Updates the selected cell.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'cell', cell, types=(str,) )
-            throw_if( 'formula', formula, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'cell', cell )
+            throw_if( 'formula', formula )
             self.sheet = sheet
             self.cell = cell
             self.formula = formula
@@ -2457,8 +2439,8 @@ class Excel( ):
             pandas.DataFrame: Values with the first row as headers.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'address', address, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'address', address )
             self.sheet = sheet
             self.address = address
             import pandas as pd
@@ -2487,10 +2469,9 @@ class Excel( ):
             None: Updates the selected range.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'start_cell', start_cell, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'start_cell', start_cell )
             throw_if( 'df_data', df_data )
-            throw_if( 'include_index', include_index, types=(bool,) )
             self.sheet = sheet
             self.start_cell = start_cell
             self.df_data = df_data
@@ -2541,7 +2522,7 @@ class Excel( ):
             Any: Macro result.
         """
         try:
-            throw_if( 'name', name, types=(str,) )
+            throw_if( 'name', name )
             throw_if( 'approved', approved, types=(bool,) )
             self.name = name
             self.approved = approved
@@ -2571,7 +2552,7 @@ class Excel( ):
             str: PDF path.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.pdf_path = str( Path( path ).resolve( ) )
             self.ensure_open( )
             if self.backend != 'com':
@@ -2600,9 +2581,9 @@ class Excel( ):
             None: Adds the Excel table.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'address', address, types=(str,) )
-            throw_if( 'name', name, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'address', address )
+            throw_if( 'name', name )
             self.sheet = sheet
             self.address = address
             self.name = name
@@ -2641,10 +2622,8 @@ class Excel( ):
             None: Formats the selected range.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'address', address, types=(str,) )
-            throw_if( 'bold', bold, types=(bool,) )
-            throw_if( 'number_format', number_format, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'address', address )
             self.sheet = sheet
             self.address = address
             self.bold = bold
@@ -2689,9 +2668,8 @@ class Excel( ):
             None: Adds a column chart.
         """
         try:
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'address', address, types=(str,) )
-            throw_if( 'anchor', anchor, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'address', address )
             self.sheet = sheet
             self.address = address
             self.anchor = anchor
@@ -2822,8 +2800,7 @@ class Word( ):
             None: Holds the opened document.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'path', path )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
@@ -2852,7 +2829,6 @@ class Word( ):
         Returns:
             None: Holds the new document.
         """
-        throw_if( 'visible', visible, types=(bool,) )
         throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
@@ -2891,8 +2867,7 @@ class Word( ):
             None: Appends text.
         """
         try:
-            throw_if( 'text', text, types=(str,) )
-            throw_if( 'style', style, types=(str,), allow_empty=True )
+            throw_if( 'text', text )
             self.text = text
             self.style = style
             if self.document is None:
@@ -2922,7 +2897,7 @@ class Word( ):
             int: Number of replacements.
         """
         try:
-            throw_if( 'old', old, types=(str,) )
+            throw_if( 'old', old )
             throw_if( 'new', new, types=(str,), allow_empty=True )
             self.old = old
             self.new = new
@@ -2960,7 +2935,6 @@ class Word( ):
         Returns:
             str: Saved path.
         """
-        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.document is None:
             raise RuntimeError( 'No document is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -2987,7 +2961,7 @@ class Word( ):
             NotImplementedError: If COM is not selected.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path_pdf = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.document is None:
                 raise NotImplementedError( 'PDF export requires an open COM Word document.' )
@@ -3075,7 +3049,7 @@ class Word( ):
             None: Adds the image.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.image_path = str( Path( path ).resolve( ) )
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -3103,7 +3077,7 @@ class Word( ):
             bool: True when a match is found.
         """
         try:
-            throw_if( 'value', value, types=(str,) )
+            throw_if( 'value', value )
             self.value = value
             return self.value in self.read_document( )
         except Exception as exc:
@@ -3126,7 +3100,7 @@ class Word( ):
             None: Updates the header.
         """
         try:
-            throw_if( 'text', text, types=(str,) )
+            throw_if( 'text', text )
             self.text = text
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -3156,7 +3130,7 @@ class Word( ):
             None: Updates the footer.
         """
         try:
-            throw_if( 'text', text, types=(str,) )
+            throw_if( 'text', text )
             self.text = text
             if self.document is None:
                 raise RuntimeError( 'No document is open.' )
@@ -3275,7 +3249,6 @@ class PowerPoint( ):
         Returns:
             None: Holds the presentation.
         """
-        throw_if( 'visible', visible, types=(bool,) )
         throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
         self.visible = visible
         if self.backend == 'com':
@@ -3299,8 +3272,7 @@ class PowerPoint( ):
             None: Holds the presentation.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'visible', visible, types=(bool,) )
+            throw_if( 'path', path )
             throw_if( 'backend', self.backend, types=(str,), choices=('file', 'com') )
             self.visible = visible
             self.path = str( Path( path ).resolve( ) )
@@ -3345,7 +3317,7 @@ class PowerPoint( ):
             int: One-based slide number.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
+            throw_if( 'title', title )
             throw_if( 'layout', layout, types=(int,), minimum=0 )
             self.title = title
             self.layout = layout
@@ -3377,7 +3349,6 @@ class PowerPoint( ):
         Returns:
             str: Saved path.
         """
-        throw_if( 'path', path, types=(str, Path), allow_empty=True )
         if self.presentation is None:
             raise RuntimeError( 'No presentation is open.' )
         self.path = str( Path( path or self.path ).resolve( ) ) if path or self.path else ''
@@ -3401,7 +3372,7 @@ class PowerPoint( ):
             str: Destination path.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.pdf_path = str( Path( path ).resolve( ) )
             if self.backend != 'com' or self.presentation is None:
                 raise NotImplementedError( 'PDF export requires an open COM PowerPoint presentation.' )
@@ -3453,11 +3424,7 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
-            throw_if( 'text', text, types=(str,) )
-            throw_if( 'left', left, types=(int, float) )
-            throw_if( 'top', top, types=(int, float) )
-            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
-            throw_if( 'height', height, types=(int, float), minimum=0.000001 )
+            throw_if( 'text', text )
             self.left = left
             self.top = top
             self.width = width
@@ -3501,10 +3468,7 @@ class PowerPoint( ):
         """
         try:
             throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
-            throw_if( 'path', path, types=(str, Path) )
-            throw_if( 'left', left, types=(int, float) )
-            throw_if( 'top', top, types=(int, float) )
-            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
+            throw_if( 'path', path )
             self.slide_number = slide_number
             self.image_path = str( Path( path ).resolve( ) )
             self.left = left
@@ -3580,10 +3544,6 @@ class PowerPoint( ):
         try:
             throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
             throw_if( 'rows', rows, types=(Sequence,), item_types=(Sequence,) )
-            throw_if( 'left', left, types=(int, float) )
-            throw_if( 'top', top, types=(int, float) )
-            throw_if( 'width', width, types=(int, float), minimum=0.000001 )
-            throw_if( 'height', height, types=(int, float), minimum=0.000001 )
             self.slide_number = slide_number
             self.rows = [ list( row ) for row in rows ]
             self.left = left
@@ -3767,7 +3727,7 @@ class Outlook( ):
             dict[str, str]: Subject, body, and sender.
         """
         try:
-            throw_if( 'entry_id', entry_id, types=(str,) )
+            throw_if( 'entry_id', entry_id )
             self.entry_id = entry_id
             if self.namespace is None:
                 self.connect( )
@@ -3798,8 +3758,8 @@ class Outlook( ):
             str: Draft entry ID.
         """
         try:
-            throw_if( 'recipient', recipient, types=(str,) )
-            throw_if( 'subject', subject, types=(str,) )
+            throw_if( 'recipient', recipient )
+            throw_if( 'subject', subject )
             throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
@@ -3836,7 +3796,7 @@ class Outlook( ):
             PermissionError: If send approval is absent.
         """
         try:
-            throw_if( 'entry_id', entry_id, types=(str,) )
+            throw_if( 'entry_id', entry_id )
             throw_if( 'approved', approved, types=(bool,) )
             self.entry_id = entry_id
             self.approved = approved
@@ -3871,10 +3831,9 @@ class Outlook( ):
             str: Saved appointment entry ID.
         """
         try:
-            throw_if( 'subject', subject, types=(str,) )
-            throw_if( 'start', start, types=(str,) )
-            throw_if( 'end', end, types=(str,) )
-            throw_if( 'location', location, types=(str,), allow_empty=True )
+            throw_if( 'subject', subject )
+            throw_if( 'start', start )
+            throw_if( 'end', end )
             self.subject = subject
             self.start = start
             self.end = end
@@ -3909,7 +3868,7 @@ class Outlook( ):
             list[dict[str, str]]: Matching message summaries.
         """
         try:
-            throw_if( 'phrase', phrase, types=(str,) )
+            throw_if( 'phrase', phrase )
             throw_if( 'limit', limit, types=(int,), minimum=1 )
             self.phrase = phrase
             self.limit = limit
@@ -3965,8 +3924,8 @@ class Outlook( ):
             list[str]: Saved attachment paths.
         """
         try:
-            throw_if( 'entry_id', entry_id, types=(str,) )
-            throw_if( 'directory', directory, types=(str,) )
+            throw_if( 'entry_id', entry_id )
+            throw_if( 'directory', directory )
             self.entry_id = entry_id
             self.directory = Path( directory ).resolve( )
             if not self.directory.is_dir( ):
@@ -4087,7 +4046,7 @@ class Windows( ):
             None: Stores the window proxy.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
+            throw_if( 'title', title )
             throw_if( 'backend', self.backend, types=(str,), choices=('uia', 'win32') )
             self.title = title
             require_windows( )
@@ -4128,8 +4087,7 @@ class Windows( ):
             None: Invokes the control.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
-            throw_if( 'control_type', control_type, types=(str,) )
+            throw_if( 'title', title )
             self.title = title
             self.control_type = control_type
             if self.window is None:
@@ -4156,7 +4114,7 @@ class Windows( ):
             None: Updates the control.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
+            throw_if( 'title', title )
             throw_if( 'text', text, types=(str,), allow_empty=True )
             self.title = title
             self.text = text
@@ -4183,7 +4141,7 @@ class Windows( ):
             str: Saved image path.
         """
         try:
-            throw_if( 'path', path, types=(str, Path) )
+            throw_if( 'path', path )
             self.path = str( Path( path ).resolve( ) )
             if self.window is None:
                 raise RuntimeError( 'No window has been selected.' )
@@ -4210,8 +4168,7 @@ class Windows( ):
             str: Control text.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
-            throw_if( 'control_type', control_type, types=(str,) )
+            throw_if( 'title', title )
             self.title = title
             self.control_type = control_type
             if self.window is None:
@@ -4669,9 +4626,6 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'directory', directory, types=(str,) )
-            throw_if( 'pattern', pattern, types=(str,) )
-            throw_if( 'recursive', recursive, types=(bool,) )
             self.directory = directory
             self.pattern = pattern
             self.recursive = recursive
@@ -4879,7 +4833,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'table', table, types=(str,) )
+            throw_if( 'table', table )
             self.path = path
             self.table = table
             database = Data( self.resolve_existing_path( ), read_only=True )
@@ -4921,7 +4875,6 @@ class Tools( ):
         try:
             throw_if( 'path', path, types=(str,) )
             throw_if( 'sql', sql, types=(str,) )
-            throw_if( 'parameters_json', parameters_json, types=(str,) )
             throw_if( 'max_rows', max_rows, types=(int,), minimum=1, maximum=200 )
             self.path = path
             self.sql = sql
@@ -5005,8 +4958,8 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'cell', cell, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'cell', cell )
             self.path = path
             self.sheet = sheet
             self.cell = cell
@@ -5049,7 +5002,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'sheet', sheet, types=(str,) )
+            throw_if( 'sheet', sheet )
             throw_if( 'address', address, types=(str,) )
             from openpyxl.utils.cell import range_boundaries
             self.path = path
@@ -5058,8 +5011,8 @@ class Tools( ):
             min_col, min_row, max_col, max_row = range_boundaries( self.address )
             if None in (min_col, min_row, max_col, max_row) or not (1 <= min_col <= max_col <= 16384 and 1 <= min_row <= max_row <= 1048576):
                 raise ValueError( 'Use a valid rectangular Excel A1 address.' )
-            throw_if( 'range rows', max_row - min_row + 1, types=(int,), maximum=500 )
-            throw_if( 'range columns', max_col - min_col + 1, types=(int,), maximum=50 )
+            throw_if( 'range rows', max_row - min_row + 1, maximum=500 )
+            throw_if( 'range columns', max_col - min_col + 1, maximum=50 )
             excel = Excel( backend='file' )
             try:
                 excel.open_workbook( self.resolve_existing_path( ) )
@@ -5101,8 +5054,8 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'sheet', sheet, types=(str,) )
-            throw_if( 'start_cell', start_cell, types=(str,) )
+            throw_if( 'sheet', sheet )
+            throw_if( 'start_cell', start_cell )
             throw_if( 'rows', rows, types=(list,), max_length=500, item_types=(list,) )
             throw_if( 'columns', rows[ 0 ], types=(list,), max_length=50 )
             for row in rows:
@@ -5189,7 +5142,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'text', text, types=(str,) )
+            throw_if( 'text', text )
             self.path = path
             self.text = text
             self.require_write( )
@@ -5233,7 +5186,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'text', text, types=(str,) )
+            throw_if( 'text', text )
             self.path = path
             self.text = text
             self.require_write( )
@@ -5277,7 +5230,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'old', old, types=(str,) )
+            throw_if( 'old', old )
             throw_if( 'new', new, types=(str,), allow_empty=True )
             self.path = path
             self.old = old
@@ -5364,7 +5317,7 @@ class Tools( ):
         """
         try:
             throw_if( 'path', path, types=(str,) )
-            throw_if( 'title', title, types=(str,) )
+            throw_if( 'title', title )
             self.path = path
             self.title = title
             self.require_write( )
@@ -5410,7 +5363,7 @@ class Tools( ):
         try:
             throw_if( 'path', path, types=(str,) )
             throw_if( 'slide_number', slide_number, types=(int,), minimum=1 )
-            throw_if( 'text', text, types=(str,) )
+            throw_if( 'text', text )
             self.path = path
             self.slide_number = slide_number
             self.text = text
@@ -5488,7 +5441,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'phrase', phrase, types=(str,) )
+            throw_if( 'phrase', phrase )
             throw_if( 'limit', limit, types=(int,), minimum=1, maximum=100 )
             self.phrase = phrase
             self.limit = limit
@@ -5525,7 +5478,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'entry_id', entry_id, types=(str,) )
+            throw_if( 'entry_id', entry_id )
             self.entry_id = entry_id
             self.require_outlook( )
             outlook = Outlook( )
@@ -5562,8 +5515,8 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'recipient', recipient, types=(str,) )
-            throw_if( 'subject', subject, types=(str,) )
+            throw_if( 'recipient', recipient )
+            throw_if( 'subject', subject )
             throw_if( 'body', body, types=(str,), allow_empty=True )
             self.recipient = recipient
             self.subject = subject
@@ -5630,7 +5583,7 @@ class Tools( ):
             Error: If the underlying operation fails with contextual diagnostics.
         """
         try:
-            throw_if( 'title', title, types=(str,) )
+            throw_if( 'title', title )
             self.title = title
             self.require_desktop( )
             windows = Windows( )

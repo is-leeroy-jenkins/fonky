@@ -170,7 +170,7 @@ interactions still require separate workstation-based integration testing.
 ### Local input validation
 
 The local classes initialize all declared instance fields. The shared `throw_if()` guard
-validates runtime types and ranges without coercing caller-supplied arguments. Explicit
+validates mandatory arguments and meaningful operational constraints without coercing caller-supplied arguments. Ordinary optional parameters with valid defaults are passed through to the wrapped API without redundant runtime checks. Explicit
 Boolean approval is required for destructive database operations, macro execution and
 mail sending. Shell execution resolves the requested executable against configured names
 or paths and invokes the resolved executable, not an arbitrary matching filename.
