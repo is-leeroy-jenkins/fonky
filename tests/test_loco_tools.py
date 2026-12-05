@@ -190,7 +190,6 @@ class LocalToolTests( unittest.TestCase ):
         for operation in (
             lambda: tools.local_calculate( 42 ),
             lambda: tools.local_percentage( True, 10 ),
-            lambda: tools.local_file_list( recursive=1 ),
             lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=True ),
             lambda: tools.local_sqlite_query( 'data.db', 'SELECT 1', max_rows=201 ),
             lambda: tools.local_slides_add_text( 'deck.pptx', 0, 'Text' ),

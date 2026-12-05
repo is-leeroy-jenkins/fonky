@@ -369,5 +369,73 @@ class PublicDocumentationTests( unittest.TestCase ):
                     run.assert_not_called( )
 
 
+    def test_optional_control_type_passed_unchanged( self ) -> None:
+        """Leave ordinary optional control selection to the underlying desktop API."""
+        from unittest.mock import Mock
+        windows = loco.Windows( )
+        windows.window = Mock( )
+        control = windows.window.child_window.return_value
+        windows.click_control( 'Target', control_type='' )
+        windows.window.child_window.assert_called_with( title='Target', control_type='' )
+        control.click_input.assert_called_once_with( )
+        control.window_text.return_value = 'Value'
+        self.assertEqual( windows.get_text( 'Target', control_type='' ), 'Value' )
+        windows.window.child_window.assert_called_with( title='Target', control_type='' )
+
+    def test_ordinary_optional_arguments_not_guarded( self ) -> None:
+        """Do not revalidate ordinary defaults already handled by the wrapped API."""
+        import ast
+        tree = ast.parse( (PACKAGE_PATH / 'loco.py').read_text( encoding='utf-8' ) )
+        ordinary = {
+            'office_application': { 'visible' },
+            'File.list_files': { 'directory', 'pattern', 'recursive' },
+            'File.list_directories': { 'directory' },
+            'File.read_text': { 'encoding' },
+            'File.write_text': { 'encoding' },
+            'File.calculate_hash': { 'algorithm' },
+            'Data.execute_query': { 'parameters' },
+            'Data.execute_nonquery': { 'parameters' },
+            'Data.read_dataframe': { 'parameters' },
+            'Calculator.round_value': { 'digits' },
+            'Shell.run_command': { 'cwd' },
+            'Shell.launch_process': { 'cwd' },
+            'Excel.open_workbook': { 'visible' },
+            'Excel.create_workbook': { 'visible' },
+            'Excel.save_workbook': { 'path' },
+            'Excel.write_dataframe': { 'include_index' },
+            'Excel.format_range': { 'bold', 'number_format' },
+            'Excel.create_chart': { 'anchor' },
+            'Word.open_document': { 'visible' },
+            'Word.create_document': { 'visible' },
+            'Word.append_text': { 'style' },
+            'Word.save_document': { 'path' },
+            'PowerPoint.create_presentation': { 'visible' },
+            'PowerPoint.open_presentation': { 'visible' },
+            'PowerPoint.save_presentation': { 'path' },
+            'PowerPoint.add_text': { 'left', 'top', 'width', 'height' },
+            'PowerPoint.add_image': { 'left', 'top', 'width' },
+            'PowerPoint.add_table': { 'left', 'top', 'width', 'height' },
+            'Outlook.create_appointment': { 'location' },
+            'Windows.click_control': { 'control_type' },
+            'Windows.get_text': { 'control_type' },
+            'Tools.local_file_list': { 'directory', 'pattern', 'recursive' },
+            'Tools.local_sqlite_query': { 'parameters_json' },
+        }
+        for node in tree.body:
+            methods = node.body if isinstance( node, ast.ClassDef ) else [node]
+            for method in methods:
+                if not isinstance( method, ast.FunctionDef ):
+                    continue
+                key = node.name + '.' + method.name if isinstance( node, ast.ClassDef ) else method.name
+                if key not in ordinary:
+                    continue
+                with self.subTest( method=key ):
+                    guarded = { call.args[ 0 ].value for call in ast.walk( method )
+                        if isinstance( call, ast.Call ) and isinstance( call.func, ast.Name )
+                        and call.func.id == 'throw_if' and call.args
+                        and isinstance( call.args[ 0 ], ast.Constant )
+                        and len( call.args ) > 1 and isinstance( call.args[ 1 ], ast.Name ) }
+                    self.assertFalse( guarded & ordinary[ key ] )
+
 if __name__ == '__main__':
     unittest.main( )
