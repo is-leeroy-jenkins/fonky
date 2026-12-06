@@ -709,6 +709,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#local-input-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local input validation
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1925,34 +1936,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/loco-tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Local AI Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/loco-tools-generated/" class="md-nav__link">
         
   
@@ -1996,10 +1979,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_14" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_13" >
         
           
-          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
             
   
   
@@ -2017,8 +2000,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_14">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2364,6 +2347,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#local-input-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local input validation
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2390,7 +2384,7 @@
 
 
 <h1 id="local-automation-locopy">Local Automation (<code>loco.py</code>)<a class="headerlink" href="#local-automation-locopy" title="Permanent link">&para;</a></h1>
-<p>Fonky's <code>fonky.loco</code> module provides nine local-operation classes without cloud AI API keys.
+<p>Fonky's <code>fonky.loco</code> module provides nine local-operation classes and a controlled <code>Tools</code> interface without cloud AI API keys.
 The Python classes do not register themselves with an AI provider or authorize an agent to execute actions.</p>
 <h2 id="classes">Classes<a class="headerlink" href="#classes" title="Permanent link">&para;</a></h2>
 <table>
@@ -2497,7 +2491,10 @@ The Python classes do not register themselves with an AI provider or authorize a
 <p>CI runs Python 3.11 and 3.13 on Ubuntu and Windows. Live Office COM and Outlook profile testing requires a workstation with an Office installation.</p>
 <h2 id="ai-tool-integrations-29-approved-operations">AI tool integrations (29 approved operations)<a class="headerlink" href="#ai-tool-integrations-29-approved-operations" title="Permanent link">&para;</a></h2>
 <p>The nine classes in <code>fonky.loco</code> remain standalone and do not import an AI SDK. The
-<code>fonky.loco_tools</code> module exposes <strong>29 complete, one-call operations</strong> over those classes.
+<code>Tools</code> class in <code>fonky.loco</code> exposes <strong>29 complete, one-call operations</strong> over those classes.
+Standalone callable exports in <code>fonky.loco</code> create a new instance per invocation;
+<code>fonky.loco_tools</code> remains a compatibility module. Direct <code>Tools</code> instances are intended
+for sequential use and retain their latest operation arguments.
 Every provider module exports the same tool names without duplicating the execution logic.</p>
 <table>
 <thead>
@@ -2616,6 +2613,14 @@ the local machine with the necessary operating-system and Office permissions.</p
 <p>CI runs these tests alongside the existing <code>loco.py</code> regression suite under
 Python 3.11 and 3.13 on Windows and Ubuntu. Live classic Outlook and desktop UI
 interactions still require separate workstation-based integration testing.</p>
+<h3 id="local-input-validation">Local input validation<a class="headerlink" href="#local-input-validation" title="Permanent link">&para;</a></h3>
+<p>The local classes initialize all declared instance fields. The shared <code>throw_if()</code> guard
+uses the two-argument mandatory-value convention. Ordinary optional parameters and
+constructor-initialized members are not revalidated. Explicit Boolean approval is required for destructive database operations, macro execution and
+mail sending. Shell execution resolves the requested executable against configured names
+or paths and invokes the resolved executable, not an arbitrary matching filename.
+SQLite tool queries fetch at most their requested row count; Excel tool ranges are checked
+before opening the workbook. These limits do not impose a database query execution deadline.</p>
 
 
 
