@@ -40,7 +40,7 @@
 """
 from __future__ import annotations
 
-from types import MappingProxyType
+from vibes.types import MappingProxyType
 from typing import List, Mapping
 from ..boogr import Error, Logger
 from ..monky import Registry, throw_if

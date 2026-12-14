@@ -13,7 +13,7 @@ from __future__ import annotations
 import ast
 import datetime as dt
 from pathlib import Path
-from types import SimpleNamespace
+from vibes.types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 

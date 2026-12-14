@@ -1,21 +1,18 @@
 '''
   ******************************************************************************************
-      Assembly:                Fonky
-      Filename:                __init__.py
-      Author:                  Terry D. Eppler
-      Created:                 05-31-2022
+  Assembly:                fonky.types
+  Filename:                __init__.py
+  Author:                  Terry D. Eppler
+  Created:                 05-31-2022
 
-      Last Modified By:        Terry D. Eppler
-      Last Modified On:        09-01-2026
+  Last Modified By:        Terry D. Eppler
+  Last Modified On:        09-01-2026
   ******************************************************************************************
   <summary>
     Initializes the Fonky package namespace.
 
     Purpose:
-        Defines package metadata for Fonky. Core fetching, loading, scraping, processing, and
-        model functionality remains available from its owning modules. AI tool integrations are
-        exposed explicitly through the ``gpt``, ``gemini``, ``grok``, and ``langchain``
-        subpackages so importing the core package does not eagerly initialize provider tool SDKs.
+    
   </summary>
   ******************************************************************************************
 '''

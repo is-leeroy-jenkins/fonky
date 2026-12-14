@@ -51,7 +51,7 @@
 from __future__ import annotations
 
 import inspect
-import types
+from vibes import types
 from .boogr import Error, Logger, redact_credentials
 from typing import Any, Dict, List, Optional, Union, get_args, get_origin, get_type_hints, Callable
 

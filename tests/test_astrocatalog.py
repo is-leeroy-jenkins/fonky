@@ -15,7 +15,7 @@ import io
 import re
 import urllib.parse
 from pathlib import Path
-from types import SimpleNamespace
+from vibes.types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
