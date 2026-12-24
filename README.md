@@ -170,7 +170,8 @@ fonky/
 └── tests/                  Automated tests
 ```
 
-[Architecture reference](docs/architecture.md) · [Original architecture illustration](resources/images/fonky-architecture.png)
+- [Architecture reference](docs/architecture.md) 
+- [Original architecture illustration](resources/images/fonky-architecture.png)
 
 </details>
 
@@ -283,7 +284,8 @@ Loading converts stored information into content that can be consumed by softwar
 
 The loading layer differs from local automation: loading primarily retrieves content for analysis, while local automation can create or modify supported files.
 
-[Document and file tools](docs/user-guide/documents-files.md) · [Loading guide](docs/user-guide/loading.md)
+- [Document and file tools](docs/user-guide/documents-files.md) 
+- [Loading guide](docs/user-guide/loading.md)
 
 ___
 
@@ -297,7 +299,8 @@ Fonky can load authorized content from Google Drive, OneDrive, Google Cloud Stor
 
 The selected loader authenticates using the application's configured credentials, identifies the requested file, folder, or resource, and returns its supported content. Access is limited by the permissions of the connected account or service.
 
-[Cloud and storage tools](docs/user-guide/cloud-storage.md) · [Web retrieval and loading](docs/user-guide/web-retrieval-loading.md)
+- [Cloud and storage tools](docs/user-guide/cloud-storage.md) 
+- [Web retrieval and loading](docs/user-guide/web-retrieval-loading.md)
 
 ___
 
