@@ -610,7 +610,7 @@ Live desktop and Office automation must be verified on a suitably configured Win
 
 | Resource | Description |
 | --- | --- |
-| [Documentation website](https://is-leeroy-jenkins.github.io/fonky/) | Published user guides and generated API documentation |
+| [Documentation](https://is-leeroy-jenkins.github.io/fonky/) | Published user guides and generated API documentation |
 | [User guide](resources/User-Guide.md) | Examples of research, loading, extraction, and processing workflows |
 | [Tool index](resources/Tools.md) | Available operations and provider interfaces |
 | [Architecture](docs/architecture.md) | Shared implementation and provider contracts |
