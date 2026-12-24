@@ -22,6 +22,11 @@ jobs:
       MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v4
+      - name: Expose source-only Skittles package
+        shell: bash
+        run: |
+          source_root="$(dirname "$GITHUB_WORKSPACE")"
+          echo "PYTHONPATH=$source_root${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
