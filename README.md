@@ -357,6 +357,8 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 
 [Processing guide](docs/user-guide/processing.md)
 
+___
+
 
 </details>
 
@@ -379,6 +381,8 @@ Monky is Fonky’s tool-management layer. It separates the operations available 
 A registry can be used independently of a skill. It is an application-level selection boundary, not a security sandbox or a complete AI runtime.
 
 [Monky API reference](docs/api/monky.md)
+
+___
 
 </details>
 
@@ -408,6 +412,8 @@ The nine classes in `fonky.loco` maintain operation-specific state and expose re
 
 File-backed Office operations do not require a running Office application. Live COM operations require Windows and installed Office software; Outlook requires classic Outlook, not the new Outlook application. Some capabilities, including live Excel macro execution, are only available through COM.
 
+___
+
 </details>
 
 <details>
@@ -432,12 +438,13 @@ These operations do not expose unrestricted shell execution, sending mail, destr
 
 [Local AI tool index](docs/api/loco-tools.md)
 
+___
+
 </details>
 
 <details>
     <summary><strong>Host permissions and operating boundaries</strong></summary><br>
 
-### Host permissions
 
 The host application, not the model, controls the configuration that authorizes local actions.
 
@@ -451,6 +458,8 @@ The host application, not the model, controls the configuration that authorizes 
 Local file paths supplied to AI tools must be relative to the configured workspace. SQLite agent queries use read-only connections and bounded results. Excel agent ranges are limited to 500 rows and 50 columns. Outlook draft creation requires both Outlook and write permissions.
 
 These controls supplement, rather than replace, operating-system permissions, user consent, isolation, and application-level security.
+
+___
 
 </details>
 
@@ -474,6 +483,8 @@ excel.close_workbook( )
 The calculator evaluates the expression locally. Excel creates a workbook, writes a value to its first worksheet, saves the file, and closes the workbook.
 
 [Local automation guide](docs/user-guide/Local-Automation.md)
+
+___
 
 </details>
 
@@ -500,6 +511,8 @@ Fonky supports six AI-provider and agent-framework integrations. Each adapter us
 
 Provider integrations do not depend on one another for their implementations. Applications using manual tool-call loops must serialize structured results into the format required by the provider.
 
+___
+
 </details>
 
 <details>
@@ -524,6 +537,8 @@ print( result.final_output )
 The application registers two research tools. When the model requests one of them, the agent runtime invokes the Fonky implementation and returns the information to the model. This example requires the configured OpenAI credentials and access to the selected information sources.
 
 [Provider integration guide](docs/user-guide/providers.md)
+
+___
 
 </details>
 
@@ -564,6 +579,8 @@ python -m pip install -e '.[local]'
 
 Availability of the latest features in a published distribution depends on the published release.
 
+___
+
 </details>
 
 <details>
@@ -590,6 +607,8 @@ $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 ```
 
 [API setup](resources/API-Setup.md) · [Complete configuration reference](resources/Configuration.md)
+
+___
 
 </details>
 
