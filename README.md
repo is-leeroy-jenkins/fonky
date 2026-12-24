@@ -86,7 +86,6 @@ The host application selects local tools, configures the allowed workspace, and 
 <details>
     <summary><strong>AI tool execution — from request to response</strong></summary><br>
 
-### AI tool execution
 
 ![Provider-native tool execution workflow](resources/diagrams/fonky-workflow.svg)
 
@@ -114,7 +113,7 @@ Fonky separates the work performed by a tool from the interface used by an AI mo
 <details>
     <summary><strong>Core application components</strong></summary><br>
 
-### Core application components
+#### Core application components
 
 | Component | What it does | How it works |
 | --- | --- | --- |
@@ -134,7 +133,6 @@ Fonky separates the work performed by a tool from the interface used by an AI mo
 <details>
     <summary><strong>Class map and package organization</strong></summary><br>
 
-### Class map
 
 ![Fonky class map](resources/images/fonky-classmap.png)
 
@@ -178,7 +176,6 @@ The retrieval layer connects an application to public and commercial information
 <details>
     <summary><strong>Research and reference</strong></summary><br>
 
-### Research and reference
 
 Search scholarly material, reference sources, news, archived content, government records, and authorized Google Drive documents. Fonky submits the requested search or lookup to services including arXiv, Wikipedia, Grokipedia, Google search, news providers, Congress.gov, GovInfo, and the Internet Archive.
 
@@ -191,7 +188,6 @@ Returned records and documents can be examined by an analyst or supplied to an A
 <details>
     <summary><strong>Environment and weather</strong></summary><br>
 
-### Environment and weather
 
 Retrieve weather conditions, forecasts, historical weather, climate information, air quality, water observations, earthquakes, wildfires, natural events, ultraviolet exposure, and environmental records.
 
@@ -204,7 +200,6 @@ The retrieval operations use the relevant location, date, monitoring identifier,
 <details>
     <summary><strong>Geospatial information</strong></summary><br>
 
-### Geospatial information
 
 Resolve addresses to coordinates, identify locations from coordinates, validate addresses, request directions, and obtain maps or geographically referenced datasets.
 
@@ -217,7 +212,6 @@ Fonky sends address, coordinate, or map-service requests through the appropriate
 <details>
     <summary><strong>Astronomy, space, and aviation</strong></summary><br>
 
-### Astronomy, space, and aviation
 
 Access celestial-navigation information, astronomical catalogs, satellite observations, near-Earth objects, space weather, star maps, and aircraft observations.
 
@@ -230,7 +224,6 @@ Provider-specific fetchers submit the requested coordinates, time intervals, cat
 <details>
     <summary><strong>Health and scientific information</strong></summary><br>
 
-### Health and scientific information
 
 Retrieve public health indicators, health datasets, population-health statistics, and biomedical research literature. Fonky connects to sources including HealthData.gov, WHO, CDC WONDER, and PubMed using the query or dataset identifiers required by each service.
 
@@ -243,7 +236,6 @@ These operations support research and evidence collection; they do not provide c
 <details>
     <summary><strong>Demographics and public data</strong></summary><br>
 
-### Demographics and public data
 
 Discover Census variables, retrieve statistical records, explore public-data portals, and identify United Nations and WorldPop datasets.
 
@@ -258,7 +250,6 @@ Fonky submits dataset, year, variable, geography, and other applicable filters t
 <details>
     <summary><strong>Documents, spreadsheets, and structured files</strong></summary><br>
 
-### Documents, spreadsheets, and structured files
 
 Loading converts stored information into content that can be consumed by software and AI applications. Fonky selects a reader appropriate to the file format.
 
@@ -280,7 +271,6 @@ The loading layer differs from local automation: loading primarily retrieves con
 <details>
     <summary><strong>Cloud storage, email, and remote documents</strong></summary><br>
 
-### Cloud storage, email, and remote documents
 
 Fonky can load authorized content from Google Drive, OneDrive, Google Cloud Storage, Amazon S3, Outlook and email sources, SharePoint-related sources, GitHub, and supported web resources. Google Speech-to-Text loading is also available for applicable audio workflows.
 
@@ -295,7 +285,6 @@ The selected loader authenticates using the application's configured credentials
 <details>
     <summary><strong>Page extraction and bounded crawling</strong></summary><br>
 
-### Page extraction and bounded crawling
 
 A website contains both information and presentation markup. Fonky's web extraction tools retrieve pages and isolate useful structures such as paragraphs, tables, and links. Crawling tools can follow links within the scope and limits selected by the caller.
 
@@ -310,7 +299,6 @@ For example, an analyst can extract a table from a public website instead of man
 <details>
     <summary><strong>Text preparation and natural language processing</strong></summary><br>
 
-### Text preparation and natural language processing
 
 Natural language processing (NLP) makes written material easier for software to analyze. Fonky provides operations for:
 
@@ -333,7 +321,6 @@ The processing module uses established text-processing libraries and caller-sele
 <details>
     <summary><strong>Embeddings and semantic search</strong></summary><br>
 
-### Embeddings and semantic search
 
 An embedding is a numeric representation of text. Passages that express similar meanings can be compared even when they use different vocabulary.
 
@@ -350,7 +337,6 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 <details>
     <summary><strong>Catalog, registry, and tool execution</strong></summary><br>
 
-### Tool discovery and selection
 
 Monky is Fonky’s tool-management layer. It separates the operations available in Fonky from the smaller collection that a particular application or agent is authorized to use.
 
@@ -377,7 +363,6 @@ Local automation allows a Python application to interact with supported files, S
 <details>
     <summary><strong>Standalone local-operation classes</strong></summary><br>
 
-### Local-operation classes
 
 The nine classes in `fonky.loco` maintain operation-specific state and expose reusable methods for direct Python use.
 
@@ -400,7 +385,6 @@ File-backed Office operations do not require a running Office application. Live 
 <details>
     <summary><strong>Local AI tools — 29 selected operations</strong></summary><br>
 
-### Local AI tools
 
 The `loco.Tools` class exposes a narrower collection of complete operations suitable for registration by an AI host. Standalone functions in `fonky.loco` delegate to a fresh Tools instance for each call.
 
@@ -445,7 +429,6 @@ These controls supplement, rather than replace, operating-system permissions, us
 <details>
     <summary><strong>Example — calculate a value and create a workbook</strong></summary><br>
 
-### Direct Python example
 
 ```python
 from fonky.loco import Calculator, Excel
@@ -477,7 +460,6 @@ Fonky supports six AI-provider and agent-framework integrations. Each adapter us
 <details>
     <summary><strong>OpenAI, Claude, Gemini, Grok, Mistral, and LangChain</strong></summary><br>
 
-### Integration contracts
 
 | Platform | Package | How it works |
 | --- | --- | --- |
@@ -495,7 +477,7 @@ Provider integrations do not depend on one another for their implementations. Ap
 <details>
     <summary><strong>Example — equip an OpenAI research assistant</strong></summary><br>
 
-### Research assistant
+
 
 ```python
 from agents import Agent, Runner
@@ -523,8 +505,6 @@ The application registers two research tools. When the model requests one of the
 
 <details>
     <summary><strong>Installation</strong></summary><br>
-
-### Installation
 
 Python 3.11 or later is required by the project configuration. Install Fonky in a dedicated environment so its dependencies remain separate from other applications.
 
