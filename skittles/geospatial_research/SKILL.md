@@ -4,9 +4,9 @@ description: >-
   Resolve addresses and place identifiers to coordinates, reverse geocode coordinates, and retrieve geographically referenced monitoring locations or earthquake records. Use for location verification, spatial research, and geographic data provenance.
 license: MIT
 compatibility: >-
-  Requires Python 3.11 or later, an installed Fonky distribution containing the Skittles subpackage,
-  provider dependencies, and host-authorized network access. Some tools
-  require credentials configured through Fonky.
+  Requires Python 3.11 or later, Fonky core, provider dependencies, and host-authorized network access.
+  Add the Fonky source checkout's parent directory to PYTHONPATH to call the native Skittles registry.
+  Some tools require credentials configured through Fonky.
 metadata:
   author: Terry D. Eppler
   version: "1.0.0"
