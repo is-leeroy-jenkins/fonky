@@ -45,9 +45,9 @@ Fonky is a software library for use in Python programs, notebooks, automation pi
 - [API keys](resources/API-Setup.md) - sign up
 - [Environment](resources/environments.md) - setting environment variables
 
-- fonky's 200 tools functions call utilize data from over 40 sources
-
 </details>
+
+- fonky's 200 tools functions call utilize data from over 40 sources
 
 <a id="workflows"></a>
 
