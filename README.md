@@ -23,7 +23,7 @@
 
 ## :dart: Purpose
 
-Fonky is a Python library that connects artificial intelligence, public information services, documents, and local computer applications. It gives an AI assistant or another software application reusable tools for obtaining information, preparing it for analysis, and carrying out practical tasks.
+Fonky is a Python library that connects artificial intelligence, public information services, documents, and local computer applications. It gives an AI Agent reusable tools for obtaining information, preparing it for analysis, and carrying out practical, ad-hoc tasks.
 
 An AI model can interpret a request and formulate an answer, but it cannot automatically access every database, website, document, or desktop application. Fonky supplies the operations that allow a connected application to retrieve that information or perform a permitted action. The application chooses which tools are available, and the underlying Fonky implementation carries out the requested work.
 
@@ -45,7 +45,6 @@ Fonky is a software library, not a standalone chat application or autonomous age
 <details>
     <summary><strong>Research and information retrieval</strong></summary>
 
-### Research and information retrieval
 
 A research application identifies a question, selects an appropriate information service, and calls a Fonky retrieval tool. The tool translates the request into the service's supported format, retrieves the response, and returns records or documents for examination.
 
@@ -56,7 +55,6 @@ A research application identifies a question, selects an appropriate information
 <details>
     <summary><strong>Document analysis and semantic search</strong></summary>
 
-### Document analysis and semantic search
 
 Fonky loads source material from a document or storage service, extracts its usable content, and prepares the text for analysis. Processing tools can clean the content, divide it into smaller passages, and convert passages into numeric representations that allow comparison by meaning rather than exact wording.
 
@@ -67,7 +65,6 @@ Fonky loads source material from a document or storage service, extracts its usa
 <details>
     <summary><strong>Local office and data automation</strong></summary>
 
-### Local office and data automation
 
 The host application selects local tools, configures the allowed workspace, and enables the permissions needed for a task. Fonky opens the relevant file or database, performs the selected operation, and returns the result. One-call AI tools manage their own opening and closing of supported files.
 

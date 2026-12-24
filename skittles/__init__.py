@@ -50,65 +50,24 @@ from ..monky import Registry, throw_if
 # ---------------- SKILL TOOL PROFILES ----------------
 
 SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
-	'legislative_research': (
-		'congress_list_sessions',
-		'congress_list_bills',
-		'congress_get_bill',
-		'congress_list_laws',
-		'congress_get_law',
-		'congress_list_reports',
-		'congress_get_report',
-		'govinfo_search',
-		'govinfo_get_package',
-		'govinfo_list_collection',
-	),
-	'environmental_analysis': (
-		'nasa_get_natural_events',
-		'nasa_get_event_categories',
-		'nasa_get_fire_hotspots',
-		'airnow_current_air_quality',
-		'airnow_current_coordinates',
-		'epa_get_environmental_data',
-		'epa_get_uv_index',
-		'openaq_list_countries',
-		'openaq_get_latest',
-		'usgs_get_monitoring_locations',
-		'usgs_get_latest_daily_water',
-		'usgs_get_latest_continuous_water',
-		'weather_historical',
-	),
-	'meteorological_analysis': (
-		'weather_current',
-		'weather_hourly_forecast',
-		'weather_daily_forecast',
-		'weather_historical',
-		'google_weather_current',
-		'google_weather_alerts',
-	),
-	'geospatial_research': (
-		'geocode_location',
-		'geocode_reverse',
-		'geocode_place',
-		'usgs_search_earthquakes',
-		'usgs_get_monitoring_locations',
-		'noaa_get_station',
-	),
-	'scientific_research': (
-		'arxiv_search',
-		'wikipedia_search',
-		'nasa_get_dataset',
-		'nasa_get_fireballs',
-		'nasa_get_close_approaches',
-		'usgs_search_earthquakes',
-		'usgs_get_earthquake_feed',
-	),
-	'demographic_analysis': (
-		'census_get_variables',
-		'census_get_data',
-		'un_list_datasets',
-		'worldpop_list_catalog',
-	),
-} )
+	'legislative_research': ('congress_list_sessions', 'congress_list_bills', 'congress_get_bill',
+		'congress_list_laws', 'congress_get_law', 'congress_list_reports', 'congress_get_report',
+		'govinfo_search', 'govinfo_get_package', 'govinfo_list_collection',),
+	'environmental_analysis': ('nasa_get_natural_events', 'nasa_get_event_categories',
+		'nasa_get_fire_hotspots', 'airnow_current_air_quality', 'airnow_current_coordinates',
+		'epa_get_environmental_data', 'epa_get_uv_index', 'openaq_list_countries',
+		'openaq_get_latest', 'usgs_get_monitoring_locations', 'usgs_get_latest_daily_water',
+		'usgs_get_latest_continuous_water', 'weather_historical',),
+	'meteorological_analysis': ('weather_current', 'weather_hourly_forecast',
+		'weather_daily_forecast', 'weather_historical', 'google_weather_current',
+		'google_weather_alerts',),
+	'geospatial_research': ('geocode_location', 'geocode_reverse', 'geocode_place',
+		'usgs_search_earthquakes', 'usgs_get_monitoring_locations', 'noaa_get_station',),
+	'scientific_research': ('arxiv_search', 'wikipedia_search', 'nasa_get_dataset',
+		'nasa_get_fireballs', 'nasa_get_close_approaches', 'usgs_search_earthquakes',
+		'usgs_get_earthquake_feed',),
+	'demographic_analysis': ('census_get_variables', 'census_get_data', 'un_list_datasets',
+		'worldpop_list_catalog',), } )
 
 
 def create_registry( skill: str, names: List[ str ] ) -> Registry:
@@ -136,9 +95,6 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 		throw_if( 'skill', skill )
 		if skill not in SKILL_TOOLS:
 			raise ValueError( 'Unknown skill.' )
-
-		# -------- REGISTRY CONSTRUCTION --------
-
 		registry = Registry( )
 		registry.select( names )
 		for name in registry.names:
@@ -147,11 +103,9 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 		
 		return registry
 	except Exception as e:
-		if isinstance( e, Error ):
-			raise
 		exception = Error( e )
-		exception.module = 'fonky.skittles'
-		exception.cause = 'create_registry'
+		exception.module = 'fonky'
+		exception.cause = 'skittles'
 		exception.method = 'create_registry( skill: str, names: List[ str ] ) -> Registry'
 		Logger( ).write( exception )
 		raise exception
