@@ -47,7 +47,7 @@ Fonky is a software library for use in Python programs, notebooks, automation pi
 
 </details>
 
-fonky's 200+ tools functions retrieve data from over 40 public, open-source APIs like Google, arXiv, USGS, NASA, NOAA, EPA, CDC, OpenSky, and many more.
+Over 200+ tools functions retrieve data from over 40 public, open-source APIs like Google, arXiv, USGS, NASA, NOAA, EPA, CDC, OpenSky, and many more.
 
 <a id="workflows"></a>
 
