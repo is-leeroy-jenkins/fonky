@@ -36,6 +36,19 @@ An AI model can interpret a request and formulate an answer, but it cannot autom
 
 Fonky is a software library for use in Python programs, notebooks, automation pipelines, and compatible AI-agent hosts.
 
+## 🔒 Set-up
+
+- 
+- 
+<details>
+    <summary><strong>Data Sources</strong></summary>
+
+- fonky's 200 tools functions call utilize data from over 40 sources
+
+- [](resources/API-Setup.md)
+
+</details>
+
 <a id="workflows"></a>
 
 ## :arrows_counterclockwise: Workflows
