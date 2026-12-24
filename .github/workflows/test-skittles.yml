@@ -1,4 +1,4 @@
-name: Skittles Agent Skills qualification
+name: Skittles source integration qualification
 
 on:
   pull_request:
@@ -46,7 +46,7 @@ jobs:
         run: |
           python -m compileall -q skittles
           python -m py_compile tests/test_skittles.py
-      - name: Build and install wheel with isolated skill test dependencies
+      - name: Build Fonky core wheel with isolated skill test dependencies
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
           python -m pip install pytest "pydantic>=2.7,<3" "requests>=2.32,<3"
@@ -56,5 +56,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fonky-skittles-tests"
           cp tests/test_skittles.py "$RUNNER_TEMP/fonky-skittles-tests/"
           cd "$RUNNER_TEMP/fonky-skittles-tests"
+          export PYTHONPATH="$(dirname "$GITHUB_WORKSPACE")${PYTHONPATH:+:$PYTHONPATH}"
           python -c "import fonky.skittles; print(fonky.skittles.__file__)"
           python -m pytest -q test_skittles.py
