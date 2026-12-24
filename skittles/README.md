@@ -20,25 +20,32 @@ copy provider implementations or require a CLI.
 
 ## Install and discover
 
-Install the integrated Fonky distribution, or install from the Fonky checkout:
+Skittles is source-only. The Fonky wheel intentionally excludes the Skittles packages, and the
+repository does not publish a separate Skittles wheel. Skittles uses Fonky's shared registry and
+fetchers, so install Fonky as the runtime and load the skill packages from a source checkout.
+
+Install Fonky:
 
 ```powershell
-python -m pip install -e .
+python -m pip install fonky
 ```
 
-Configure only the environment variables required by the selected provider
-before importing Fonky. Point a compatible skill host at the individual
-directories under the `skittles` package directory, or copy the desired complete bundle to its
-configured skills location. The directory name is intentionally `skittles`;
-hosts that conventionally search a directory named `skills` must be
-configured explicitly. The source directories retain hyphenated Agent Skills names. Setuptools maps them to
-underscore-named Python packages in the installed distribution, preserving the existing imports.
-Each installed skill contains its own `SKILL.md` and provider notes, available through
-`importlib.resources.files( 'fonky.skittles.legislative_research' )` (or the corresponding skill package).
-The existing hyphenated discovery paths under `importlib.resources.files( 'fonky.skittles' )`
-are also retained for Markdown instructions and provider references. The wheel contains one
-Python implementation per skill; its Markdown resources are included at both paths to preserve
-existing discovery and native package access.
+From the Fonky repository checkout, add its parent directory to `PYTHONPATH`:
+
+```powershell
+$env:PYTHONPATH = (Split-Path -Parent (Get-Location).Path)
+```
+
+On macOS or Linux, from the checkout root:
+
+```bash
+export PYTHONPATH="$(dirname "$PWD")${PYTHONPATH:+:$PYTHONPATH}"
+```
+
+The checkout must be named `fonky` on the import path. Fonky extends its package path so the
+installed core and source-only `fonky.skittles` packages can be used together. A compatible skill
+host can instead read the individual skill directories under `skittles/` directly. The directory
+name is intentionally `skittles`; configure hosts that conventionally search a `skills` directory.
 
 ## Native tool calling
 
