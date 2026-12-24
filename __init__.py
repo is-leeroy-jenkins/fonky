@@ -24,6 +24,6 @@ __description__: str = 'Data fetching, loading, scraping, processing, and AI-too
 __email__: str = 'terryeppler@gmail.com'
 __license__: str = 'MIT'
 __package_name__: str = 'fonky'
-__version__: str = '0.1.0'
+__version__: str = '0.2.0'
 
 __all__: list[ str ] = [ ]
