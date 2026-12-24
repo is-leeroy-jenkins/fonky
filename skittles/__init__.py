@@ -40,14 +40,10 @@
 """
 from __future__ import annotations
 
-from vibes.types import MappingProxyType
+from types import MappingProxyType
 from typing import List, Mapping
 from ..boogr import Error, Logger
 from ..monky import Registry, throw_if
-
-
-
-# ---------------- SKILL TOOL PROFILES ----------------
 
 SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 	'legislative_research': ('congress_list_sessions', 'congress_list_bills', 'congress_get_bill',
@@ -68,7 +64,6 @@ SKILL_TOOLS: Mapping[ str, tuple[ str, ... ] ] = MappingProxyType( {
 		'usgs_get_earthquake_feed',),
 	'demographic_analysis': ('census_get_variables', 'census_get_data', 'un_list_datasets',
 		'worldpop_list_catalog',), } )
-
 
 def create_registry( skill: str, names: List[ str ] ) -> Registry:
 	"""Create an independent registry for a skill.
@@ -100,7 +95,6 @@ def create_registry( skill: str, names: List[ str ] ) -> Registry:
 		for name in registry.names:
 			if name not in SKILL_TOOLS[ skill ]:
 				raise PermissionError( 'Tool is outside the skill profile.' )
-		
 		return registry
 	except Exception as e:
 		exception = Error( e )

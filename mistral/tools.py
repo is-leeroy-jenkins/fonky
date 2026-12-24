@@ -1312,7 +1312,6 @@ def load_markdown( path: str ) -> Any:
     _instance = MarkdownLoader( )
     return _instance.load( path=path )
 
-
 def load_html( path: str ) -> Any:
     """Load an HTML document.
 
@@ -1331,7 +1330,6 @@ def load_html( path: str ) -> Any:
     """
     _instance = HtmlLoader( )
     return _instance.load( path=path )
-
 
 def load_outlook( path: str ) -> Any:
     """Load an Outlook message.
@@ -1352,7 +1350,6 @@ def load_outlook( path: str ) -> Any:
     _instance = OutlookLoader( )
     return _instance.load( path=path )
 
-
 def load_spfx( library_id: str ) -> Any:
     """Load a SharePoint document library.
 
@@ -1371,7 +1368,6 @@ def load_spfx( library_id: str ) -> Any:
     """
     _instance = SpfxLoader( )
     return _instance.load( library_id=library_id )
-
 
 def load_spfx_folder( library_id: str, folder_id: str ) -> Any:
     """Load a SharePoint folder.
@@ -1393,7 +1389,6 @@ def load_spfx_folder( library_id: str, folder_id: str ) -> Any:
     _instance = SpfxLoader( )
     return _instance.load_folder( library_id=library_id, folder_id=folder_id )
 
-
 def load_powerpoint( path: str, mode: str='single' ) -> Any:
     """Load a PowerPoint presentation.
 
@@ -1414,7 +1409,6 @@ def load_powerpoint( path: str, mode: str='single' ) -> Any:
     _instance = PowerPointLoader( )
     return _instance.load( path=path, mode=mode )
 
-
 def load_powerpoint_multiple( path: str ) -> Any:
     """Load multiple PowerPoint presentation elements.
 
@@ -1433,7 +1427,6 @@ def load_powerpoint_multiple( path: str ) -> Any:
     """
     _instance = PowerPointLoader( )
     return _instance.load_multiple( path=path )
-
 
 def load_email( path: str, mode: str='single', attachments: bool=True ) -> Any:
     """Load an email message.
@@ -1456,7 +1449,6 @@ def load_email( path: str, mode: str='single', attachments: bool=True ) -> Any:
     _instance = EmailLoader( )
     return _instance.load( path=path, mode=mode, attachments=attachments )
 
-
 def load_json( filepath: str, is_text: bool=True, is_lines: bool=False ) -> Any:
     """Load JSON content.
 
@@ -1477,7 +1469,6 @@ def load_json( filepath: str, is_text: bool=True, is_lines: bool=False ) -> Any:
     """
     _instance = JsonLoader( )
     return _instance.load( filepath=filepath, is_text=is_text, is_lines=is_lines )
-
 
 def load_xml( filepath: str ) -> Any:
     """Load an XML document.
@@ -1518,7 +1509,6 @@ def load_xml_tree( filepath: str ) -> Any:
     _instance = XmlLoader( )
     return _instance.load_tree( filepath=filepath )
 
-
 def load_jupyter_notebook( path: str, include_outputs: bool=False, max_output_length: int=10,
 		remove_newline: bool=False, traceback: bool=False ) -> Any:
     """Load a Jupyter notebook.
@@ -1543,7 +1533,6 @@ def load_jupyter_notebook( path: str, include_outputs: bool=False, max_output_le
     _instance = JupyterNotebookLoader( )
     return _instance.load( path=path, include_outputs=include_outputs,
 	    max_output_length=max_output_length, remove_newline=remove_newline, traceback=traceback )
-
 
 # ==========================================================================================
 # WEATHER AND ENVIRONMENTAL DATA TOOLS
@@ -1573,7 +1562,6 @@ def fetch_google_weather_current( address: str, units_system: str='METRIC', lang
     return _instance.fetch_current( address=address, units_system=units_system,
 	    language_code=language_code, time=time )
 
-
 def fetch_google_weather_hourly_forecast( address: str, hours: int=24, units_system: str='METRIC',
 		language_code: str='en', time: int=10 ) -> Any:
     """Retrieve hourly forecast.
@@ -1599,7 +1587,6 @@ def fetch_google_weather_hourly_forecast( address: str, hours: int=24, units_sys
     _instance = GoogleWeather( )
     return _instance.fetch_hourly_forecast( address=address, hours=hours, units_system=units_system,
 	    language_code=language_code, time=time )
-
 
 def fetch_google_weather_daily_forecast( address: str, days: int=5, units_system: str='METRIC',
 		language_code: str='en', time: int=10 ) -> Any:
@@ -1627,7 +1614,6 @@ def fetch_google_weather_daily_forecast( address: str, days: int=5, units_system
     return _instance.fetch_daily_forecast( address=address, days=days, units_system=units_system,
 	    language_code=language_code, time=time )
 
-
 def fetch_google_weather_hourly_history( address: str, hours: int=24, units_system: str='METRIC',
 		language_code: str='en', time: int=10 ) -> Any:
     """Retrieve hourly history.
@@ -1654,7 +1640,6 @@ def fetch_google_weather_hourly_history( address: str, hours: int=24, units_syst
     return _instance.fetch_hourly_history( address=address, hours=hours,
 	    units_system=units_system, language_code=language_code, time=time )
 
-
 def fetch_google_weather_alerts( address: str, language_code: str='en', time: int=10 ) -> Any:
     """Retrieve google weather alerts data.
 
@@ -1675,7 +1660,6 @@ def fetch_google_weather_alerts( address: str, language_code: str='en', time: in
     """
     _instance = GoogleWeather( )
     return _instance.fetch_alerts( address=address, language_code=language_code, time=time )
-
 
 def fetch_earth_observatory( mode: str='events', status: str='open', category: str='', source: str='',
 		limit: int=20, days: int=30, start_date: str='', end_date: str='', time: int=20 ) -> Any:
@@ -1707,7 +1691,6 @@ def fetch_earth_observatory( mode: str='events', status: str='open', category: s
     return _instance.fetch( mode=mode, status=status, category=category, source=source,
 	    limit=limit, days=days, start_date=start_date, end_date=end_date, time=time )
 
-
 def fetch_open_weather( location: str, mode: str='current', zone: str='auto', forecast_days: int=7,
 		past_days: int=0, count: int=10 ) -> Any:
     """Retrieve Open-Meteo current and forecast weather.
@@ -1735,7 +1718,6 @@ def fetch_open_weather( location: str, mode: str='current', zone: str='auto', fo
     return _instance.fetch( location=location, mode=mode, zone=zone, forecast_days=forecast_days,
 	    past_days=past_days, count=count )
 
-
 def fetch_historical_weather( location: str, date: dt.date, zone: str='auto', count: int=10 ) -> Any:
     """Retrieve historical weather archive.
 
@@ -1757,7 +1739,6 @@ def fetch_historical_weather( location: str, date: dt.date, zone: str='auto', co
     """
     _instance = HistoricalWeather( )
     return _instance.fetch( location=location, date=date, zone=zone, count=count )
-
 
 def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start_date: str='',
 		end_date: str='', min_magnitude: float=1.0, max_magnitude: float=10.0,
@@ -1796,7 +1777,6 @@ def fetch_usgs_earthquakes( mode: str='feed', feed: str='all_day.geojson', start
 	    min_magnitude=min_magnitude, max_magnitude=max_magnitude, limit=limit, order_by=order_by,
 	    event_type=event_type, latitude=latitude, longitude=longitude,
 	    max_radius_km=max_radius_km, time=time )
-
 
 def fetch_usgs_water_data( mode: str='monitoring-locations', monitoring_location_id: str='',
 		state_code: str='', county_code: str='', site_type: str='', parameter_code: str='',
@@ -1857,7 +1837,6 @@ def fetch_air_now( mode: str='current-zip', zip_code: str='', latitude: float | 
     return _instance.fetch( mode=mode, zip_code=zip_code, latitude=latitude, longitude=longitude,
 	    date=date, distance=distance, time=time )
 
-
 def fetch_climate_data( mode: str='datasets', keyword: str='', dataset: str='', start_date: str='',
 		end_date: str='', stations: str='', data_types: str='', limit: int=25,
 		offset: int=0, time: int=20 ) -> Any:
@@ -1891,7 +1870,6 @@ def fetch_climate_data( mode: str='datasets', keyword: str='', dataset: str='', 
 	    end_date=end_date, stations=stations, data_types=data_types, limit=limit,
 	    offset=offset, time=time )
 
-
 def fetch_eonet( mode: str='events', source: str='', category: str='', status: str='open',
 		limit: int=25, days: int=30, start_date: str='', end_date: str='',
 		bbox: str='', time: int=20 ) -> Any:
@@ -1924,7 +1902,6 @@ def fetch_eonet( mode: str='events', source: str='', category: str='', status: s
     return _instance.fetch( mode=mode, source=source, category=category, status=status,
 	    limit=limit, days=days, start_date=start_date, end_date=end_date, bbox=bbox, time=time )
 
-
 def fetch_envirofacts( table_name: str='TRI_FACILITY', state_code: str='',
 		facility_name: str='', limit: int=25, time: int=20 ) -> Any:
     """Retrieve EPA Envirofacts table and facility records.
@@ -1949,7 +1926,6 @@ def fetch_envirofacts( table_name: str='TRI_FACILITY', state_code: str='',
     _instance = EnviroFacts( )
     return _instance.fetch( table_name=table_name, state_code=state_code,
 	    facility_name=facility_name, limit=limit, time=time )
-
 
 def fetch_tides_and_currents( mode: str='water-level', station_id: str='', begin_date: str='',
 		end_date: str='', datum: str='MLLW', units: str='metric', time_zone: str='gmt',
@@ -1982,7 +1958,6 @@ def fetch_tides_and_currents( mode: str='water-level', station_id: str='', begin
     return _instance.fetch( mode=mode, station_id=station_id, begin_date=begin_date,
 	    end_date=end_date, datum=datum, units=units, time_zone=time_zone, interval=interval, time=time )
 
-
 def fetch_uv_index( mode: str='daily-zip', zip_code: str='', city: str='',
 		state: str='', time: int=20 ) -> Any:
     """Retrieve EPA UV Index current and forecast data.
@@ -2007,7 +1982,6 @@ def fetch_uv_index( mode: str='daily-zip', zip_code: str='', city: str='',
     """
     _instance = UvIndex( )
     return _instance.fetch( mode=mode, zip_code=zip_code, city=city, state=state, time=time )
-
 
 def fetch_purple_air( mode: str='sensors', sensor_index: int | None=None, nwlng: float | None=None,
 		nwlat: float | None=None, selng: float | None=None, selat: float | None=None,
@@ -2044,7 +2018,6 @@ def fetch_purple_air( mode: str='sensors', sensor_index: int | None=None, nwlng:
 	    nwlat=nwlat, selng=selng, selat=selat, location_type=location_type,
 	    max_age=max_age, modified_since=modified_since, fields=fields, time=time )
 
-
 def fetch_open_aq( mode: str='locations', location_id: int | None=None, parameter_id: int | None=None,
 		country_id: int | None=None, coordinates: str='', radius: int=25000, providers_id: str='',
 		parameters_id: str='', limit: int=25, page: int=1, time: int=20 ) -> Any:
@@ -2079,7 +2052,6 @@ def fetch_open_aq( mode: str='locations', location_id: int | None=None, paramete
 	    country_id=country_id, coordinates=coordinates, radius=radius, providers_id=providers_id,
 	    parameters_id=parameters_id, limit=limit, page=page, time=time )
 
-
 def fetch_firms( mode: str='area', source: str='VIIRS_SNPP_NRT', area_coordinates: str='world',
 		day_range: int=1, date: str='', sensor: str='ALL', time: int=20 ) -> Any:
     """Retrieve NASA FIRMS active fire data.
@@ -2109,7 +2081,6 @@ def fetch_firms( mode: str='area', source: str='VIIRS_SNPP_NRT', area_coordinate
 	    day_range=day_range, date=date, sensor=sensor, time=time )
 
 
-
 # ==========================================================================================
 # GEOSPATIAL, MAPPING, AND IMAGERY TOOLS
 # ==========================================================================================
@@ -2134,7 +2105,6 @@ def geocode_location( address: str ) -> Any:
     _instance = GoogleMaps( )
     return _instance.geocode_location( address=address )
 
-
 def geocode_coordinates( lat: float, long: float ) -> Any:
     """Geocode coordinates.
 
@@ -2155,7 +2125,6 @@ def geocode_coordinates( lat: float, long: float ) -> Any:
     """
     _instance = GoogleMaps( )
     return _instance.geocode_coordinates( lat=lat, long=long )
-
 
 def validate_address( address: List[str] ) -> Any:
     """Validate address.
@@ -2178,7 +2147,6 @@ def validate_address( address: List[str] ) -> Any:
     _instance = GoogleMaps( )
     return _instance.validate_address( address=address )
 
-
 def request_directions( origin: str, destination: str, mode: str='driving' ) -> Any:
     """Request directions.
 
@@ -2199,7 +2167,6 @@ def request_directions( origin: str, destination: str, mode: str='driving' ) -> 
     """
     _instance = GoogleMaps( )
     return _instance.request_directions( origin=origin, destination=destination, mode=mode )
-
 
 def fetch_global_imagery_wms_map( layer: str,
 		image_date: str, bbox: Tuple[float, float, float, float],
@@ -2238,7 +2205,6 @@ def fetch_global_imagery_wms_map( layer: str,
 	    height=height, projection=projection, quality=quality, image_format=image_format,
 	    transparent=transparent, output_dir=output_dir, output_name=output_name, time=time )
 
-
 def fetch_global_imagery_map_services(  ) -> Any:
     """Retrieve available imagery map services.
 
@@ -2254,7 +2220,6 @@ def fetch_global_imagery_map_services(  ) -> Any:
     """
     _instance = GlobalImagery( )
     return _instance.fetch_map_services(  )
-
 
 def fetch_global_imagery_mercator_map( ccrs: Any | None=None ) -> Any:
     """Render a Mercator imagery map.
@@ -2309,7 +2274,6 @@ def fetch_google_geocoding( mode: str='forward', query: str='', latitude: float=
 	    place_id=place_id, language=language, region=region, result_type=result_type,
 	    location_type=location_type, time=time )
 
-
 def fetch_usgs_national_map( mode: str='products', dataset: str='', q: str='', bbox: str='',
 		prod_formats: str='', max_items: int=25, offset: int=0, time: int=20 ) -> Any:
     """Retrieve USGS National Map datasets and products.
@@ -2339,7 +2303,6 @@ def fetch_usgs_national_map( mode: str='products', dataset: str='', q: str='', b
     return _instance.fetch( mode=mode, dataset=dataset, q=q, bbox=bbox, prod_formats=prod_formats,
 	    max_items=max_items, offset=offset, time=time )
 
-
 def fetch_usgs_sciencebase( mode: str='items', q: str='', item_id: str='', max_items: int=25,
 		offset: int=0, fields: str='', time: int=20 ) -> Any:
     """Retrieve USGS ScienceBase items and catalog records.
@@ -2366,7 +2329,6 @@ def fetch_usgs_sciencebase( mode: str='items', q: str='', item_id: str='', max_i
     """
     _instance = USGSScienceBase( )
     return _instance.fetch( mode=mode, q=q, item_id=item_id, max_items=max_items, offset=offset, fields=fields, time=time )
-
 
 # ==========================================================================================
 # HEALTH AND BIOMEDICAL DATA TOOLS
@@ -2405,7 +2367,6 @@ def fetch_health_data( mode: str='rows', domain: str='healthdata.gov', dataset_i
 	    where=where, order=order, group=group, limit=limit, offset=offset, time=time )
 
 
-
 def fetch_global_health_data( mode: str='indicator_registry', query_path: str='',
 		fmt: str='json', time: int=20 ) -> Any:
     """Retrieve WHO global health indicator and Athena data.
@@ -2425,7 +2386,6 @@ def fetch_global_health_data( mode: str='indicator_registry', query_path: str=''
     """
     _instance = GlobalHealthData( )
     return _instance.fetch( mode=mode, query_path=query_path, fmt=fmt, time=time )
-
 
 def fetch_wonder( mode: str='metadata_template', dataset_id: str='D76',
 		request_xml: str='', time: int=20 ) -> Any:
@@ -2447,7 +2407,6 @@ def fetch_wonder( mode: str='metadata_template', dataset_id: str='D76',
     _instance = Wonder( )
     return _instance.fetch( mode=mode, dataset_id=dataset_id, request_xml=request_xml, time=time )
 
-
 def load_pubmed( query: str, max_docs: int=5 ) -> Any:
     """Load PubMed research documents.
 
@@ -2464,7 +2423,6 @@ def load_pubmed( query: str, max_docs: int=5 ) -> Any:
     """
     _instance = PubMedSearchLoader( )
     return _instance.load( query=query, max_docs=max_docs )
-
 
 # ==========================================================================================
 # WEB FETCHING, CRAWLING, LOADING, AND SCRAPING TOOLS
@@ -2488,7 +2446,6 @@ def fetch_web_page( url: str, time: int=10 ) -> Dict[ str, Any ] | None:
     result = _instance.fetch( url=url, time=time )
     return result.to_tool_dict( ) if result is not None else None
 
-
 def convert_html_to_text( html: str ) -> Any:
     """Convert HTML to plain text.
 
@@ -2504,7 +2461,6 @@ def convert_html_to_text( html: str ) -> Any:
     """
     _instance = WebFetcher( )
     return _instance.html_to_text( html=html )
-
 
 def extract_web_title( html: str ) -> Any:
     """Extract a web title from supplied HTML content.
@@ -2522,7 +2478,6 @@ def extract_web_title( html: str ) -> Any:
     _instance = WebFetcher( )
     return _instance.extract_title( html=html )
 
-
 def extract_web_links( base_url: str, html: str ) -> Any:
     """Extract web links from supplied HTML content.
 
@@ -2539,7 +2494,6 @@ def extract_web_links( base_url: str, html: str ) -> Any:
     """
     _instance = WebFetcher( )
     return _instance.extract_links( base_url=base_url, html=html )
-
 
 def extract_web_structured_data( url: str, html: str,
 		selected_methods: Optional[List[str]]=None ) -> Any:
@@ -2559,7 +2513,6 @@ def extract_web_structured_data( url: str, html: str,
     """
     _instance = WebFetcher( )
     return _instance.extract_structured_data( url=url, html=html, selected_methods=selected_methods )
-
 
 def crawl_web( seed_url: str, include_title: bool=True, include_basic_text: bool=True,
 		include_raw_html: bool=False, selected_methods: Optional[List[str]]=None,
@@ -2598,7 +2551,6 @@ def crawl_web( seed_url: str, include_title: bool=True, include_basic_text: bool
 	    max_pages=max_pages, same_domain_only=same_domain_only, request_timeout=request_timeout,
 	    delay_seconds=delay_seconds, max_bytes=max_bytes )
 
-
 def scrape_crawler_page( url: str, include_title: bool=True, include_basic_text: bool=True,
 		include_raw_html: bool=False, selected_methods: Optional[List[str]]=None,
 		request_timeout: int=10, max_bytes: int=1000000,
@@ -2628,7 +2580,6 @@ def scrape_crawler_page( url: str, include_title: bool=True, include_basic_text:
 	    include_basic_text=include_basic_text, include_raw_html=include_raw_html,
 	    selected_methods=selected_methods, request_timeout=request_timeout, max_bytes=max_bytes )
 
-
 def render_web_page( url: str, timeout: int=15, headers: Optional[ Dict[ str, str ] ]=None,
 		use_playwright: bool=False ) -> Any:
     """Render a dynamic web page with Playwright.
@@ -2648,7 +2599,6 @@ def render_web_page( url: str, timeout: int=15, headers: Optional[ Dict[ str, st
     """
     _instance = WebCrawler( headers=headers, use_playwright=use_playwright )
     return _instance.render_with_playwright( url=url, timeout=timeout )
-
 
 def load_web( urls: str | List[str], recursive: bool=False, max_depth: int=2,
 		prevent_outside: bool=True, timeout: int=10, ignore: bool=True, progress: bool=True ) -> Any:
@@ -2674,7 +2624,6 @@ def load_web( urls: str | List[str], recursive: bool=False, max_depth: int=2,
 	    prevent_outside=prevent_outside, timeout=timeout, ignore=ignore, progress=progress )
     return _instance.load( urls=urls )
 
-
 def load_web_recursive( url: str, depth: int=2, max_time: int=10, ignore: bool=True ) -> Any:
     """Recursively load web documents.
 
@@ -2693,7 +2642,6 @@ def load_web_recursive( url: str, depth: int=2, max_time: int=10, ignore: bool=T
     """
     _instance = WebLoader( )
     return _instance.load_recursive( url=url, depth=depth, max_time=max_time, ignore=ignore )
-
 
 def load_web_pages( urls: List[str], depth: int=2, timeout: int=10, ignore: bool=True,
 		progress: bool=True ) -> Any:
@@ -2717,7 +2665,6 @@ def load_web_pages( urls: List[str], depth: int=2, timeout: int=10, ignore: bool
     return _instance.load_pages( urls=urls, depth=depth, timeout=timeout,
 	    ignore=ignore, progress=progress )
 
-
 def load_github( url: str, repo: str, branch: str, filetype: str='.md' ) -> Any:
     """Load files from a GitHub repository.
 
@@ -2737,7 +2684,6 @@ def load_github( url: str, repo: str, branch: str, filetype: str='.md' ) -> Any:
     _instance = GithubLoader( )
     return _instance.load( url=url, repo=repo, branch=branch, filetype=filetype )
 
-
 def scrape_web_page( url: str, time: int=10 ) -> Any:
     """Fetch a web page for extraction.
 
@@ -2755,7 +2701,6 @@ def scrape_web_page( url: str, time: int=10 ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape( url=url, time=time )
 
-
 def scraper_html_to_text( html: str ) -> Any:
     """Convert scraper HTML to plain text.
 
@@ -2771,7 +2716,6 @@ def scraper_html_to_text( html: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.html_to_text( html=html )
-
 
 def scrape_paragraphs( uri: str ) -> Any:
     """Extract paragraph text from an HTML page.
@@ -2789,7 +2733,6 @@ def scrape_paragraphs( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_paragraphs( uri=uri )
 
-
 def scrape_lists( uri: str ) -> Any:
     """Extract list-item text from an HTML page.
 
@@ -2805,7 +2748,6 @@ def scrape_lists( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_lists( uri=uri )
-
 
 def scrape_tables( uri: str ) -> Any:
     """Extract table-cell text from an HTML page.
@@ -2823,7 +2765,6 @@ def scrape_tables( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_tables( uri=uri )
 
-
 def scrape_articles( uri: str ) -> Any:
     """Extract article text from an HTML page.
 
@@ -2839,7 +2780,6 @@ def scrape_articles( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_articles( uri=uri )
-
 
 def scrape_headings( uri: str ) -> Any:
     """Extract heading text from an HTML page.
@@ -2857,7 +2797,6 @@ def scrape_headings( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_headings( uri=uri )
 
-
 def scrape_divisions( uri: str ) -> Any:
     """Extract division text from an HTML page.
 
@@ -2873,7 +2812,6 @@ def scrape_divisions( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_divisions( uri=uri )
-
 
 def scrape_sections( uri: str ) -> Any:
     """Extract section text from an HTML page.
@@ -2891,7 +2829,6 @@ def scrape_sections( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_sections( uri=uri )
 
-
 def scrape_blockquotes( uri: str ) -> Any:
     """Extract blockquote text from an HTML page.
 
@@ -2907,7 +2844,6 @@ def scrape_blockquotes( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_blockquotes( uri=uri )
-
 
 def scrape_hyperlinks( uri: str ) -> Any:
     """Extract hyperlinks from an HTML page.
@@ -2925,7 +2861,6 @@ def scrape_hyperlinks( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_hyperlinks( uri=uri )
 
-
 def scrape_images( uri: str ) -> Any:
     """Extract image references from an HTML page.
 
@@ -2941,7 +2876,6 @@ def scrape_images( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_images( uri=uri )
-
 
 def encode_image( path: str ) -> str:
     """Encode a local image as Base64 text.
@@ -2978,7 +2912,6 @@ def preprocess_load_text( filepath: str ) -> str | None:
     instance = TextParser( )
     return instance.load_text( filepath=filepath )
 
-
 def preprocess_collapse_whitespace( text: str ) -> str | None:
     """Normalize spacing by lowercasing text and collapsing repeated whitespace.
 
@@ -2994,7 +2927,6 @@ def preprocess_collapse_whitespace( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.collapse_whitespace( text=text )
-
 
 def preprocess_remove_punctuation( text: str ) -> str:
     """Strip punctuation from tokenized text.
@@ -3012,7 +2944,6 @@ def preprocess_remove_punctuation( text: str ) -> str:
     instance = TextParser( )
     return instance.remove_punctuation( text=text )
 
-
 def preprocess_normalize_text( text: str ) -> str | None:
     """Convert text to lowercase for stable comparison and tokenization.
 
@@ -3028,7 +2959,6 @@ def preprocess_normalize_text( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.normalize_text( text=text )
-
 
 def preprocess_remove_errors( text: str ) -> str:
     """Filter tokens against the NLTK English words corpus.
@@ -3046,7 +2976,6 @@ def preprocess_remove_errors( text: str ) -> str:
     instance = TextParser( )
     return instance.remove_errors( text=text )
 
-
 def preprocess_remove_fragments( text: str ) -> str | None:
     """Remove very short token fragments from normalized text.
 
@@ -3062,7 +2991,6 @@ def preprocess_remove_fragments( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_fragments( text=text )
-
 
 def preprocess_remove_symbols( text: str ) -> str | None:
     """Remove configured symbol characters from normalized text.
@@ -3080,7 +3008,6 @@ def preprocess_remove_symbols( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_symbols( text=text )
 
-
 def preprocess_remove_html( text: str ) -> str | None:
     """Extract visible text from HTML markup.
 
@@ -3096,7 +3023,6 @@ def preprocess_remove_html( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_html( text=text )
-
 
 def preprocess_remove_xml( text: str ) -> str:
     """Extract inner text from XML-like markup.
@@ -3114,7 +3040,6 @@ def preprocess_remove_xml( text: str ) -> str:
     instance = TextParser( )
     return instance.remove_xml( text=text )
 
-
 def preprocess_remove_markdown( text: str ) -> str | None:
     """Remove common Markdown links, image syntax, and formatting markers.
 
@@ -3130,7 +3055,6 @@ def preprocess_remove_markdown( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_markdown( text=text )
-
 
 def preprocess_remove_stopwords( text: str ) -> str | None:
     """Remove English stop words from tokenized text.
@@ -3148,7 +3072,6 @@ def preprocess_remove_stopwords( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_stopwords( text=text )
 
-
 def preprocess_remove_encodings( text: str ) -> str | None:
     """Resolve HTML entities, normalize Unicode characters, and remove control characters.
 
@@ -3164,7 +3087,6 @@ def preprocess_remove_encodings( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_encodings( text=text )
-
 
 def preprocess_remove_headers( filepath: str, lines: int=50, headers: int=3,
 		footers: int=3 ) -> str | None:
@@ -3187,7 +3109,6 @@ def preprocess_remove_headers( filepath: str, lines: int=50, headers: int=3,
     return instance.remove_headers( filepath=filepath, lines=lines,
 	    headers=headers, footers=footers )
 
-
 def preprocess_remove_numbers( text: str ) -> str | None:
     """Remove decimal digits from text.
 
@@ -3203,7 +3124,6 @@ def preprocess_remove_numbers( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_numbers( text=text )
-
 
 def preprocess_remove_numerals( text: str ) -> str | None:
     """Remove Roman-numeral patterns from text.
@@ -3221,7 +3141,6 @@ def preprocess_remove_numerals( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_numerals( text=text )
 
-
 def preprocess_remove_images( text: str ) -> str:
     """Remove Markdown image references, HTML image elements, and direct image URLs.
 
@@ -3237,7 +3156,6 @@ def preprocess_remove_images( text: str ) -> str:
     """
     instance = TextParser( )
     return instance.remove_images( text=text )
-
 
 def preprocess_tiktokenize( text: str, encoding: str='cl100k_base' ) -> DataFrame | None:
     """Encode text with a tiktoken tokenizer and return token identifiers as tabular data.
@@ -3256,7 +3174,6 @@ def preprocess_tiktokenize( text: str, encoding: str='cl100k_base' ) -> DataFram
     instance = TextParser( )
     return instance.tiktokenize( text=text, encoding=encoding )
 
-
 def preprocess_split_sentences( text: str ) -> List[str] | None:
     """Split text into sentence strings using NLTK sentence tokenization.
 
@@ -3272,7 +3189,6 @@ def preprocess_split_sentences( text: str ) -> List[str] | None:
     """
     instance = TextParser( )
     return instance.split_sentences( text=text )
-
 
 def preprocess_split_pages( filepath: str, num: int=50 ) -> List[str] | None:
     """Split a text file into page-sized text blocks.
@@ -3291,7 +3207,6 @@ def preprocess_split_pages( filepath: str, num: int=50 ) -> List[str] | None:
     instance = TextParser( )
     return instance.split_pages( filepath=filepath, num=num )
 
-
 def preprocess_split_paragraphs( filepath: str ) -> DataFrame | None:
     """Read a text file and return paragraph-like text blocks as tabular data.
 
@@ -3307,7 +3222,6 @@ def preprocess_split_paragraphs( filepath: str ) -> DataFrame | None:
     """
     instance = TextParser( )
     return instance.split_paragraphs( filepath=filepath )
-
 
 def preprocess_create_frequency_distribution( tokens: List[str] ) -> DataFrame | None:
     """Build a word-frequency table from a token sequence.
@@ -3325,7 +3239,6 @@ def preprocess_create_frequency_distribution( tokens: List[str] ) -> DataFrame |
     instance = TextParser( )
     return instance.create_frequency_distribution( tokens=tokens )
 
-
 def preprocess_create_vocabulary( tokens: List[str] ) -> Series | None:
     """Extract the vocabulary column from a token-frequency table.
 
@@ -3341,7 +3254,6 @@ def preprocess_create_vocabulary( tokens: List[str] ) -> Series | None:
     """
     instance = TextParser( )
     return instance.create_vocabulary( tokens=tokens )
-
 
 def preprocess_create_wordbag( tokens: List[str] ) -> DataFrame | None:
     """Build a bag-of-words table from a token sequence.
@@ -3359,7 +3271,6 @@ def preprocess_create_wordbag( tokens: List[str] ) -> DataFrame | None:
     instance = TextParser( )
     return instance.create_wordbag( tokens=tokens )
 
-
 def preprocess_create_vectors( tokens: List[str] ) -> DataFrame | None:
     """Create TF-IDF vectors for token values.
 
@@ -3376,7 +3287,6 @@ def preprocess_create_vectors( tokens: List[str] ) -> DataFrame | None:
     instance = TextParser( )
     return instance.create_vectors( tokens=tokens )
 
-
 def preprocess_clean_file( filepath: str ) -> str | None:
     """Apply the standard Fonky text-cleaning pipeline to a single file.
 
@@ -3392,7 +3302,6 @@ def preprocess_clean_file( filepath: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.clean_file( filepath=filepath )
-
 
 def preprocess_clean_files( source: str, destination: str ) -> None:
     """Apply the standard Fonky text-cleaning pipeline to every file in a directory.
@@ -3411,7 +3320,6 @@ def preprocess_clean_files( source: str, destination: str ) -> None:
     instance = TextParser( )
     return instance.clean_files( source=source, destination=destination )
 
-
 def preprocess_chunk_files( source: str, destination: str ) -> None:
     """Split text files into sentence chunks and write chunked output files.
 
@@ -3429,7 +3337,6 @@ def preprocess_chunk_files( source: str, destination: str ) -> None:
     instance = TextParser( )
     return instance.chunk_files( source=source, destination=destination )
 
-
 def preprocess_chunk_data( filepath: str, size: int=10 ) -> DataFrame | None:
     """Chunk a text file into fixed-size word groups represented as tabular data.
 
@@ -3446,7 +3353,6 @@ def preprocess_chunk_data( filepath: str, size: int=10 ) -> DataFrame | None:
     """
     instance = TextParser( )
     return instance.chunk_data( filepath=filepath, size=size )
-
 
 def preprocess_chunk_datasets( source: str, destination: str, size: int=10 ) -> DataFrame:
     """Clean and chunk a directory of text files into spreadsheet datasets.
@@ -3466,7 +3372,6 @@ def preprocess_chunk_datasets( source: str, destination: str, size: int=10 ) -> 
     instance = TextParser( )
     return instance.chunk_datasets( source=source, destination=destination, size=size )
 
-
 def preprocess_convert_jsonl( source: str, destination: str, size: int=10 ) -> None:
     """Convert text files into line-oriented JSON-like chunk output.
 
@@ -3485,7 +3390,6 @@ def preprocess_convert_jsonl( source: str, destination: str, size: int=10 ) -> N
     instance = TextParser( )
     return instance.convert_jsonl( source=source, destination=destination, size=size )
 
-
 def preprocess_encode_sentences( tokens: List[str], model: str='all-MiniLM-L6-v2' ) -> Tuple[List[str], np.ndarray]:
     """Generate sentence-transformer embeddings for normalized token values.
 
@@ -3503,7 +3407,6 @@ def preprocess_encode_sentences( tokens: List[str], model: str='all-MiniLM-L6-v2
     instance = TextParser( )
     return instance.encode_sentences( tokens=tokens, model=model )
 
-
 def nltk_word_tokenizer( text: str ) -> List[str] | None:
     """Tokenize text into lowercased word tokens.
 
@@ -3519,7 +3422,6 @@ def nltk_word_tokenizer( text: str ) -> List[str] | None:
     """
     instance = NltkParser( )
     return instance.word_tokenizer( text=text )
-
 
 def nltk_sentence_tokenizer( text: str ) -> List[str] | None:
     """Tokenize text into lowercased sentence strings.
@@ -3537,7 +3439,6 @@ def nltk_sentence_tokenizer( text: str ) -> List[str] | None:
     instance = NltkParser( )
     return instance.sentence_tokenizer( text=text )
 
-
 def nltk_word_stemmer( text: str ) -> List[str] | None:
     """Stem lowercased word tokens with the configured Porter stemmer.
 
@@ -3553,7 +3454,6 @@ def nltk_word_stemmer( text: str ) -> List[str] | None:
     """
     instance = NltkParser( )
     return instance.word_stemmer( text=text )
-
 
 def nltk_word_lemmatizer( text: str ) -> List[str] | None:
     """Lemmatize lowercased word tokens with the configured WordNet lemmatizer.
@@ -3571,7 +3471,6 @@ def nltk_word_lemmatizer( text: str ) -> List[str] | None:
     instance = NltkParser( )
     return instance.word_lemmatizer( text=text )
 
-
 def nltk_pos_tagger( text: str ) -> List[Tuple[str, str]] | None:
     """Assign part-of-speech tags to lowercased word tokens.
 
@@ -3588,7 +3487,6 @@ def nltk_pos_tagger( text: str ) -> List[Tuple[str, str]] | None:
     instance = NltkParser( )
     return instance.pos_tagger( text=text )
 
-
 def nltk_named_entity_recognition( text: str ) -> List[Tuple[str, str]] | None:
     """Extract named-entity text and entity labels from tagged tokens.
 
@@ -3604,7 +3502,6 @@ def nltk_named_entity_recognition( text: str ) -> List[Tuple[str, str]] | None:
     """
     instance = NltkParser( )
     return instance.named_entity_recognition( text=text )
-
 
 def nltk_chunk_words( text: str, size: int=5 ) -> DataFrame | None:
     """Group word tokens into fixed-size chunks and return them as tabular data.
@@ -3623,7 +3520,6 @@ def nltk_chunk_words( text: str, size: int=5 ) -> DataFrame | None:
     instance = NltkParser( )
     return instance.chunk_words( text=text, size=size )
 
-
 def nltk_chunk_sentences( text: str, size: int=15 ) -> DataFrame | None:
     """Group sentence tokens into fixed-size chunks and return them as tabular data.
 
@@ -3640,7 +3536,6 @@ def nltk_chunk_sentences( text: str, size: int=15 ) -> DataFrame | None:
     """
     instance = NltkParser( )
     return instance.chunk_sentences( text=text, size=size )
-
 
 def preprocess_semantic_search( query: str, tokens: List[ str ],
         model: str='all-MiniLM-L6-v2', top: int=5 ) -> List[ Tuple[ str, float ] ]:
@@ -3667,7 +3562,7 @@ def preprocess_semantic_search( query: str, tokens: List[ str ],
         model=transformer, top=top )
 
 # ==========================================================================================
-# XAI GROK TOOL DECLARATIONS
+#  TOOL DEFINITIONS
 # ==========================================================================================
 
 arxiv_fetch_tool = {
@@ -9399,309 +9294,88 @@ semantic_search_tool = {
 # PUBLIC EXPORTS
 # ==========================================================================================
 
-__all__: List[ str ] = [
-	'fetch_arxiv',
-	'fetch_google_drive',
-	'fetch_wikipedia',
-	'fetch_news',
-	'fetch_cse_search',
-	'fetch_gov_data',
-	'fetch_congress',
-	'fetch_internet_archive',
-	'fetch_grokipedia',
-	'load_arxiv',
-	'load_wikipedia',
-	'fetch_naval_observatory',
-	'fetch_satellite_center',
-	'fetch_nearby_objects',
-	'fetch_open_science',
-	'fetch_space_weather',
-	'fetch_astro_catalog',
-	'fetch_astro_query',
-	'fetch_star_map',
-	'fetch_star_chart',
-	'fetch_open_sky',
-	'load_google_drive_file',
-	'load_google_drive_folder',
-	'load_onedrive',
-	'load_google_cloud_file',
-	'load_aws_file',
-	'load_google_speech_to_text',
-	'load_google_bucket',
-	'load_aws_bucket',
-	'fetch_census_data',
-	'fetch_socrata',
-	'fetch_united_nations',
-	'fetch_world_population',
-	'load_open_city',
-	'load_text',
-	'load_csv',
-	'read_pdf',
-	'load_pdf',
-	'load_excel',
-	'load_word',
-	'load_markdown',
-	'load_html',
-	'load_outlook',
-	'load_spfx',
-	'load_spfx_folder',
-	'load_powerpoint',
-	'load_powerpoint_multiple',
-	'load_email',
-	'load_json',
-	'load_xml',
-	'load_xml_tree',
-	'load_jupyter_notebook',
-	'fetch_google_weather_current',
-	'fetch_google_weather_hourly_forecast',
-	'fetch_google_weather_daily_forecast',
-	'fetch_google_weather_hourly_history',
-	'fetch_google_weather_alerts',
+__all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia', 'fetch_news',
+	'fetch_cse_search', 'fetch_gov_data', 'fetch_congress', 'fetch_internet_archive',
+	'fetch_grokipedia', 'load_arxiv', 'load_wikipedia', 'fetch_naval_observatory',
+	'fetch_satellite_center', 'fetch_nearby_objects', 'fetch_open_science', 'fetch_space_weather',
+	'fetch_astro_catalog', 'fetch_astro_query', 'fetch_star_map', 'fetch_star_chart',
+	'fetch_open_sky', 'load_google_drive_file', 'load_google_drive_folder', 'load_onedrive',
+	'load_google_cloud_file', 'load_aws_file', 'load_google_speech_to_text', 'load_google_bucket',
+	'load_aws_bucket', 'fetch_census_data', 'fetch_socrata', 'fetch_united_nations',
+	'fetch_world_population', 'load_open_city', 'load_text', 'load_csv', 'read_pdf', 'load_pdf',
+	'load_excel', 'load_word', 'load_markdown', 'load_html', 'load_outlook', 'load_spfx',
+	'load_spfx_folder', 'load_powerpoint', 'load_powerpoint_multiple', 'load_email', 'load_json',
+	'load_xml', 'load_xml_tree', 'load_jupyter_notebook', 'fetch_google_weather_current',
+	'fetch_google_weather_hourly_forecast', 'fetch_google_weather_daily_forecast',
+	'fetch_google_weather_hourly_history', 'fetch_google_weather_alerts',
 	'fetch_earth_observatory',
-	'fetch_open_weather',
-	'fetch_historical_weather',
-	'fetch_usgs_earthquakes',
-	'fetch_usgs_water_data',
-	'fetch_air_now',
-	'fetch_climate_data',
-	'fetch_eonet',
-	'fetch_envirofacts',
-	'fetch_tides_and_currents',
-	'fetch_uv_index',
-	'fetch_purple_air',
-	'fetch_open_aq',
-	'fetch_firms',
-	'geocode_location',
-	'geocode_coordinates',
-	'validate_address',
-	'request_directions',
-	'fetch_global_imagery_wms_map',
-	'fetch_global_imagery_map_services',
-	'fetch_global_imagery_mercator_map',
-	'fetch_google_geocoding',
-	'fetch_usgs_national_map',
-	'fetch_usgs_sciencebase',
-	'fetch_health_data',
-	'fetch_global_health_data',
-	'fetch_wonder',
-	'load_pubmed',
-	'fetch_web_page',
-	'convert_html_to_text',
-	'extract_web_title',
-	'extract_web_links',
-	'extract_web_structured_data',
-	'crawl_web',
-	'scrape_crawler_page',
-	'render_web_page',
-	'load_web',
-	'load_web_recursive',
-	'load_web_pages',
-	'load_github',
-	'scrape_web_page',
-	'scraper_html_to_text',
-	'scrape_paragraphs',
-	'scrape_lists',
+	'fetch_open_weather', 'fetch_historical_weather', 'fetch_usgs_earthquakes',
+	'fetch_usgs_water_data', 'fetch_air_now', 'fetch_climate_data', 'fetch_eonet',
+	'fetch_envirofacts', 'fetch_tides_and_currents', 'fetch_uv_index', 'fetch_purple_air',
+	'fetch_open_aq', 'fetch_firms', 'geocode_location', 'geocode_coordinates', 'validate_address',
+	'request_directions', 'fetch_global_imagery_wms_map', 'fetch_global_imagery_map_services',
+	'fetch_global_imagery_mercator_map', 'fetch_google_geocoding', 'fetch_usgs_national_map',
+	'fetch_usgs_sciencebase', 'fetch_health_data', 'fetch_global_health_data', 'fetch_wonder',
+	'load_pubmed', 'fetch_web_page', 'convert_html_to_text', 'extract_web_title',
+	'extract_web_links', 'extract_web_structured_data', 'crawl_web', 'scrape_crawler_page',
+	'render_web_page', 'load_web', 'load_web_recursive', 'load_web_pages', 'load_github',
+	'scrape_web_page', 'scraper_html_to_text', 'scrape_paragraphs', 'scrape_lists',
 	'scrape_tables',
-	'scrape_articles',
-	'scrape_headings',
-	'scrape_divisions',
-	'scrape_sections',
-	'scrape_blockquotes',
-	'scrape_hyperlinks',
-	'scrape_images',
-	'encode_image',
-	'preprocess_load_text',
-	'preprocess_collapse_whitespace',
-	'preprocess_remove_punctuation',
-	'preprocess_normalize_text',
-	'preprocess_remove_errors',
-	'preprocess_remove_fragments',
-	'preprocess_remove_symbols',
-	'preprocess_remove_html',
-	'preprocess_remove_xml',
-	'preprocess_remove_markdown',
-	'preprocess_remove_stopwords',
-	'preprocess_remove_encodings',
-	'preprocess_remove_headers',
-	'preprocess_remove_numbers',
-	'preprocess_remove_numerals',
-	'preprocess_remove_images',
-	'preprocess_tiktokenize',
-	'preprocess_split_sentences',
-	'preprocess_split_pages',
-	'preprocess_split_paragraphs',
-	'preprocess_create_frequency_distribution',
-	'preprocess_create_vocabulary',
-	'preprocess_create_wordbag',
-	'preprocess_create_vectors',
-	'preprocess_clean_file',
-	'preprocess_clean_files',
-	'preprocess_chunk_files',
-	'preprocess_chunk_data',
-	'preprocess_chunk_datasets',
-	'preprocess_convert_jsonl',
-	'preprocess_encode_sentences',
-	'nltk_word_tokenizer',
-	'nltk_sentence_tokenizer',
-	'nltk_word_stemmer',
-	'nltk_word_lemmatizer',
-	'nltk_pos_tagger',
-	'nltk_named_entity_recognition',
-	'nltk_chunk_words',
-	'nltk_chunk_sentences',
-	'preprocess_semantic_search',
-	'arxiv_fetch_tool',
-	'google_drive_tool',
-	'wikipedia_fetch_tool',
-	'news_tool',
-	'cse_search_tool',
-	'gov_data_tool',
-	'congress_tool',
-	'internet_archive_tool',
-	'grokipedia_tool',
-	'arxiv_load_tool',
-	'wikipedia_load_tool',
-	'naval_observatory_tool',
-	'satellite_center_tool',
-	'nearby_objects_tool',
-	'open_science_tool',
-	'space_weather_tool',
-	'astro_catalog_tool',
-	'astro_query_tool',
-	'star_map_tool',
-	'star_chart_tool',
-	'open_sky_tool',
-	'google_drive_file_tool',
-	'google_drive_folder_tool',
-	'onedrive_tool',
+	'scrape_articles', 'scrape_headings', 'scrape_divisions', 'scrape_sections',
+	'scrape_blockquotes', 'scrape_hyperlinks', 'scrape_images', 'encode_image',
+	'preprocess_load_text', 'preprocess_collapse_whitespace', 'preprocess_remove_punctuation',
+	'preprocess_normalize_text', 'preprocess_remove_errors', 'preprocess_remove_fragments',
+	'preprocess_remove_symbols', 'preprocess_remove_html', 'preprocess_remove_xml',
+	'preprocess_remove_markdown', 'preprocess_remove_stopwords', 'preprocess_remove_encodings',
+	'preprocess_remove_headers', 'preprocess_remove_numbers', 'preprocess_remove_numerals',
+	'preprocess_remove_images', 'preprocess_tiktokenize', 'preprocess_split_sentences',
+	'preprocess_split_pages', 'preprocess_split_paragraphs',
+	'preprocess_create_frequency_distribution', 'preprocess_create_vocabulary',
+	'preprocess_create_wordbag', 'preprocess_create_vectors', 'preprocess_clean_file',
+	'preprocess_clean_files', 'preprocess_chunk_files', 'preprocess_chunk_data',
+	'preprocess_chunk_datasets', 'preprocess_convert_jsonl', 'preprocess_encode_sentences',
+	'nltk_word_tokenizer', 'nltk_sentence_tokenizer', 'nltk_word_stemmer', 'nltk_word_lemmatizer',
+	'nltk_pos_tagger', 'nltk_named_entity_recognition', 'nltk_chunk_words', 'nltk_chunk_sentences',
+	'preprocess_semantic_search', 'arxiv_fetch_tool', 'google_drive_tool', 'wikipedia_fetch_tool',
+	'news_tool', 'cse_search_tool', 'gov_data_tool', 'congress_tool', 'internet_archive_tool',
+	'grokipedia_tool', 'arxiv_load_tool', 'wikipedia_load_tool', 'naval_observatory_tool',
+	'satellite_center_tool', 'nearby_objects_tool', 'open_science_tool', 'space_weather_tool',
+	'astro_catalog_tool', 'astro_query_tool', 'star_map_tool', 'star_chart_tool', 'open_sky_tool',
+	'google_drive_file_tool', 'google_drive_folder_tool', 'onedrive_tool',
 	'google_cloud_file_tool',
-	'aws_file_tool',
-	'google_speech_to_text_tool',
-	'google_bucket_tool',
-	'aws_bucket_tool',
-	'census_data_tool',
-	'socrata_tool',
-	'united_nations_tool',
-	'world_population_tool',
-	'open_city_tool',
-	'text_tool',
-	'csv_tool',
-	'pdf_read_tool',
-	'pdf_load_tool',
-	'excel_tool',
-	'word_tool',
-	'markdown_tool',
-	'html_tool',
-	'outlook_tool',
-	'spfx_tool',
-	'spfx_folder_tool',
-	'powerpoint_tool',
-	'powerpoint_multiple_tool',
-	'email_tool',
-	'json_tool',
-	'xml_tool',
-	'xml_tree_tool',
-	'jupyter_notebook_tool',
-	'google_weather_current_tool',
-	'google_weather_hourly_forecast_tool',
-	'google_weather_daily_forecast_tool',
-	'google_weather_hourly_history_tool',
-	'google_weather_alerts_tool',
-	'earth_observatory_tool',
-	'open_weather_tool',
-	'historical_weather_tool',
-	'usgs_earthquakes_tool',
+	'aws_file_tool', 'google_speech_to_text_tool', 'google_bucket_tool', 'aws_bucket_tool',
+	'census_data_tool', 'socrata_tool', 'united_nations_tool', 'world_population_tool',
+	'open_city_tool', 'text_tool', 'csv_tool', 'pdf_read_tool', 'pdf_load_tool', 'excel_tool',
+	'word_tool', 'markdown_tool', 'html_tool', 'outlook_tool', 'spfx_tool', 'spfx_folder_tool',
+	'powerpoint_tool', 'powerpoint_multiple_tool', 'email_tool', 'json_tool', 'xml_tool',
+	'xml_tree_tool', 'jupyter_notebook_tool', 'google_weather_current_tool',
+	'google_weather_hourly_forecast_tool', 'google_weather_daily_forecast_tool',
+	'google_weather_hourly_history_tool', 'google_weather_alerts_tool', 'earth_observatory_tool',
+	'open_weather_tool', 'historical_weather_tool', 'usgs_earthquakes_tool',
 	'usgs_water_data_tool',
-	'air_now_tool',
-	'climate_data_tool',
-	'eonet_tool',
-	'envirofacts_tool',
-	'tides_and_currents_tool',
-	'uv_index_tool',
-	'purple_air_tool',
-	'open_aq_tool',
-	'firms_tool',
-	'location_tool',
-	'coordinates_tool',
-	'address_tool',
-	'directions_tool',
-	'global_imagery_wms_map_tool',
-	'global_imagery_map_services_tool',
-	'global_imagery_mercator_map_tool',
-	'google_geocoding_tool',
-	'usgs_national_map_tool',
-	'usgs_sciencebase_tool',
-	'health_data_tool',
-	'global_health_data_tool',
-	'wonder_tool',
-	'pubmed_tool',
-	'web_page_fetch_tool',
-	'html_to_text_convert_tool',
-	'web_title_tool',
-	'web_links_tool',
-	'web_structured_data_tool',
-	'web_crawl_tool',
-	'crawler_page_tool',
-	'web_page_render_tool',
-	'web_load_tool',
-	'web_recursive_tool',
-	'web_pages_tool',
-	'github_tool',
-	'web_page_scrape_tool',
-	'html_to_text_scraper_tool',
-	'paragraphs_tool',
-	'lists_tool',
-	'tables_tool',
-	'articles_tool',
-	'headings_tool',
-	'divisions_tool',
-	'sections_tool',
-	'blockquotes_tool',
-	'hyperlinks_tool',
-	'images_tool',
-	'image_tool',
-	'load_text_tool',
-	'collapse_whitespace_tool',
-	'remove_punctuation_tool',
-	'normalize_text_tool',
-	'remove_errors_tool',
-	'remove_fragments_tool',
-	'remove_symbols_tool',
-	'remove_html_tool',
-	'remove_xml_tool',
-	'remove_markdown_tool',
-	'remove_stopwords_tool',
-	'remove_encodings_tool',
-	'remove_headers_tool',
-	'remove_numbers_tool',
-	'remove_numerals_tool',
-	'remove_images_tool',
-	'tiktokenize_tool',
-	'split_sentences_tool',
-	'split_pages_tool',
-	'split_paragraphs_tool',
-	'create_frequency_distribution_tool',
-	'create_vocabulary_tool',
-	'create_wordbag_tool',
-	'create_vectors_tool',
-	'clean_file_tool',
-	'clean_files_tool',
-	'chunk_files_tool',
-	'chunk_data_tool',
-	'chunk_datasets_tool',
-	'convert_jsonl_tool',
-	'encode_sentences_tool',
-	'word_tokenizer_tool',
-	'sentence_tokenizer_tool',
-	'word_stemmer_tool',
-	'word_lemmatizer_tool',
-	'pos_tagger_tool',
-	'named_entity_recognition_tool',
-	'chunk_words_tool',
-	'chunk_sentences_tool',
-	'semantic_search_tool',
-]
-
+	'air_now_tool', 'climate_data_tool', 'eonet_tool', 'envirofacts_tool',
+	'tides_and_currents_tool', 'uv_index_tool', 'purple_air_tool', 'open_aq_tool', 'firms_tool',
+	'location_tool', 'coordinates_tool', 'address_tool', 'directions_tool',
+	'global_imagery_wms_map_tool', 'global_imagery_map_services_tool',
+	'global_imagery_mercator_map_tool', 'google_geocoding_tool', 'usgs_national_map_tool',
+	'usgs_sciencebase_tool', 'health_data_tool', 'global_health_data_tool', 'wonder_tool',
+	'pubmed_tool', 'web_page_fetch_tool', 'html_to_text_convert_tool', 'web_title_tool',
+	'web_links_tool', 'web_structured_data_tool', 'web_crawl_tool', 'crawler_page_tool',
+	'web_page_render_tool', 'web_load_tool', 'web_recursive_tool', 'web_pages_tool', 'github_tool',
+	'web_page_scrape_tool', 'html_to_text_scraper_tool', 'paragraphs_tool', 'lists_tool',
+	'tables_tool', 'articles_tool', 'headings_tool', 'divisions_tool', 'sections_tool',
+	'blockquotes_tool', 'hyperlinks_tool', 'images_tool', 'image_tool', 'load_text_tool',
+	'collapse_whitespace_tool', 'remove_punctuation_tool', 'normalize_text_tool',
+	'remove_errors_tool', 'remove_fragments_tool', 'remove_symbols_tool', 'remove_html_tool',
+	'remove_xml_tool', 'remove_markdown_tool', 'remove_stopwords_tool', 'remove_encodings_tool',
+	'remove_headers_tool', 'remove_numbers_tool', 'remove_numerals_tool', 'remove_images_tool',
+	'tiktokenize_tool', 'split_sentences_tool', 'split_pages_tool', 'split_paragraphs_tool',
+	'create_frequency_distribution_tool', 'create_vocabulary_tool', 'create_wordbag_tool',
+	'create_vectors_tool', 'clean_file_tool', 'clean_files_tool', 'chunk_files_tool',
+	'chunk_data_tool', 'chunk_datasets_tool', 'convert_jsonl_tool', 'encode_sentences_tool',
+	'word_tokenizer_tool', 'sentence_tokenizer_tool', 'word_stemmer_tool', 'word_lemmatizer_tool',
+	'pos_tagger_tool', 'named_entity_recognition_tool', 'chunk_words_tool', 'chunk_sentences_tool',
+	'semantic_search_tool', ]
 
 # ==========================================================================================
 # LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
@@ -9771,7 +9445,6 @@ __all__.extend( [
     'local_disk_usage',
 ] )
 
-
 # Provider-native function-call definitions, executed through the local Python callables.
 local_tool_definitions = [
     { 'type': 'function', 'function': { 'name': operation.__name__,
@@ -9809,4 +9482,5 @@ local_tool_definitions = [
     _loco_tools.local_disk_usage,
     )
 ]
+
 __all__.append( 'local_tool_definitions' )

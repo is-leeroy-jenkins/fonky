@@ -2986,7 +2986,6 @@ def scrape_headings( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_headings( uri=uri )
 
-
 @beta_tool
 def scrape_divisions( uri: str ) -> Any:
     """Extract division text from an HTML page.
@@ -3003,7 +3002,6 @@ def scrape_divisions( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_divisions( uri=uri )
-
 
 @beta_tool
 def scrape_sections( uri: str ) -> Any:
@@ -3022,7 +3020,6 @@ def scrape_sections( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_sections( uri=uri )
 
-
 @beta_tool
 def scrape_blockquotes( uri: str ) -> Any:
     """Extract blockquote text from an HTML page.
@@ -3039,7 +3036,6 @@ def scrape_blockquotes( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_blockquotes( uri=uri )
-
 
 @beta_tool
 def scrape_hyperlinks( uri: str ) -> Any:
@@ -3058,7 +3054,6 @@ def scrape_hyperlinks( uri: str ) -> Any:
     _instance = WebExtractor( )
     return _instance.scrape_hyperlinks( uri=uri )
 
-
 @beta_tool
 def scrape_images( uri: str ) -> Any:
     """Extract image references from an HTML page.
@@ -3075,7 +3070,6 @@ def scrape_images( uri: str ) -> Any:
     """
     _instance = WebExtractor( )
     return _instance.scrape_images( uri=uri )
-
 
 @beta_tool
 def encode_image( path: str ) -> str:
@@ -3111,7 +3105,6 @@ def preprocess_load_text( filepath: str ) -> str | None:
     instance = TextParser( )
     return instance.load_text( filepath=filepath )
 
-
 @beta_tool
 def preprocess_collapse_whitespace( text: str ) -> str | None:
     """Normalize spacing by lowercasing text and collapsing repeated whitespace.
@@ -3130,7 +3123,6 @@ def preprocess_collapse_whitespace( text: str ) -> str | None:
     instance = TextParser( )
     return instance.collapse_whitespace( text=text )
 
-
 @beta_tool
 def preprocess_remove_punctuation( text: str ) -> str:
     """Strip punctuation from tokenized text.
@@ -3147,7 +3139,6 @@ def preprocess_remove_punctuation( text: str ) -> str:
     """
     instance = TextParser( )
     return instance.remove_punctuation( text=text )
-
 
 @beta_tool
 def preprocess_normalize_text( text: str ) -> str | None:
@@ -3167,7 +3158,6 @@ def preprocess_normalize_text( text: str ) -> str | None:
     instance = TextParser( )
     return instance.normalize_text( text=text )
 
-
 @beta_tool
 def preprocess_remove_errors( text: str ) -> str:
     """Filter tokens against the NLTK English words corpus.
@@ -3185,7 +3175,6 @@ def preprocess_remove_errors( text: str ) -> str:
     """
     instance = TextParser( )
     return instance.remove_errors( text=text )
-
 
 @beta_tool
 def preprocess_remove_fragments( text: str ) -> str | None:
@@ -3205,7 +3194,6 @@ def preprocess_remove_fragments( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_fragments( text=text )
 
-
 @beta_tool
 def preprocess_remove_symbols( text: str ) -> str | None:
     """Remove configured symbol characters from normalized text.
@@ -3222,7 +3210,6 @@ def preprocess_remove_symbols( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_symbols( text=text )
-
 
 @beta_tool
 def preprocess_remove_html( text: str ) -> str | None:
@@ -3241,7 +3228,6 @@ def preprocess_remove_html( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_html( text=text )
 
-
 @beta_tool
 def preprocess_remove_xml( text: str ) -> str:
     """Extract inner text from XML-like markup.
@@ -3258,7 +3244,6 @@ def preprocess_remove_xml( text: str ) -> str:
     """
     instance = TextParser( )
     return instance.remove_xml( text=text )
-
 
 @beta_tool
 def preprocess_remove_markdown( text: str ) -> str | None:
@@ -3278,7 +3263,6 @@ def preprocess_remove_markdown( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_markdown( text=text )
 
-
 @beta_tool
 def preprocess_remove_stopwords( text: str ) -> str | None:
     """Remove English stop words from tokenized text.
@@ -3297,7 +3281,6 @@ def preprocess_remove_stopwords( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_stopwords( text=text )
 
-
 @beta_tool
 def preprocess_remove_encodings( text: str ) -> str | None:
     """Resolve HTML entities, normalize Unicode characters, and remove control characters.
@@ -3315,7 +3298,6 @@ def preprocess_remove_encodings( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_encodings( text=text )
-
 
 @beta_tool
 def preprocess_remove_headers( filepath: str, lines: int=50, headers: int=3,
@@ -3340,7 +3322,6 @@ def preprocess_remove_headers( filepath: str, lines: int=50, headers: int=3,
     return instance.remove_headers( filepath=filepath, lines=lines,
 	    headers=headers, footers=footers )
 
-
 @beta_tool
 def preprocess_remove_numbers( text: str ) -> str | None:
     """Remove decimal digits from text.
@@ -3357,7 +3338,6 @@ def preprocess_remove_numbers( text: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.remove_numbers( text=text )
-
 
 @beta_tool
 def preprocess_remove_numerals( text: str ) -> str | None:
@@ -3376,7 +3356,6 @@ def preprocess_remove_numerals( text: str ) -> str | None:
     instance = TextParser( )
     return instance.remove_numerals( text=text )
 
-
 @beta_tool
 def preprocess_remove_images( text: str ) -> str:
     """Remove Markdown image references, HTML image elements, and direct image URLs.
@@ -3394,7 +3373,6 @@ def preprocess_remove_images( text: str ) -> str:
     """
     instance = TextParser( )
     return instance.remove_images( text=text )
-
 
 @beta_tool
 def preprocess_tiktokenize( text: str, encoding: str='cl100k_base' ) -> DataFrame | None:
@@ -3415,7 +3393,6 @@ def preprocess_tiktokenize( text: str, encoding: str='cl100k_base' ) -> DataFram
     instance = TextParser( )
     return instance.tiktokenize( text=text, encoding=encoding )
 
-
 @beta_tool
 def preprocess_split_sentences( text: str ) -> List[str] | None:
     """Split text into sentence strings using NLTK sentence tokenization.
@@ -3433,7 +3410,6 @@ def preprocess_split_sentences( text: str ) -> List[str] | None:
     """
     instance = TextParser( )
     return instance.split_sentences( text=text )
-
 
 @beta_tool
 def preprocess_split_pages( filepath: str, num: int=50 ) -> List[str] | None:
@@ -3454,7 +3430,6 @@ def preprocess_split_pages( filepath: str, num: int=50 ) -> List[str] | None:
     instance = TextParser( )
     return instance.split_pages( filepath=filepath, num=num )
 
-
 @beta_tool
 def preprocess_split_paragraphs( filepath: str ) -> DataFrame | None:
     """Read a text file and return paragraph-like text blocks as tabular data.
@@ -3472,7 +3447,6 @@ def preprocess_split_paragraphs( filepath: str ) -> DataFrame | None:
     """
     instance = TextParser( )
     return instance.split_paragraphs( filepath=filepath )
-
 
 @beta_tool
 def preprocess_create_frequency_distribution( tokens: List[str] ) -> DataFrame | None:
@@ -3492,7 +3466,6 @@ def preprocess_create_frequency_distribution( tokens: List[str] ) -> DataFrame |
     instance = TextParser( )
     return instance.create_frequency_distribution( tokens=tokens )
 
-
 @beta_tool
 def preprocess_create_vocabulary( tokens: List[str] ) -> Series | None:
     """Extract the vocabulary column from a token-frequency table.
@@ -3510,7 +3483,6 @@ def preprocess_create_vocabulary( tokens: List[str] ) -> Series | None:
     """
     instance = TextParser( )
     return instance.create_vocabulary( tokens=tokens )
-
 
 @beta_tool
 def preprocess_create_wordbag( tokens: List[str] ) -> DataFrame | None:
@@ -3530,7 +3502,6 @@ def preprocess_create_wordbag( tokens: List[str] ) -> DataFrame | None:
     instance = TextParser( )
     return instance.create_wordbag( tokens=tokens )
 
-
 @beta_tool
 def preprocess_create_vectors( tokens: List[str] ) -> DataFrame | None:
     """Create TF-IDF vectors for token values.
@@ -3547,7 +3518,6 @@ def preprocess_create_vectors( tokens: List[str] ) -> DataFrame | None:
     """
     instance = TextParser( )
     return instance.create_vectors( tokens=tokens )
-
 
 @beta_tool
 def preprocess_clean_file( filepath: str ) -> str | None:
@@ -3566,7 +3536,6 @@ def preprocess_clean_file( filepath: str ) -> str | None:
     """
     instance = TextParser( )
     return instance.clean_file( filepath=filepath )
-
 
 @beta_tool
 def preprocess_clean_files( source: str, destination: str ) -> None:
@@ -3588,7 +3557,6 @@ def preprocess_clean_files( source: str, destination: str ) -> None:
     instance = TextParser( )
     return instance.clean_files( source=source, destination=destination )
 
-
 @beta_tool
 def preprocess_chunk_files( source: str, destination: str ) -> None:
     """Split text files into sentence chunks and write chunked output files.
@@ -3609,7 +3577,6 @@ def preprocess_chunk_files( source: str, destination: str ) -> None:
     instance = TextParser( )
     return instance.chunk_files( source=source, destination=destination )
 
-
 @beta_tool
 def preprocess_chunk_data( filepath: str, size: int=10 ) -> DataFrame | None:
     """Chunk a text file into fixed-size word groups represented as tabular data.
@@ -3628,7 +3595,6 @@ def preprocess_chunk_data( filepath: str, size: int=10 ) -> DataFrame | None:
     """
     instance = TextParser( )
     return instance.chunk_data( filepath=filepath, size=size )
-
 
 @beta_tool
 def preprocess_chunk_datasets( source: str, destination: str, size: int=10 ) -> DataFrame:
@@ -3649,7 +3615,6 @@ def preprocess_chunk_datasets( source: str, destination: str, size: int=10 ) -> 
     """
     instance = TextParser( )
     return instance.chunk_datasets( source=source, destination=destination, size=size )
-
 
 @beta_tool
 def preprocess_convert_jsonl( source: str, destination: str, size: int=10 ) -> None:
@@ -3672,7 +3637,6 @@ def preprocess_convert_jsonl( source: str, destination: str, size: int=10 ) -> N
     instance = TextParser( )
     return instance.convert_jsonl( source=source, destination=destination, size=size )
 
-
 @beta_tool
 def preprocess_encode_sentences( tokens: List[str], model: str='all-MiniLM-L6-v2' ) -> Tuple[List[str], np.ndarray]:
     """Generate sentence-transformer embeddings for normalized token values.
@@ -3692,7 +3656,6 @@ def preprocess_encode_sentences( tokens: List[str], model: str='all-MiniLM-L6-v2
     instance = TextParser( )
     return instance.encode_sentences( tokens=tokens, model=model )
 
-
 @beta_tool
 def nltk_word_tokenizer( text: str ) -> List[str] | None:
     """Tokenize text into lowercased word tokens.
@@ -3710,7 +3673,6 @@ def nltk_word_tokenizer( text: str ) -> List[str] | None:
     """
     instance = NltkParser( )
     return instance.word_tokenizer( text=text )
-
 
 @beta_tool
 def nltk_sentence_tokenizer( text: str ) -> List[str] | None:
@@ -3730,7 +3692,6 @@ def nltk_sentence_tokenizer( text: str ) -> List[str] | None:
     instance = NltkParser( )
     return instance.sentence_tokenizer( text=text )
 
-
 @beta_tool
 def nltk_word_stemmer( text: str ) -> List[str] | None:
     """Stem lowercased word tokens with the configured Porter stemmer.
@@ -3748,7 +3709,6 @@ def nltk_word_stemmer( text: str ) -> List[str] | None:
     """
     instance = NltkParser( )
     return instance.word_stemmer( text=text )
-
 
 @beta_tool
 def nltk_word_lemmatizer( text: str ) -> List[str] | None:
@@ -3768,7 +3728,6 @@ def nltk_word_lemmatizer( text: str ) -> List[str] | None:
     instance = NltkParser( )
     return instance.word_lemmatizer( text=text )
 
-
 @beta_tool
 def nltk_pos_tagger( text: str ) -> List[Tuple[str, str]] | None:
     """Assign part-of-speech tags to lowercased word tokens.
@@ -3787,7 +3746,6 @@ def nltk_pos_tagger( text: str ) -> List[Tuple[str, str]] | None:
     instance = NltkParser( )
     return instance.pos_tagger( text=text )
 
-
 @beta_tool
 def nltk_named_entity_recognition( text: str ) -> List[Tuple[str, str]] | None:
     """Extract named-entity text and entity labels from tagged tokens.
@@ -3805,7 +3763,6 @@ def nltk_named_entity_recognition( text: str ) -> List[Tuple[str, str]] | None:
     """
     instance = NltkParser( )
     return instance.named_entity_recognition( text=text )
-
 
 @beta_tool
 def nltk_chunk_words( text: str, size: int=5 ) -> DataFrame | None:
@@ -3826,7 +3783,6 @@ def nltk_chunk_words( text: str, size: int=5 ) -> DataFrame | None:
     instance = NltkParser( )
     return instance.chunk_words( text=text, size=size )
 
-
 @beta_tool
 def nltk_chunk_sentences( text: str, size: int=15 ) -> DataFrame | None:
     """Group sentence tokens into fixed-size chunks and return them as tabular data.
@@ -3845,7 +3801,6 @@ def nltk_chunk_sentences( text: str, size: int=15 ) -> DataFrame | None:
     """
     instance = NltkParser( )
     return instance.chunk_sentences( text=text, size=size )
-
 
 @beta_tool
 def preprocess_semantic_search( query: str, tokens: List[ str ],
@@ -3915,7 +3870,6 @@ __all__: List[ str ] = [ 'fetch_arxiv', 'fetch_google_drive', 'fetch_wikipedia',
 	'nltk_word_tokenizer', 'nltk_sentence_tokenizer', 'nltk_word_stemmer', 'nltk_word_lemmatizer',
 	'nltk_pos_tagger', 'nltk_named_entity_recognition', 'nltk_chunk_words', 'nltk_chunk_sentences',
 	'preprocess_semantic_search', ]
-
 
 # ==========================================================================================
 # LOCAL AUTOMATION TOOLS - SHARED STANDALONE FONKY IMPLEMENTATION
