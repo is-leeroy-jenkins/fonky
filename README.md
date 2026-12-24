@@ -60,6 +60,7 @@ Over 200+ tools functions retrieve data from over 40 public, open-source APIs li
 A research application identifies a question, selects an appropriate information service, and calls a Fonky retrieval tool. The tool translates the request into the service's supported format, retrieves the response, and returns records or documents for examination.
 
 **Example:** Find congressional legislation, retrieve the relevant bill or report, and use its status and source identifiers to prepare a research summary.
+___
 
 </details>
 
