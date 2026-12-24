@@ -4,9 +4,9 @@ description: >-
   Assess air quality, wildfires, natural events, environmental facility data, ultraviolet exposure, and water observations using public environmental data. Use for environmental monitoring, pollution research, and regional event assessments.
 license: MIT
 compatibility: >-
-  Requires Python 3.11 or later, an installed Fonky distribution containing the Skittles subpackage,
-  provider dependencies, and host-authorized network access. Some tools
-  require credentials configured through Fonky.
+  Requires Python 3.11 or later, Fonky core, provider dependencies, and host-authorized network access.
+  Add the Fonky source checkout's parent directory to PYTHONPATH to call the native Skittles registry.
+  Some tools require credentials configured through Fonky.
 metadata:
   author: Terry D. Eppler
   version: "1.0.0"

@@ -1,6 +1,6 @@
 [project]
 name = "fonky"
-version = "0.1.0"
+version = "0.2.0"
 description = "Provider-agnostic data fetching, loading, scraping, and tool orchestration framework."
 requires-python = ">=3.11"
 readme = "README.md"
@@ -117,32 +117,10 @@ packages = [
     "fonky.grok",
     "fonky.langchain",
     "fonky.mistral",
-    "fonky.skittles",
-    "fonky.skittles.demographic_analysis",
-    "fonky.skittles.environmental_analysis",
-    "fonky.skittles.geospatial_research",
-    "fonky.skittles.legislative_research",
-    "fonky.skittles.meteorological_analysis",
-    "fonky.skittles.scientific_research",
 ]
 
 [tool.setuptools.package-dir]
 fonky = "."
-    "fonky.skittles.demographic_analysis" = "skittles/demographic-analysis"
-    "fonky.skittles.environmental_analysis" = "skittles/environmental-analysis"
-    "fonky.skittles.geospatial_research" = "skittles/geospatial-research"
-    "fonky.skittles.legislative_research" = "skittles/legislative-research"
-    "fonky.skittles.meteorological_analysis" = "skittles/meteorological-analysis"
-    "fonky.skittles.scientific_research" = "skittles/scientific-research"
-
-[tool.setuptools.package-data]
-"fonky.skittles" = ["README.md", "*/SKILL.md", "*/references/*.md"]
-"fonky.skittles.demographic_analysis" = ["SKILL.md", "references/*.md"]
-"fonky.skittles.environmental_analysis" = ["SKILL.md", "references/*.md"]
-"fonky.skittles.geospatial_research" = ["SKILL.md", "references/*.md"]
-"fonky.skittles.legislative_research" = ["SKILL.md", "references/*.md"]
-"fonky.skittles.meteorological_analysis" = ["SKILL.md", "references/*.md"]
-"fonky.skittles.scientific_research" = ["SKILL.md", "references/*.md"]
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]
