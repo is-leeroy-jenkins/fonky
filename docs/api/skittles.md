@@ -1,5 +1,10 @@
 # Agent Skills API
 
+Skittles is source-only and is excluded from the Fonky wheel. Its Python registry can be imported
+from a checkout when the checkout's parent directory is on `PYTHONPATH`; see the
+[Skittles setup guide](../skittles/index.md).
+
+
 ::: fonky.skittles
 
 ## Native skill packages
