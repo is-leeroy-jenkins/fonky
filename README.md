@@ -42,12 +42,12 @@ Fonky is a software library for use in Python programs, notebooks, automation pi
 <details>
     <summary><strong>Data Sources</strong></summary>
 
-- [API keys](resources/API-Setup.md) - sign up
-- [Environment](resources/environments.md) - setting environment variables
+  - [API keys](resources/API-Setup.md) - sign up
+  - [Environment](resources/environments.md) - setting environment variables
 
 </details>
 
-- fonky's 200 tools functions call utilize data from over 40 sources
+fonky's 200+ tools functions retrieve data from over 40 public, open-source APIs like Google, arXiv, USGS, NASA, NOAA, EPA, CDC, OpenSky, and many more.
 
 <a id="workflows"></a>
 
