@@ -38,8 +38,7 @@ Fonky is a software library for use in Python programs, notebooks, automation pi
 
 ## 🔒 Set-up
 
-- 
-- 
+
 <details>
     <summary><strong>Data Sources</strong></summary>
 
