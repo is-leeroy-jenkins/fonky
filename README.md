@@ -64,7 +64,7 @@ A research application identifies a question, selects an appropriate information
 </details>
 
 <details>
-    <summary><strong>Document analysis and semantic search</strong></summary>
+    <summary><strong>Document analysis and semantic search</strong></summary><br>
 
 
 Fonky loads source material from a document or storage service, extracts its usable content, and prepares the text for analysis. Processing tools can clean the content, divide it into smaller passages, and convert passages into numeric representations that allow comparison by meaning rather than exact wording.
@@ -74,7 +74,7 @@ Fonky loads source material from a document or storage service, extracts its usa
 </details>
 
 <details>
-    <summary><strong>Local office and data automation</strong></summary>
+    <summary><strong>Local office and data automation</strong></summary><br>
 
 
 The host application selects local tools, configures the allowed workspace, and enables the permissions needed for a task. Fonky opens the relevant file or database, performs the selected operation, and returns the result. One-call AI tools manage their own opening and closing of supported files.
@@ -84,7 +84,7 @@ The host application selects local tools, configures the allowed workspace, and 
 </details>
 
 <details>
-    <summary><strong>AI tool execution — from request to response</strong></summary>
+    <summary><strong>AI tool execution — from request to response</strong></summary><br>
 
 ### AI tool execution
 
@@ -112,7 +112,7 @@ The model selects a tool; the connected application executes it. Registering a t
 Fonky separates the work performed by a tool from the interface used by an AI model to request it. The same implementation can be used directly from Python or through any supported provider adapter.
 
 <details>
-    <summary><strong>Core application components</strong></summary>
+    <summary><strong>Core application components</strong></summary><br>
 
 ### Core application components
 
@@ -132,7 +132,7 @@ Fonky separates the work performed by a tool from the interface used by an AI mo
 </details>
 
 <details>
-    <summary><strong>Class map and package organization</strong></summary>
+    <summary><strong>Class map and package organization</strong></summary><br>
 
 ### Class map
 
@@ -176,7 +176,7 @@ fonky/
 The retrieval layer connects an application to public and commercial information sources. Each operation uses the selected service's request format and credentials where required. Results may include documents, observations, metadata, or structured records.
 
 <details>
-    <summary><strong>Research and reference</strong></summary>
+    <summary><strong>Research and reference</strong></summary><br>
 
 ### Research and reference
 
@@ -189,7 +189,7 @@ Returned records and documents can be examined by an analyst or supplied to an A
 </details>
 
 <details>
-    <summary><strong>Environment and weather</strong></summary>
+    <summary><strong>Environment and weather</strong></summary><br>
 
 ### Environment and weather
 
@@ -202,7 +202,7 @@ The retrieval operations use the relevant location, date, monitoring identifier,
 </details>
 
 <details>
-    <summary><strong>Geospatial information</strong></summary>
+    <summary><strong>Geospatial information</strong></summary><br>
 
 ### Geospatial information
 
@@ -215,7 +215,7 @@ Fonky sends address, coordinate, or map-service requests through the appropriate
 </details>
 
 <details>
-    <summary><strong>Astronomy, space, and aviation</strong></summary>
+    <summary><strong>Astronomy, space, and aviation</strong></summary><br>
 
 ### Astronomy, space, and aviation
 
@@ -228,7 +228,7 @@ Provider-specific fetchers submit the requested coordinates, time intervals, cat
 </details>
 
 <details>
-    <summary><strong>Health and scientific information</strong></summary>
+    <summary><strong>Health and scientific information</strong></summary><br>
 
 ### Health and scientific information
 
@@ -241,7 +241,7 @@ These operations support research and evidence collection; they do not provide c
 </details>
 
 <details>
-    <summary><strong>Demographics and public data</strong></summary>
+    <summary><strong>Demographics and public data</strong></summary><br>
 
 ### Demographics and public data
 
@@ -256,7 +256,7 @@ Fonky submits dataset, year, variable, geography, and other applicable filters t
 ## :file_folder: Document and data loading
 
 <details>
-    <summary><strong>Documents, spreadsheets, and structured files</strong></summary>
+    <summary><strong>Documents, spreadsheets, and structured files</strong></summary><br>
 
 ### Documents, spreadsheets, and structured files
 
@@ -278,7 +278,7 @@ The loading layer differs from local automation: loading primarily retrieves con
 </details>
 
 <details>
-    <summary><strong>Cloud storage, email, and remote documents</strong></summary>
+    <summary><strong>Cloud storage, email, and remote documents</strong></summary><br>
 
 ### Cloud storage, email, and remote documents
 
@@ -293,7 +293,7 @@ The selected loader authenticates using the application's configured credentials
 ## :globe_with_meridians: Web extraction
 
 <details>
-    <summary><strong>Page extraction and bounded crawling</strong></summary>
+    <summary><strong>Page extraction and bounded crawling</strong></summary><br>
 
 ### Page extraction and bounded crawling
 
@@ -308,7 +308,7 @@ For example, an analyst can extract a table from a public website instead of man
 ## :brain: Text processing and analysis
 
 <details>
-    <summary><strong>Text preparation and natural language processing</strong></summary>
+    <summary><strong>Text preparation and natural language processing</strong></summary><br>
 
 ### Text preparation and natural language processing
 
@@ -331,7 +331,7 @@ The processing module uses established text-processing libraries and caller-sele
 </details>
 
 <details>
-    <summary><strong>Embeddings and semantic search</strong></summary>
+    <summary><strong>Embeddings and semantic search</strong></summary><br>
 
 ### Embeddings and semantic search
 
@@ -348,7 +348,7 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 ## :jigsaw: Monky — Tool discovery and selection
 
 <details>
-    <summary><strong>Catalog, registry, and tool execution</strong></summary>
+    <summary><strong>Catalog, registry, and tool execution</strong></summary><br>
 
 ### Tool discovery and selection
 
@@ -375,7 +375,7 @@ A registry can be used independently of a skill. It is an application-level sele
 Local automation allows a Python application to interact with supported files, SQLite databases, Office documents, and desktop applications without requiring a cloud AI API key for the local operation itself.
 
 <details>
-    <summary><strong>Standalone local-operation classes</strong></summary>
+    <summary><strong>Standalone local-operation classes</strong></summary><br>
 
 ### Local-operation classes
 
@@ -398,7 +398,7 @@ File-backed Office operations do not require a running Office application. Live 
 </details>
 
 <details>
-    <summary><strong>Local AI tools — 29 selected operations</strong></summary>
+    <summary><strong>Local AI tools — 29 selected operations</strong></summary><br>
 
 ### Local AI tools
 
@@ -423,7 +423,7 @@ These operations do not expose unrestricted shell execution, sending mail, destr
 </details>
 
 <details>
-    <summary><strong>Host permissions and operating boundaries</strong></summary>
+    <summary><strong>Host permissions and operating boundaries</strong></summary><br>
 
 ### Host permissions
 
@@ -443,7 +443,7 @@ These controls supplement, rather than replace, operating-system permissions, us
 </details>
 
 <details>
-    <summary><strong>Example — calculate a value and create a workbook</strong></summary>
+    <summary><strong>Example — calculate a value and create a workbook</strong></summary><br>
 
 ### Direct Python example
 
@@ -475,7 +475,7 @@ The calculator evaluates the expression locally. Excel creates a workbook, write
 Fonky supports six AI-provider and agent-framework integrations. Each adapter uses its own platform's expected tool format while delegating the actual operation to the common Fonky implementation.
 
 <details>
-    <summary><strong>OpenAI, Claude, Gemini, Grok, Mistral, and LangChain</strong></summary>
+    <summary><strong>OpenAI, Claude, Gemini, Grok, Mistral, and LangChain</strong></summary><br>
 
 ### Integration contracts
 
@@ -493,7 +493,7 @@ Provider integrations do not depend on one another for their implementations. Ap
 </details>
 
 <details>
-    <summary><strong>Example — equip an OpenAI research assistant</strong></summary>
+    <summary><strong>Example — equip an OpenAI research assistant</strong></summary><br>
 
 ### Research assistant
 
@@ -522,7 +522,7 @@ The application registers two research tools. When the model requests one of the
 ## :gear: Getting started
 
 <details>
-    <summary><strong>Installation</strong></summary>
+    <summary><strong>Installation</strong></summary><br>
 
 ### Installation
 
@@ -559,7 +559,7 @@ Availability of the latest features in a published distribution depends on the p
 </details>
 
 <details>
-    <summary><strong>API credentials and configuration</strong></summary>
+    <summary><strong>API credentials and configuration</strong></summary><br>
 
 ### Configuration
 
@@ -586,7 +586,7 @@ $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 </details>
 
 <details>
-    <summary><strong>Testing and platform requirements</strong></summary>
+    <summary><strong>Testing and platform requirements</strong></summary><br>
 
 ### Testing
 
