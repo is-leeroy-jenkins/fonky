@@ -246,8 +246,6 @@ class Catalog( ):
 				raise TypeError( 'Argument "category" must be str.' )
 			return [ entry for entry in self.list_tools( ) if entry[ 'category' ] == category ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -276,8 +274,6 @@ class Catalog( ):
 			return [ entry for entry in self.list_tools( ) if any( search in
 				value.casefold( ) for value in entry.values( ) ) ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -322,8 +318,6 @@ class Catalog( ):
 						'format': 'date' }
 			return tool
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Catalog'
@@ -376,8 +370,6 @@ class Registry( ):
 				raise ValueError( 'Tool is already enabled.' )
 			self.names.append( name )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -432,8 +424,6 @@ class Registry( ):
 				raise ValueError( 'Duplicate tool names are not permitted.' )
 			self.names = names.copy( )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -457,8 +447,6 @@ class Registry( ):
 			return [ self.catalog.get_entry( name ).model_dump( exclude={ 'factory' } )
 				for name in self.names ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -488,8 +476,6 @@ class Registry( ):
 			
 			return self.catalog.get_tool( name )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -512,8 +498,6 @@ class Registry( ):
 		try:
 			return [ self.get_tool( name ) for name in self.names ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -536,8 +520,6 @@ class Registry( ):
 		try:
 			return [ tool.to_openai( ) for tool in self.get_tools( ) ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -561,8 +543,6 @@ class Registry( ):
 			return [ { 'type': 'function', **tool.to_openai( )[ 'function' ] }
 				for tool in self.get_tools( ) ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -585,8 +565,6 @@ class Registry( ):
 		try:
 			return [ tool.to_grok( ) for tool in self.get_tools( ) ]
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -655,17 +633,11 @@ class Registry( ):
 					'source_class': tool.source_class, 'method': tool.method,
 					'callable_name': tool.callable_name } }
 		except Exception as e:
-			if isinstance( e, Error ):
-				exception = e
-			else:
-				exception = Error( e )
-				exception.module = 'monky'
-				exception.cause = 'Registry'
-				exception.method = 'execute( self, name: str, arguments: Dict[ str, Any ] ) -> Dict[ str, Any ]'
+			exception = Error( e )
+			exception.module = 'monky'
+			exception.cause = 'Registry'
+			exception.method = 'execute( self, *args ) -> Dict[ str, Any ]'
 			Logger( ).write( exception )
-			return { 'ok': False, 'name': redact_credentials( name ) if isinstance( name, str ) else None,
-				'data': None, 'error': { 'type': exception.type.__name__,
-					'message': 'Tool execution failed. See the local exception log.' }, 'metadata': { } }
 
 	def serialize_result( self, value: Any ) -> Any:
 		"""Serialize a tool result.
@@ -700,8 +672,6 @@ class Registry( ):
 				return value
 			return self.serialize_result( serialize_value( value ) )
 		except Exception as e:
-			if isinstance( e, Error ):
-				raise
 			exception = Error( e )
 			exception.module = 'monky'
 			exception.cause = 'Registry'
@@ -709,8 +679,6 @@ class Registry( ):
 			Logger( ).write( exception )
 			raise exception
 
-
-# ---------------- BUILT-IN TOOL CATALOG ----------------
 
 DEFAULT_ENTRIES: tuple[ Entry, ... ] = (
 	Entry( name='congress_list_sessions', category='government',
