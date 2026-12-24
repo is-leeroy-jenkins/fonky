@@ -46,7 +46,6 @@ to the canonical Fonky implementation modules rather than depending on another p
 
 ## Agent Skills
 
-[Skittles](skittles/index.md) provides six reusable domain profiles with 43 distinct
 Fonky tools. Hosts select authorized operations and execute them through native
 Python function calling.
 
