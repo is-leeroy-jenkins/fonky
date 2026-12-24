@@ -52,7 +52,7 @@ Over 200+ tools functions retrieve data from over 40 public, open-source APIs li
 
 ## :arrows_counterclockwise: Workflows
 
-![Fonky workflows — dark infographic](resources/images/fonky-workflows-dark.svg)
+![Fonky workflows — dark infographic](resources/images/fonky-workflow.png)
 
 <details>
     <summary><strong>Research and information retrieval</strong></summary>
