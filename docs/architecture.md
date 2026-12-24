@@ -35,6 +35,18 @@ fonky/
     └── tools.py
 ```
 
+## Distribution boundary
+
+The Fonky wheel contains the core library and provider integrations. It does not contain
+`fonky.skittles`. Skittles remains in the repository as source-only agent skill packages; no
+Skittles wheel or combined Fonky–Skittles wheel is published.
+
+To import Skittles' native Python registry from a source checkout, install Fonky and add the parent
+directory of the checkout to `PYTHONPATH`. The Fonky package extends its import path so that the
+source-only `skittles/` directory can be discovered alongside the installed core package. Agent
+hosts that load skills from directories can instead point directly to the individual
+`skittles/<skill>/` directories. Skittles uses Fonky core at runtime.
+
 ## Canonical implementation layer
 
 | Module | Responsibility |
