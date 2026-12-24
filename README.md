@@ -126,7 +126,7 @@ Fonky separates the work performed by a tool from the interface used by an AI mo
 | [processors.py](processors.py) | Prepares information for analysis and AI use. | Cleans text, splits it into passages, identifies linguistic features, and supports numeric text representations and semantic search. |
 | [loco.py](loco.py) | Performs local computer, document, and database operations. | Uses Python libraries or supported Windows desktop interfaces; its `Tools` class provides selected one-call AI operations. |
 | [monky.py](monky.py) | Organizes and selects available tools. | Maintains a catalog of operations and a task-specific registry that controls which operations can be dispatched. |
-| [skittles/](skittles/README.md) | Supplies reusable research skills. | Combines domain instructions, provider references, and authorized selections from the shared registry. |
+| [skittles/](skittles/README.md) | Supplies source-only reusable research skills. | Kept outside the Fonky wheel; can share Fonky's installed registry through the source checkout. |
 | [models.py](models.py) | Defines common information structures. | Represents documents, messages, locations, forecasts, tool descriptions, and results consistently across workflows. |
 | [config.py](config.py) | Supplies settings and credentials. | Reads configuration used by the relevant information service or provider integration. |
 | [boogr.py](boogr.py) | Records operational failures. | Wraps exceptions with diagnostic context and supports SQLite-backed error logging. |
@@ -157,7 +157,7 @@ fonky/
 ├── models.py               Shared information structures
 ├── config.py               Configuration
 ├── boogr.py                Errors and logging
-├── skittles/               Domain-specific Agent Skills
+├── skittles/               Source-only domain Agent Skills (not in Fonky wheel)
 ├── gpt/                    OpenAI integration
 ├── claude/                 Anthropic integration
 ├── gemini/                 Google ADK integration
@@ -353,9 +353,31 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 
 ## :candy: Skittles — Agent Skills
 
-Skittles is Fonky's collection of six reusable research skills based on the [Agent Skills specification](https://agentskills.io/specification). A skill combines a description of a research task, a recommended procedure, provider-specific guidance, and a defined collection of available tools.
+Skittles is a separate, source-only collection of six reusable research skills based on the [Agent Skills specification](https://agentskills.io/specification). A skill combines a description of a research task, a recommended procedure, provider-specific guidance, and a defined collection of available tools.
 
-Each skill includes a `SKILL.md` instruction file, provider references, and an importable Python package. The six profiles contain 43 distinct registered tools; some tools are shared across profiles.
+The Fonky wheel does not contain Skittles. The skill files and native Python packages remain in the repository under `skittles/`; they use Fonky's shared registry and fetchers when loaded from source. The six profiles contain 43 distinct registered tools; some tools are shared across profiles.
+
+### Install Fonky and use Skittles from source
+
+Fonky by itself is installed from PyPI:
+
+```powershell
+python -m pip install fonky
+```
+
+To use the Skittles Python packages with that installation, clone this repository and add the checkout's parent directory to `PYTHONPATH` from the checkout root. Fonky extends its package path so source-only `fonky.skittles` modules can load beside the installed Fonky package.
+
+```powershell
+$env:PYTHONPATH = (Split-Path -Parent (Get-Location).Path)
+```
+
+On macOS or Linux, from the checkout root:
+
+```bash
+export PYTHONPATH="$(dirname "$PWD")${PYTHONPATH:+:$PYTHONPATH}"
+```
+
+To give a compatible skill host Skittles without importing its Python registry, point the host at the individual directories under `skittles/`.
 
 | Skill | Registered operations | Purpose |
 | --- | ---: | --- |
@@ -712,6 +734,7 @@ $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 The repository contains automated tests for tool integrations, data retrieval, local operations, and Skittles. Tests that require optional libraries, provider credentials, or a particular operating system have corresponding environment requirements.
 
 ```powershell
+$env:PYTHONPATH = (Split-Path -Parent (Get-Location).Path)
 python -m pip install -e '.[test]'
 python -m pytest tests/test_skittles.py
 python -m unittest discover -s tests -p test_loco.py -v
