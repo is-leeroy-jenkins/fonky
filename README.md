@@ -171,7 +171,8 @@ fonky/
 ```
 
 - [Architecture reference](docs/architecture.md) 
-- [Original architecture illustration](resources/images/fonky-architecture.png)
+
+[Original architecture illustration](resources/images/fonky-architecture.png)
 
 </details>
 
@@ -287,7 +288,7 @@ The loading layer differs from local automation: loading primarily retrieves con
 - [Document and file tools](docs/user-guide/documents-files.md) 
 - [Loading guide](docs/user-guide/loading.md)
 
-___
+
 
 </details>
 
