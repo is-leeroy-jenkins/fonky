@@ -1,6 +1,6 @@
 ![](https://github.com/is-leeroy-jenkins/fonky/blob/main/resources/images/fonky-apikeys.png)
 
-## API Signup and API Key Reference
+___
 
 
 ### AirNow API
