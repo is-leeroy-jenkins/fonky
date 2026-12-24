@@ -9,7 +9,6 @@
   <a href="#purpose">Purpose</a> &nbsp;|&nbsp;
   <a href="#workflows">Workflows</a> &nbsp;|&nbsp;
   <a href="#local-automation">Tools</a> &nbsp;|&nbsp;
-  <a href="#skittles">Skills</a> &nbsp;|&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;|&nbsp;
   <a href="#research">Research</a> &nbsp;|&nbsp;
   <a href="#provider-integrations">Integrations</a> &nbsp;|&nbsp;
@@ -53,7 +52,7 @@ Over 200+ tools functions retrieve data from over 40 public, open-source APIs li
 
 ## :arrows_counterclockwise: Workflows
 
-![Fonky workflows and Skittles agent skills — dark infographic](resources/images/fonky-workflows-dark.svg)
+![Fonky workflows — dark infographic](resources/images/fonky-workflows-dark.svg)
 
 <details>
     <summary><strong>Research and information retrieval</strong></summary>
@@ -126,7 +125,6 @@ Fonky separates the work performed by a tool from the interface used by an AI mo
 | [processors.py](processors.py) | Prepares information for analysis and AI use. | Cleans text, splits it into passages, identifies linguistic features, and supports numeric text representations and semantic search. |
 | [loco.py](loco.py) | Performs local computer, document, and database operations. | Uses Python libraries or supported Windows desktop interfaces; its `Tools` class provides selected one-call AI operations. |
 | [monky.py](monky.py) | Organizes and selects available tools. | Maintains a catalog of operations and a task-specific registry that controls which operations can be dispatched. |
-| [skittles/](skittles/README.md) | Supplies source-only reusable research skills. | Kept outside the Fonky wheel; can share Fonky's installed registry through the source checkout. |
 | [models.py](models.py) | Defines common information structures. | Represents documents, messages, locations, forecasts, tool descriptions, and results consistently across workflows. |
 | [config.py](config.py) | Supplies settings and credentials. | Reads configuration used by the relevant information service or provider integration. |
 | [boogr.py](boogr.py) | Records operational failures. | Wraps exceptions with diagnostic context and supports SQLite-backed error logging. |
@@ -157,7 +155,6 @@ fonky/
 ├── models.py               Shared information structures
 ├── config.py               Configuration
 ├── boogr.py                Errors and logging
-├── skittles/               Source-only domain Agent Skills (not in Fonky wheel)
 ├── gpt/                    OpenAI integration
 ├── claude/                 Anthropic integration
 ├── gemini/                 Google ADK integration
@@ -349,143 +346,6 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 
 </details>
 
-<a id="skittles"></a>
-
-## :candy: Skittles — Agent Skills
-
-Skittles is a separate, source-only collection of six reusable research skills based on the [Agent Skills specification](https://agentskills.io/specification). A skill combines a description of a research task, a recommended procedure, provider-specific guidance, and a defined collection of available tools.
-
-The Fonky wheel does not contain Skittles. The skill files and native Python packages remain in the repository under `skittles/`; they use Fonky's shared registry and fetchers when loaded from source. The six profiles contain 43 distinct registered tools; some tools are shared across profiles.
-
-### Install Fonky and use Skittles from source
-
-Fonky by itself is installed from PyPI:
-
-```powershell
-python -m pip install fonky
-```
-
-To use the Skittles Python packages with that installation, clone this repository and add the checkout's parent directory to `PYTHONPATH` from the checkout root. Fonky extends its package path so source-only `fonky.skittles` modules can load beside the installed Fonky package.
-
-```powershell
-$env:PYTHONPATH = (Split-Path -Parent (Get-Location).Path)
-```
-
-On macOS or Linux, from the checkout root:
-
-```bash
-export PYTHONPATH="$(dirname "$PWD")${PYTHONPATH:+:$PYTHONPATH}"
-```
-
-To give a compatible skill host Skittles without importing its Python registry, point the host at the individual directories under `skittles/`.
-
-| Skill | Registered operations | Purpose |
-| --- | ---: | --- |
-| Legislative Research | 10 | Congressional legislation, laws, reports, and official publications |
-| Environmental Analysis | 13 | Environmental monitoring, air and water observations, natural events |
-| Meteorological Analysis | 6 | Weather observations, forecasts, alerts, and history |
-| Geospatial Research | 6 | Location verification and spatially referenced records |
-| Scientific Research | 7 | Literature, scientific datasets, and physical observations |
-| Demographic Analysis | 4 | Census statistics and population dataset discovery |
-
-<details>
-    <summary><strong>Legislative Research</strong></summary>
-
-### Legislative Research
-
-Identify bills, laws, congressional reports, and official publications. The skill directs the application to establish the Congress, record type, date range, and relevant identifiers before retrieving specific records through Congress.gov and GovInfo. It distinguishes legislative actions from enacted law and publication metadata from full statutory text.
-
-[Skill instructions](skittles/legislative_research/SKILL.md) · [Provider guidance](skittles/legislative_research/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>Environmental Analysis</strong></summary>
-
-### Environmental Analysis
-
-Examine air quality, fires, natural events, environmental facilities, ultraviolet exposure, and water observations. The skill selects relevant NASA, EPA, AirNow, OpenAQ, USGS, and historical weather operations, then guides comparison by location, time, and measurement units.
-
-[Skill instructions](skittles/environmental_analysis/SKILL.md) · [Provider guidance](skittles/environmental_analysis/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>Meteorological Analysis</strong></summary>
-
-### Meteorological Analysis
-
-Distinguish current conditions, forecasts, historical data, and weather alerts. The skill establishes the location, time zone, date, and forecast horizon before requesting the appropriate weather information and interpreting its coverage.
-
-[Skill instructions](skittles/meteorological_analysis/SKILL.md) · [Provider guidance](skittles/meteorological_analysis/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>Geospatial Research</strong></summary>
-
-### Geospatial Research
-
-Verify locations and discover spatially referenced observations. The skill uses geocoding, reverse geocoding, place identifiers, earthquake records, water-monitoring locations, and NOAA station metadata. It encourages preservation of source coordinates and identification of approximate or ambiguous locations.
-
-[Skill instructions](skittles/geospatial_research/SKILL.md) · [Provider guidance](skittles/geospatial_research/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>Scientific Research</strong></summary>
-
-### Scientific Research
-
-Discover scholarly publications and scientific datasets, and retrieve relevant observations. The skill uses arXiv, Wikipedia for orientation, NASA open science metadata, near-Earth object and fireball records, and USGS earthquake information. It distinguishes preprints from peer-reviewed work and dataset metadata from measured observations.
-
-[Skill instructions](skittles/scientific_research/SKILL.md) · [Provider guidance](skittles/scientific_research/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>Demographic Analysis</strong></summary>
-
-### Demographic Analysis
-
-Identify population variables and retrieve Census statistical records using confirmed dataset names, reference years, and geographic selectors. United Nations and WorldPop catalog operations support international dataset discovery; they do not themselves return population observations.
-
-[Skill instructions](skittles/demographic_analysis/SKILL.md) · [Provider guidance](skittles/demographic_analysis/references/providers.md)
-
-</details>
-
-<details>
-    <summary><strong>How Skittles selects and executes tools</strong></summary>
-
-### Skill execution
-
-1. The host chooses the skill appropriate to the task.
-2. The host enables only the required operation names.
-3. Fonky creates a task-specific registry from the existing catalog.
-4. The registry exports tool descriptions in a supported AI provider's format.
-5. The host dispatches the requested operation through the same registry and examines the returned result.
-
-A registry starts with the selected names, not every available operation. Unknown, duplicate, or out-of-profile selections are rejected. A compatible host is needed to discover skill instructions and coordinate model calls.
-
-```python
-from fonky.skittles.legislative_research import create_registry
-
-registry = create_registry( [ 'congress_get_bill' ] )
-tools = registry.to_openai_responses( )
-
-result = registry.execute( name='congress_get_bill', arguments={
-    'congress': 119,
-    'bill_type': 'hr',
-    'bill_number': 1
-} )
-```
-
-This example selects one operation for retrieving a specific bill. The same registry supplies its tool description and executes authorized calls. Appropriate Congress.gov credentials and network access are required.
-
-[Skittles guide](skittles/README.md) · [Skittles API reference](docs/api/skittles.md)
-
-</details>
-
 ## :jigsaw: Monky — Tool discovery and selection
 
 <details>
@@ -493,7 +353,7 @@ This example selects one operation for retrieving a specific bill. The same regi
 
 ### Tool discovery and selection
 
-Monky is the shared tool-management layer used by Skittles. It separates the operations available in Fonky from the smaller collection that a particular application or agent is authorized to use.
+Monky is Fonky’s tool-management layer. It separates the operations available in Fonky from the smaller collection that a particular application or agent is authorized to use.
 
 | Component | Function |
 | --- | --- |
@@ -731,12 +591,10 @@ $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 
 ### Testing
 
-The repository contains automated tests for tool integrations, data retrieval, local operations, and Skittles. Tests that require optional libraries, provider credentials, or a particular operating system have corresponding environment requirements.
+The repository contains automated tests for tool integrations, data retrieval, and local operations. Tests that require optional libraries, provider credentials, or a particular operating system have corresponding environment requirements.
 
 ```powershell
-$env:PYTHONPATH = (Split-Path -Parent (Get-Location).Path)
 python -m pip install -e '.[test]'
-python -m pytest tests/test_skittles.py
 python -m unittest discover -s tests -p test_loco.py -v
 python -m unittest discover -s tests -p test_loco_tools.py -v
 ```
@@ -759,7 +617,6 @@ Live desktop and Office automation must be verified on a suitably configured Win
 | [Architecture](docs/architecture.md) | Shared implementation and provider contracts |
 | [Configuration](resources/Configuration.md) | Environment settings and credentials |
 | [Local automation](docs/user-guide/Local-Automation.md) | Office, desktop, file, database, and host controls |
-| [Skittles](skittles/README.md) | Agent skill discovery, selection, and execution |
 | [API reference](docs/api/index.md) | Module and callable documentation |
 
 ## :scroll: License
