@@ -606,7 +606,8 @@ Set credentials in the operating-system environment before importing the relevan
 $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 ```
 
-[API setup](resources/API-Setup.md) · [Complete configuration reference](resources/Configuration.md)
+- [API setu](resources/API-Setup.md) 
+- [Complete configuration reference](resources/Configuration.md)
 
 ___
 
@@ -627,7 +628,8 @@ python -m unittest discover -s tests -p test_loco_tools.py -v
 
 Live desktop and Office automation must be verified on a suitably configured Windows workstation. External data retrieval depends on service availability, credentials, and network access.
 
-[Development guide](docs/development.md) · [Repository workflows](.github/workflows)
+- [Development guide](docs/development.md) 
+- [Repository workflows](.github/workflows)
 
 </details>
 
