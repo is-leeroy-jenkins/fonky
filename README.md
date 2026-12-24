@@ -303,7 +303,6 @@ The selected loader authenticates using the application's configured credentials
 - [Cloud and storage tools](docs/user-guide/cloud-storage.md) 
 - [Web retrieval and loading](docs/user-guide/web-retrieval-loading.md)
 
-___
 
 </details>
 
@@ -317,7 +316,8 @@ A website contains both information and presentation markup. Fonky's web extract
 
 For example, an analyst can extract a table from a public website instead of manually copying its rows. The extracted content can then be processed or passed to an AI assistant. Website access restrictions, available page content, and service terms still apply.
 
-[Web extraction guide](docs/user-guide/web-extraction.md) · [Web scraping guide](docs/user-guide/web-scraping.md)
+- [Web extraction guide](docs/user-guide/web-extraction.md) 
+- [Web scraping guide](docs/user-guide/web-scraping.md)
 
 ___
 
@@ -609,8 +609,7 @@ Set credentials in the operating-system environment before importing the relevan
 $env:FONKY_LOCAL_ROOT = "C:\Work\Fonky"
 ```
 
-- [API setu](resources/API-Setup.md) 
-- [Complete configuration reference](resources/Configuration.md)
+- [API setup](resources/API-Setup.md)
 
 ___
 
@@ -632,7 +631,8 @@ python -m unittest discover -s tests -p test_loco_tools.py -v
 Live desktop and Office automation must be verified on a suitably configured Windows workstation. External data retrieval depends on service availability, credentials, and network access.
 
 - [Development guide](docs/development.md) 
-- [Repository workflows](.github/workflows)
+
+[Repository workflows](.github/workflows)
 
 </details>
 
