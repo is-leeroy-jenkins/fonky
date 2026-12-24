@@ -17,6 +17,7 @@
   ******************************************************************************************
 '''
 from __future__ import annotations
+from pkgutil import extend_path
 
 __author__: str = 'Terry D. Eppler'
 __copyright__: str = 'Copyright © 2026 Terry Eppler'
@@ -27,3 +28,4 @@ __package_name__: str = 'fonky'
 __version__: str = '0.2.0'
 
 __all__: list[ str ] = [ ]
+__path__: list[ str ] = extend_path( __path__, __name__ )
