@@ -632,7 +632,7 @@ Live desktop and Office automation must be verified on a suitably configured Win
 
 - [Development guide](docs/development.md) 
 
-[Repository workflows](.github/workflows)
+[Repository workflows](resources/images/fonky-workflow.png)
 
 </details>
 
