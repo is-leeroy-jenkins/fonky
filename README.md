@@ -72,6 +72,8 @@ Fonky loads source material from a document or storage service, extracts its usa
 
 **Example:** Load a collection of PDF reports, divide their text into passages, locate sections relevant to a financial question, and pass the matching material to an AI assistant for review.
 
+___
+
 </details>
 
 <details>
@@ -81,6 +83,8 @@ Fonky loads source material from a document or storage service, extracts its usa
 The host application selects local tools, configures the allowed workspace, and enables the permissions needed for a task. Fonky opens the relevant file or database, performs the selected operation, and returns the result. One-call AI tools manage their own opening and closing of supported files.
 
 **Example:** Read values from an Excel workbook, calculate a percentage, and create a Word report within the approved workspace.
+
+___
 
 </details>
 
@@ -100,6 +104,8 @@ The host application selects local tools, configures the allowed workspace, and 
 The model selects a tool; the connected application executes it. Registering a tool does not grant unrestricted access to a computer or an external service.
 
 [Provider workflow image](resources/images/fonky-workflow.png)
+
+___
 
 </details>
 
@@ -184,6 +190,8 @@ Returned records and documents can be examined by an analyst or supplied to an A
 
 [Research and reference tools](docs/user-guide/research-reference.md)
 
+___
+
 </details>
 
 <details>
@@ -195,6 +203,8 @@ Retrieve weather conditions, forecasts, historical weather, climate information,
 The retrieval operations use the relevant location, date, monitoring identifier, or search criteria to request information from services such as Google Weather, OpenWeather, AirNow, EPA, USGS, NOAA, NASA, OpenAQ, and PurpleAir. Analysts can compare results using matching units, observation times, and geographic coverage.
 
 [Environment and weather tools](docs/user-guide/environment-weather.md)
+
+___
 
 </details>
 
@@ -208,6 +218,8 @@ Fonky sends address, coordinate, or map-service requests through the appropriate
 
 [Geospatial tools](docs/user-guide/geospatial.md)
 
+___
+
 </details>
 
 <details>
@@ -219,6 +231,8 @@ Access celestial-navigation information, astronomical catalogs, satellite observ
 Provider-specific fetchers submit the requested coordinates, time intervals, catalog identifiers, or search parameters to the corresponding services, including the U.S. Naval Observatory, NASA resources, astronomical query services, and OpenSky.
 
 [Astronomy and space tools](docs/user-guide/astronomy-space.md)
+
+___
 
 </details>
 
@@ -232,6 +246,8 @@ These operations support research and evidence collection; they do not provide c
 
 [Health and science tools](docs/user-guide/health-science.md)
 
+___
+
 </details>
 
 <details>
@@ -243,6 +259,8 @@ Discover Census variables, retrieve statistical records, explore public-data por
 Fonky submits dataset, year, variable, geography, and other applicable filters to the appropriate service. Returned observations should be distinguished from catalog descriptions and compared using compatible geographic boundaries and reference periods.
 
 [Demographics and public data tools](docs/user-guide/demographics-public-data.md)
+
+___
 
 </details>
 
@@ -267,6 +285,8 @@ The loading layer differs from local automation: loading primarily retrieves con
 
 [Document and file tools](docs/user-guide/documents-files.md) · [Loading guide](docs/user-guide/loading.md)
 
+___
+
 </details>
 
 <details>
@@ -278,6 +298,8 @@ Fonky can load authorized content from Google Drive, OneDrive, Google Cloud Stor
 The selected loader authenticates using the application's configured credentials, identifies the requested file, folder, or resource, and returns its supported content. Access is limited by the permissions of the connected account or service.
 
 [Cloud and storage tools](docs/user-guide/cloud-storage.md) · [Web retrieval and loading](docs/user-guide/web-retrieval-loading.md)
+
+___
 
 </details>
 
@@ -292,6 +314,8 @@ A website contains both information and presentation markup. Fonky's web extract
 For example, an analyst can extract a table from a public website instead of manually copying its rows. The extracted content can then be processed or passed to an AI assistant. Website access restrictions, available page content, and service terms still apply.
 
 [Web extraction guide](docs/user-guide/web-extraction.md) · [Web scraping guide](docs/user-guide/web-scraping.md)
+
+___
 
 </details>
 
@@ -317,6 +341,8 @@ The processing module uses established text-processing libraries and caller-sele
 
 [Processing and NLP tools](docs/user-guide/processing-nlp.md)
 
+___
+
 </details>
 
 <details>
@@ -330,6 +356,7 @@ Fonky provides tools to create vectors, encode sentences, and search candidate t
 Fonky supplies retrieval and preparation operations; an application is responsible for selecting sources, managing any persistent search index, and deciding how retrieved passages are used.
 
 [Processing guide](docs/user-guide/processing.md)
+
 
 </details>
 
