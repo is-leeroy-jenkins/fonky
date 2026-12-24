@@ -1,4 +1,4 @@
-# Fonky
+###### fonky
 
 ![Fonky project](resources/images/fonky-project.png)
 
@@ -34,7 +34,7 @@ An AI model can interpret a request and formulate an answer, but it cannot autom
 | Office professionals | Read and update Excel workbooks, create Word documents and presentations, and prepare Outlook drafts. |
 | AI application developers | Give assistants selected, reusable capabilities without implementing the same integration for each AI provider. |
 
-Fonky is a software library, not a standalone chat application or autonomous agent. It can be used from Python programs, notebooks, automation pipelines, and compatible AI-agent hosts.
+Fonky is a software library for use in Python programs, notebooks, automation pipelines, and compatible AI-agent hosts.
 
 <a id="workflows"></a>
 
