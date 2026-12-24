@@ -359,7 +359,6 @@ Fonky supplies retrieval and preparation operations; an application is responsib
 
 ___
 
-
 </details>
 
 ## :jigsaw: Monky — Tool discovery and selection
